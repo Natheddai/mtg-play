@@ -460,7 +460,12 @@ public static class Program
         byte[] got = _hundred != null
             ? Encoding.UTF8.GetBytes(string.Join("", Encoding.UTF8.GetString(_hundred).Split('\n').Take(3).Select(l => l + "\n")))
             : GoldenRun();
-        Assert(got.SequenceEqual(want), $"golden differs (got sha {Decks.Sha256Hex(got)}, want {Decks.Sha256Hex(want)})");
+        if (!got.SequenceEqual(want))
+        {
+            Directory.CreateDirectory(Path.Combine(Root, "out"));
+            File.WriteAllBytes(Path.Combine(Root, "out", "golden-got.jsonl"), got);
+        }
+        Assert(got.SequenceEqual(want), $"golden differs (actual bytes in out/golden-got.jsonl) (got sha {Decks.Sha256Hex(got)}, want {Decks.Sha256Hex(want)})");
         Assert(GoldenRun().SequenceEqual(want), "golden differs on a fresh P=1 run");
     }
 
