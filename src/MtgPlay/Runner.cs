@@ -78,6 +78,13 @@ public static class Runner
         return results;
     }
 
+    /// <summary>
+    /// SHA-256 of GameSerialization.LogToJson(log) with "\r\n" normalised to "\n". The engine writes indented JSON
+    /// with the OS line ending (CRLF on Windows); everything else in the text is the same on every OS (P3).
+    /// </summary>
+    public static string LogDigest(IReadOnlyList<GameEvent> log) =>
+        Decks.Sha256Hex(GameSerialization.LogToJson(log).Replace("\r\n", "\n", StringComparison.Ordinal));
+
     public static GameResult PlayGame(Setup setup, IAgent[] agents, ulong gameSeed, RunOptions o, bool keepLog,
         Func<IReadOnlyList<GameEvent>, IReadOnlyList<GameEvent>>? tamperLog = null)
     {
@@ -146,7 +153,7 @@ public static class Runner
         IReadOnlyList<GameEvent> log = engine.Log;
         IReadOnlyList<GameEvent> replayLog = tamperLog != null ? tamperLog(log) : log;
         bool replayOk = EngineAccess.ReplayMatches(engine, replayLog);
-        string logDigest = Decks.Sha256Hex(GameSerialization.LogToJson(log));
+        string logDigest = LogDigest(log);
 
         var stats = LogStats.From(log, n, setup.SeatDecks.Select(d => d.CommanderId).ToArray());
         stats.FinalLife = EngineAccess.LifeFromLog(log);

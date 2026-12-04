@@ -17,7 +17,7 @@ Integers only; `null` where noted. Written by `src/MtgPlay/Runner.cs` (`Record.W
 | `turns` | the highest turn number started (`TurnStartedEvent`) |
 | `steps` | decisions accepted by the engine |
 | `events` | length of the game log |
-| `logDigest` | SHA-256 (hex) of `GameSerialization.LogToJson(log)` |
+| `logDigest` | SHA-256 (hex) of `GameSerialization.LogToJson(log)` with `\r\n` normalised to `\n` (the engine writes indented JSON with the OS line ending) |
 | `replayOk` | P4: the state rebuilt from the log equals the final state |
 | `seats` | array, one object per seat, below |
 
