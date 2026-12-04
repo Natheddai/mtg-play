@@ -1,0 +1,3 @@
+# Every file is stored and checked out byte-for-byte (no line-ending conversion), so vendored
+# hashes, goldens and records compare equal on Windows and Linux (P3).
+* -text
