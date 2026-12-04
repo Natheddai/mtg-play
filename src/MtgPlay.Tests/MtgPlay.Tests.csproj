@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>MtgPlay.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../MtgPlay/MtgPlay.csproj" />
+    <Reference Include="MtgEngine">
+      <HintPath>$(MSBuildThisFileDirectory)../../engine/$(EnginePin)/MtgEngine.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>MtgPlay</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- P1: the engine is the vendored binary only, referenced by file. -->
+    <Reference Include="MtgEngine">
+      <HintPath>$(MSBuildThisFileDirectory)../../engine/$(EnginePin)/MtgEngine.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,498 @@
+using System.Collections.Immutable;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using MtgEngine;
+using MtgPlay;
+
+namespace MtgPlay.Tests;
+
+/// <summary>
+/// The suite: a console runner, no test framework package (P7). Prints PASS/FAIL per test and a final
+/// "RESULT: N passed, M failed" line; exit code 0 only if nothing failed.
+/// `--regen-golden` rewrites tests/golden/records-seed0-2.jsonl (state the reason in the commit message).
+/// </summary>
+public static class Program
+{
+    private static int _pass, _fail;
+    private static string Root = "";
+    private static string DecksDir => Path.Combine(Root, "decks");
+    public const string GoldenFile = "tests/golden/records-seed0-2.jsonl";
+
+    public static int Main(string[] args)
+    {
+        Root = Decks.FindRepoRoot();
+        if (args.Contains("--regen-golden"))
+        {
+            File.WriteAllBytes(Path.Combine(Root, GoldenFile), GoldenRun());
+            Console.WriteLine($"wrote {GoldenFile}");
+            return 0;
+        }
+
+        Test("P1 engine: vendored MtgEngine.dll matches its SHA256SUMS line", EngineSum);
+        Test("P1 engine: loaded version equals the pinned folder", EnginePin);
+        Test("decks: vendored deck files match SHA256SUMS", DeckSums);
+        Test("P3 prng: SplitMix64 known vectors", PrngVectors);
+        Test("P3 prng: NextInt bounds, Permutation and Subset shapes", PrngShapes);
+        Test("P3 prng: derived streams differ per seat and per purpose, and repeat per inputs", DerivedStreams);
+        Test("decks: stand-in rule on all four decks (counts, colours, alternation)", StandIns);
+        Test("decks: a not-supported commander errors naming the deck", UnsupportedCommander);
+        Test("decks: Adventure lines match their card", Adventures);
+        Test("decks: merged card database holds every deck's cards", MergedDb);
+        Test("random-1: a scripted request of each kind gets a legal-shaped answer", ScriptedTable);
+        Test("random-1: menace follow-up edges", MenaceEdges);
+        Test("random-1: a request kind it has no rule for fails by name", UnknownKindDirect);
+        Test("P5 runner: an unknown request kind ends the game agentError naming the kind", UnknownKindGame);
+        Test("P5 runner: an illegal answer ends the game agentError and is counted", IllegalAnswer);
+        Test("P4 replay: a tampered log fails the replay check (ablation), the untampered one passes", ReplayAblation);
+        Test("records: counts from the log agree with the engine's final state", CountsAgree);
+        Test("P5 random-1: 100 games, every seat 0 rejections, every game replays; P=1 equals P=4", HundredGames);
+        Test("P6 records: schema, key order, integers only, no timings", RecordSchema);
+        Test("P6 records: golden seeds 0-2 byte-for-byte", Golden);
+        Test("P2 source: only EngineAccess.cs touches GameState", OnlyAdapterTouchesState);
+        Test("P1/P7 source: no reflection, no packages, no package sources", NoReflectionNoPackages);
+
+        Console.WriteLine($"RESULT: {_pass} passed, {_fail} failed");
+        return _fail == 0 ? 0 : 1;
+    }
+
+    private static void Test(string name, Action body)
+    {
+        try { body(); _pass++; Console.WriteLine($"PASS {name}"); }
+        catch (Exception e) { _fail++; Console.WriteLine($"FAIL {name}: {e.GetType().Name}: {e.Message}"); }
+    }
+
+    private static void Assert(bool cond, string msg) { if (!cond) throw new Exception(msg); }
+    private static void Eq<T>(T a, T b, string what) { if (!EqualityComparer<T>.Default.Equals(a, b)) throw new Exception($"{what}: got {a}, expected {b}"); }
+
+    private static Dictionary<string, string> ReadSums(string path) =>
+        File.ReadAllLines(path).Where(l => l.Length > 0)
+            .Select(l => l.Split("  ", 2)).ToDictionary(p => p[1], p => p[0]);
+
+    // ---------------- vendored inputs ----------------
+
+    private static void EngineSum()
+    {
+        var dirs = Directory.GetDirectories(Path.Combine(Root, "engine"));
+        Eq(dirs.Length, 1, "engine/ version folders");
+        var sums = ReadSums(Path.Combine(dirs[0], "SHA256SUMS"));
+        Eq(Decks.Sha256Hex(File.ReadAllBytes(Path.Combine(dirs[0], "MtgEngine.dll"))), sums["MtgEngine.dll"], "MtgEngine.dll sha256");
+    }
+
+    private static void EnginePin()
+    {
+        string folder = Path.GetFileName(Directory.GetDirectories(Path.Combine(Root, "engine"))[0]);
+        Eq(EngineVersion.Current, folder, "EngineVersion.Current");
+    }
+
+    private static void DeckSums()
+    {
+        var sums = ReadSums(Path.Combine(DecksDir, "SHA256SUMS"));
+        Eq(sums.Count, 4, "deck sums");
+        foreach (var (file, sha) in sums)
+            Eq(Decks.Sha256Hex(File.ReadAllBytes(Path.Combine(DecksDir, file))), sha, file);
+    }
+
+    // ---------------- PRNG ----------------
+
+    private static void PrngVectors()
+    {
+        // Reference values computed independently (Python) from the SplitMix64 definition.
+        var cases = new (ulong seed, ulong[] outs)[]
+        {
+            (0UL, new[] { 0xe220a8397b1dcdafUL, 0x6e789e6aa1b965f4UL, 0x06c45d188009454fUL }),
+            (1234567UL, new[] { 0x599ed017fb08fc85UL, 0x2c73f08458540fa5UL, 0x883ebce5a3f27c77UL }),
+            (7000000UL, new[] { 0x1a60bd1994a3abe6UL, 0xb97d2eb8c2629830UL, 0xf0a0e5f653a3dc5fUL }),
+        };
+        foreach (var (seed, outs) in cases)
+        {
+            var r = new SplitMix64(seed);
+            foreach (var o in outs) Eq(r.NextU64(), o, $"seed {seed}");
+        }
+    }
+
+    private static void PrngShapes()
+    {
+        var r = new SplitMix64(42);
+        var seen = new int[7];
+        for (int i = 0; i < 7000; i++) seen[r.NextInt(7)]++;
+        Assert(seen.All(c => c > 800 && c < 1200), "NextInt(7) roughly uniform: " + string.Join(",", seen));
+        Eq(r.NextInt(1), 0, "NextInt(1)");
+        var items = Enumerable.Range(0, 20).ToArray();
+        var perm = r.Permutation(items);
+        Assert(perm.OrderBy(x => x).SequenceEqual(items), "permutation holds each item once");
+        var sub = r.Subset(items, 5);
+        Eq(sub.Length, 5, "subset size");
+        Assert(sub.Distinct().Count() == 5 && sub.All(items.Contains), "subset distinct members");
+        Eq(r.Subset(items, 0).Length, 0, "empty subset");
+    }
+
+    private static void DerivedStreams()
+    {
+        var firsts = new HashSet<ulong>();
+        for (int seat = 0; seat < 4; seat++)
+            foreach (ulong purpose in new[] { Runner.PurposeAgentDecisions, 1UL, 2UL })
+                Assert(firsts.Add(SplitMix64.Derive(5, seat, purpose).NextU64()), $"stream (seat {seat}, purpose {purpose}) collides");
+        Assert(SplitMix64.Derive(5, 0, 1).NextU64() != SplitMix64.Derive(6, 0, 1).NextU64(), "differs per game seed");
+        Eq(SplitMix64.Derive(5, 2, 9).NextU64(), SplitMix64.Derive(5, 2, 9).NextU64(), "same inputs, same stream");
+    }
+
+    // ---------------- decks ----------------
+
+    private static void StandIns()
+    {
+        var expected = new Dictionary<string, (int standIns, string[] basics)>
+        {
+            ["dain"] = (64, new[] { "plains", "mountain" }),      // colorIdentity W,R
+            ["frodo"] = (61, new[] { "plains" }),
+            ["slow_samurai"] = (60, new[] { "plains" }),
+            ["vrondiss"] = (60, new[] { "mountain", "forest" }),  // colorIdentity R,G
+        };
+        foreach (var (name, (count, basics)) in expected)
+        {
+            var d = Decks.Load(Path.Combine(DecksDir, name + ".json"));
+            Eq(d.Library.Count, 99, $"{name} library");
+            Eq(d.StandIns.Count, count, $"{name} stand-in copies");
+            for (int k = 0; k < d.StandIns.Count; k++)
+                Eq(d.StandIns[k], basics[k % basics.Length], $"{name} stand-in #{k}");
+            Assert(!d.Library.Contains(d.CommanderId), $"{name}: commander not in the 99");
+        }
+        // Raw-file cross-check: the stand-ins equal the non-supported copies (commander excluded).
+        foreach (var name in expected.Keys)
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(DecksDir, name + ".json")));
+            int ns = doc.RootElement.GetProperty("list").EnumerateArray()
+                .Where(l => l.GetProperty("status").GetString() != "supported").Sum(l => l.GetProperty("count").GetInt32());
+            Eq(ns, expected[name].standIns, $"{name} non-supported copies in the raw file");
+        }
+    }
+
+    private static void UnsupportedCommander()
+    {
+        string json = File.ReadAllText(Path.Combine(DecksDir, "frodo.json"));
+        var node = System.Text.Json.Nodes.JsonNode.Parse(json)!;
+        foreach (var line in node["list"]!.AsArray())
+            if (line!["name"]!.GetValue<string>() == node["commander"]!.GetValue<string>()) line["status"] = "residue";
+        try
+        {
+            Decks.Parse("frodo", Encoding.UTF8.GetBytes(node.ToJsonString()));
+            throw new Exception("no error raised");
+        }
+        catch (DeckError e) { Assert(e.Message.Contains("frodo") && e.Message.Contains("not supported"), "message: " + e.Message); }
+    }
+
+    private static void Adventures()
+    {
+        Eq(Decks.CardKey("Bofur, Reliable Guardian // Concerted Care"), "Bofur, Reliable Guardian", "CardKey");
+        Eq(Decks.CardKey("Plains"), "Plains", "CardKey plain");
+        var d = Decks.Load(Path.Combine(DecksDir, "dain.json"));
+        Assert(d.Library.Contains("bofur_reliable_guardian"), "Bofur // Concerted Care in the library as bofur_reliable_guardian");
+        Assert(d.Library.Contains("gloin_the_mighty"), "Glóin // Easy Pickings in the library as gloin_the_mighty");
+    }
+
+    private static void MergedDb()
+    {
+        var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
+        foreach (var d in setup.SeatDecks)
+            foreach (var id in d.Library.Append(d.CommanderId))
+                Assert(setup.Cards.TryGet(id, out _), $"{d.Name}: {id} missing from the merged database");
+    }
+
+    // ---------------- random-1 ----------------
+
+    private sealed class Probe
+    {
+        public required GameEngine Engine;
+        public required AgentContext Ctx;
+    }
+
+    private static Probe NewProbe(ulong seed)
+    {
+        var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
+        var engine = GameEngine.NewGame(new NewGameOptions
+        {
+            PlayerCount = 4, Decklists = setup.SeatDecks.Select(d => d.Library.ToList()).ToList(), Seed = seed,
+            Cards = setup.Cards, CommandZone = setup.SeatDecks.Select(d => new List<string> { d.CommanderId }).ToList(),
+            StartingLife = 40,
+        });
+        return new Probe { Engine = engine, Ctx = new AgentContext(0, new SplitMix64(seed), new EngineAccess(engine, 0)) };
+    }
+
+    private static void ScriptedTable()
+    {
+        var a = new RandomAgent();
+        var p = NewProbe(11);
+        var ctx = p.Ctx;
+        var hand = ImmutableArray.Create(101, 102, 103, 104, 105, 106, 107);
+        var opts = ImmutableArray.Create(new TargetOption(TargetType.Player, 1, "p1", ManaCost.Zero), new TargetOption(TargetType.Player, 2, "p2", ManaCost.Zero));
+        bool InHand(ImmutableArray<int> xs, int k) => xs.Length == k && xs.Distinct().Count() == k && xs.All(hand.Contains);
+        bool IsPerm(ImmutableArray<int> xs, ImmutableArray<int> of) => xs.OrderBy(x => x).SequenceEqual(of.OrderBy(x => x));
+
+        for (int rep = 0; rep < 50; rep++)
+        {
+            Assert(((MulliganResponse)a.Decide(new MulliganRequest(1, 0, hand, 2), ctx)).Keep, "always keep at 2 mulligans");
+            a.Decide(new MulliganRequest(1, 0, hand, 0), ctx);
+            Assert(InHand(((BottomCardsResponse)a.Decide(new BottomCardsRequest(1, 0, 2, hand), ctx)).CardObjectIdsToBottom, 2), "BottomCards");
+            Assert(InHand(((DiscardResponse)a.Decide(new DiscardRequest(1, 0, 3, hand), ctx)).CardObjectIdsToDiscard, 3), "Discard");
+
+            var pri = new PriorityActionRequest(1, 0, TurnStep.Main1, true, ImmutableArray.Create(
+                new AvailableAction(PriorityActionType.Pass, 0, null!, 0), new AvailableAction(PriorityActionType.PlayLand, 101, "plains", 0)));
+            var pr = (PriorityActionResponse)a.Decide(pri, ctx);
+            Assert(pr.Action == PriorityActionType.Pass || (pr.Action == PriorityActionType.PlayLand && pr.CardObjectId == 101), "Priority");
+            var onlyPass = new PriorityActionRequest(1, 0, TurnStep.Main1, true, ImmutableArray.Create(new AvailableAction(PriorityActionType.Pass, 0, null!, 0)));
+            Eq(((PriorityActionResponse)a.Decide(onlyPass, ctx)).Action, PriorityActionType.Pass, "Priority, Pass only");
+
+            var t = ((TargetSelectionResponse)a.Decide(new TargetSelectionRequest(1, 0, 101, "x", "player", opts), ctx)).Targets;
+            Assert(t.Length == 1 && opts.Any(o => o.Id == t[0].Id), "TargetSelection");
+            var at = ((AbilityTargetsResponse)a.Decide(new AbilityTargetsRequest(1, 0, 5, 0, "d", opts, null), ctx)).Targets;
+            Assert(at.Length == 1 && opts.Any(o => o.Id == at[0].Id), "AbilityTargets");
+            Assert(((ManaPaymentResponse)a.Decide(new ManaPaymentRequest(1, 0, ManaCost.Zero, ManaPool.Empty, 101, "x"), ctx)).GenericFrom == null, "ManaPayment auto-pay");
+
+            var three = ImmutableArray.Create(ImmutableArray.Create(1), ImmutableArray.Create(2), ImmutableArray.Create(3));
+            Assert(((AbilityCostChoiceResponse)a.Decide(new AbilityCostChoiceRequest(1, 0, 5, 0, "sac", 1, three), ctx)).OptionIndex is >= 0 and < 3, "AbilityCostChoice");
+            var allocs = ImmutableArray.Create(new ManaAllocation(1, 0, 0, 0, 0, 0), new ManaAllocation(0, 0, 0, 1, 0, 0));
+            Assert(((AbilityManaPaymentResponse)a.Decide(new AbilityManaPaymentRequest(1, 0, 5, 0, ManaCost.Zero, ManaPool.Empty, allocs), ctx)).OptionIndex is >= 0 and < 2, "AbilityManaPayment");
+            Assert(((ManaChoiceResponse)a.Decide(new ManaChoiceRequest(1, 0, 5, 0, 1, ImmutableArray.Create(ManaColor.White, ManaColor.Red)), ctx)).OptionIndex is >= 0 and < 2, "ManaChoice");
+
+            var ids = ImmutableArray.Create(7, 8, 9);
+            Assert(IsPerm(((TriggerOrderResponse)a.Decide(new TriggerOrderRequest(1, 0, ids, "d"), ctx)).OrderedTriggerIds, ids), "TriggerOrder");
+            Assert(IsPerm(((ReplacementOrderResponse)a.Decide(new ReplacementOrderRequest(1, 0, 3, ids, "d"), ctx)).OrderedReplacementIds, ids), "ReplacementOrder");
+            Assert(IsPerm(((OrderBlockersResponse)a.Decide(new OrderBlockersRequest(1, 0, 4, ids), ctx)).OrderedBlockerIds, ids), "OrderBlockers");
+
+            var ct = ((ChooseCopyTargetsResponse)a.Decide(new ChooseCopyTargetsRequest(1, 0, 3, "plains", opts), ctx)).Targets;
+            Assert(ct.Length == 0, "ChooseCopyTargets: a card needing no targets copies with none");
+
+            a.Decide(new OptionalEffectRequest(1, 0, 3, 0, "d"), ctx);
+            a.Decide(new CommanderZoneChoiceRequest(1, 0, 5, "903.9a", "d"), ctx);
+
+            var lib = ImmutableArray.Create(201, 202, 203, 204, 205);
+            var elig = ImmutableArray.Create(202, 204);
+            var found = ((SearchLibraryResponse)a.Decide(new SearchLibraryRequest(1, 0, 3, 0, lib, elig, 0, 3, "hand"), ctx)).Found;
+            Assert(found.Length <= 2 && found.Distinct().Count() == found.Length && found.All(elig.Contains), "SearchLibrary");
+            var found1 = ((SearchLibraryResponse)a.Decide(new SearchLibraryRequest(1, 0, 3, 0, lib, elig, 1, 1, "hand"), ctx)).Found;
+            Eq(found1.Length, 1, "SearchLibrary Min=Max=1");
+            Assert(IsPerm(((ArrangeLibraryTopResponse)a.Decide(new ArrangeLibraryTopRequest(1, 0, 3, ids), ctx)).Order, ids), "ArrangeLibraryTop");
+            Assert(IsPerm(((AssignFoundCardsResponse)a.Decide(new AssignFoundCardsRequest(1, 0, 3, ids, ImmutableArray.Create("hand", "battlefield", "hand")), ctx)).CardForSlot, ids), "AssignFoundCards");
+
+            var atk = ImmutableArray.Create(new AttackerOption(50, "a", ImmutableArray.Create(1, 2)), new AttackerOption(51, "b", ImmutableArray<int>.Empty));
+            var ar = ((DeclareAttackersResponse)a.Decide(new DeclareAttackersRequest(1, 0, atk), ctx)).Assignments;
+            Assert(ar.All(x => x.AttackerId == 50 && (x.DefenderPlayerIndex is 1 or 2)), "DeclareAttackers: only legal attackers at legal players");
+            var blk = ImmutableArray.Create(new BlockerOption(60, "c", ImmutableArray.Create(50)), new BlockerOption(61, "d", ImmutableArray<int>.Empty));
+            var br = ((DeclareBlockersResponse)a.Decide(new DeclareBlockersRequest(1, 0, ImmutableArray.Create(new AttackerInfo(50, "a", 1)), blk), ctx)).Assignments;
+            Assert(br.All(x => x.BlockerId == 60 && x.AttackerId == 50), "DeclareBlockers");
+        }
+    }
+
+    private static void MenaceEdges()
+    {
+        var a = new RandomAgent();
+        var ctx = NewProbe(12).Ctx;
+        var req = new DeclareBlockersRequest(1, 0, ImmutableArray.Create(new AttackerInfo(50, "a", 1)),
+            ImmutableArray.Create(new BlockerOption(60, "c", ImmutableArray.Create(50)), new BlockerOption(61, "d", ImmutableArray.Create(50))));
+        var one = new DeclareBlockersResponse(1, 0, ImmutableArray.Create(new BlockAssignment(60, 50)));
+        Assert(a.FollowUp(req, one, "blocker count", 1, ctx) == null, "a non-menace rejection has no follow-up");
+        Assert(((DeclareBlockersResponse)a.FollowUp(req, one, "menace: needs two blockers", 6, ctx)!).Assignments.IsEmpty, "after 5 attempts: no blocks");
+        // Object 50 is not a menace creature on this battlefield → nothing to add → no blocks.
+        Assert(((DeclareBlockersResponse)a.FollowUp(req, one, "Menace", 1, ctx)!).Assignments.IsEmpty, "no identifiable menace attacker: no blocks");
+        var none = new DeclareBlockersResponse(1, 0, ImmutableArray<BlockAssignment>.Empty);
+        Assert(a.FollowUp(req, none, "menace", 1, ctx) == null, "no blocks already rejected: no follow-up");
+        Assert(a.FollowUp(new MulliganRequest(1, 0, ImmutableArray<int>.Empty, 0), new MulliganResponse(1, 0, true), "menace", 1, ctx) == null, "other kinds: none");
+    }
+
+    private sealed record FakeRequest() : DecisionRequest(1, 0, "NotARealKind");
+
+    private static void UnknownKindDirect()
+    {
+        try
+        {
+            new RandomAgent().Decide(new FakeRequest(), NewProbe(13).Ctx);
+            throw new Exception("no error raised");
+        }
+        catch (UnknownRequestKind e) { Eq(e.Kind, "NotARealKind", "kind"); Assert(e.Message.Contains("NotARealKind"), "message names the kind: " + e.Message); }
+    }
+
+    /// <summary>random-1 except for one request kind, where it does something else.</summary>
+    private sealed class Wrapped : IAgent
+    {
+        private readonly RandomAgent _inner = new();
+        private readonly Func<DecisionRequest, DecisionResponse?> _override;
+        public Wrapped(Func<DecisionRequest, DecisionResponse?> o) { _override = o; }
+        public string Name => "test-wrapped";
+        public string Version => "0";
+        public string? Profile => null;
+        public DecisionResponse Decide(DecisionRequest r, AgentContext c) => _override(r) ?? _inner.Decide(r, c);
+        public DecisionResponse? FollowUp(DecisionRequest r, DecisionResponse x, string why, int n, AgentContext c) => null;
+    }
+
+    private static readonly RunOptions Defaults = new();
+
+    private static void UnknownKindGame()
+    {
+        var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
+        var agents = Runner.AgentsFor(Defaults, 4);
+        agents[2] = new Wrapped(r => r is MulliganRequest ? throw new UnknownRequestKind(r.Kind) : null);
+        var g = Runner.PlayGame(setup, agents, 0, Defaults, keepLog: false);
+        Eq(g.EndedBy, "agentError", "endedBy");
+        Assert(g.AgentError!.StartsWith("seat 2:") && g.AgentError.Contains("Mulligan"), "names seat and kind: " + g.AgentError);
+        Assert(g.RecordLine.Contains("\"agentError\":{\"seat\":2,"), "record names the seat");
+    }
+
+    private static void IllegalAnswer()
+    {
+        var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
+        var agents = Runner.AgentsFor(Defaults, 4);
+        agents[1] = new Wrapped(r => r is PriorityActionRequest p ? new PriorityActionResponse(p.RequestId, p.PlayerIndex, PriorityActionType.CastSpell, 987654, 0) : null);
+        var g = Runner.PlayGame(setup, agents, 0, Defaults, keepLog: false);
+        Eq(g.EndedBy, "agentError", "endedBy");
+        Eq(g.Rejections[1], 1, "seat 1 rejections");
+        Eq(g.Rejections.Sum(), 1, "total rejections");
+        Assert(g.ReplayOk, "the game up to the error still replays");
+        using var doc = JsonDocument.Parse(g.RecordLine);
+        Eq(doc.RootElement.GetProperty("seats")[1].GetProperty("rejections").GetInt32(), 1, "record rejections");
+        Eq(doc.RootElement.GetProperty("agentError").GetProperty("seat").GetInt32(), 1, "record agentError seat");
+    }
+
+    private static void ReplayAblation()
+    {
+        var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
+        var clean = Runner.PlayGame(setup, Runner.AgentsFor(Defaults, 4), 3, Defaults, keepLog: true);
+        Assert(clean.ReplayOk, "control: the untampered log replays");
+        bool flipped = false;
+        var bad = Runner.PlayGame(setup, Runner.AgentsFor(Defaults, 4), 3, Defaults, keepLog: false, tamperLog: log =>
+        {
+            var copy = log.ToList();
+            // Flip one event: the first combat damage to a player deals one more.
+            int i = copy.FindIndex(e => e is DamageDealtEvent d && d.IsCombat && d.RecipientPlayerIndex != null);
+            Assert(i >= 0, "seed 3 has combat damage to a player");
+            var d = (DamageDealtEvent)copy[i];
+            copy[i] = d with { Amount = d.Amount + 1 };
+            flipped = true;
+            return copy;
+        });
+        Assert(flipped, "tamper ran");
+        Assert(!bad.ReplayOk, "a flipped event must fail the replay check");
+    }
+
+    private static void CountsAgree()
+    {
+        var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
+        for (ulong seed = 0; seed < 3; seed++)
+        {
+            var g = Runner.PlayGame(setup, Runner.AgentsFor(Defaults, 4), seed, Defaults, keepLog: true);
+            var fin = EngineAccess.FinalSeats(g.Engine!);
+            using var doc = JsonDocument.Parse(g.RecordLine);
+            var seats = doc.RootElement.GetProperty("seats");
+            for (int s = 0; s < 4; s++)
+            {
+                Eq(seats[s].GetProperty("finalLife").GetInt32(), fin[s].life, $"seed {seed} seat {s} life");
+                Eq(seats[s].GetProperty("eliminated").GetBoolean(), fin[s].out_, $"seed {seed} seat {s} eliminated");
+            }
+            int casts = g.Log!.OfType<SpellCastEvent>().Count();
+            Eq(Enumerable.Range(0, 4).Sum(s => seats[s].GetProperty("spellsCast").GetInt32()), casts, "spellsCast total");
+        }
+    }
+
+    private static byte[]? _hundred;
+
+    private static void HundredGames()
+    {
+        var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
+        var o4 = new RunOptions { Games = 100, Seed = 0, Parallel = 4 };
+        var res = Runner.RunAll(setup, o4);
+        for (int i = 0; i < res.Length; i++)
+        {
+            Assert(res[i].Rejections.All(r => r == 0), $"seed {res[i].Seed}: rejections {string.Join(",", res[i].Rejections)}");
+            Assert(res[i].AgentError == null, $"seed {res[i].Seed}: {res[i].AgentError}");
+            Assert(res[i].ReplayOk, $"seed {res[i].Seed}: replay mismatch");
+            Eq(res[i].Seed, (ulong)i, "records in game-seed order");
+        }
+        _hundred = Record.FileBytes(res);
+        // P = 1 over the first 10 seeds gives the same bytes as those lines of the P = 4 run.
+        var p1 = Record.FileBytes(Runner.RunAll(setup, new RunOptions { Games = 10, Seed = 0, Parallel = 1 }));
+        var p4First10 = Record.FileBytes(res.Take(10));
+        Assert(p1.SequenceEqual(p4First10), "P=1 and P=4 bytes differ");
+    }
+
+    private static readonly string[] TopKeys =
+        { "schema", "engine", "decks", "seed", "engineSeed", "caps", "endedBy", "winner", "agentError", "turns", "steps", "events", "logDigest", "replayOk", "seats" };
+    private static readonly string[] SeatKeys =
+        { "seat", "deck", "agent", "agentVersion", "profile", "finalLife", "eliminated", "eliminatedOnTurn", "commanderCast", "commanderDied", "spellsCast", "attackersDeclared", "combatDamageToPlayers", "rejections" };
+    private static readonly string[] EndedBy = { "won", "turnCap", "stepCap", "logCap", "noDecision", "agentError" };
+
+    private static void RecordSchema()
+    {
+        byte[] bytes = _hundred ?? Record.FileBytes(Runner.RunAll(Runner.Prepare(DecksDir, Decks.DefaultSeats), new RunOptions { Games = 3 }));
+        Assert(bytes.Length > 0 && bytes[^1] == (byte)'\n', "ends with \\n");
+        Assert(!bytes.Contains((byte)'\r'), "no \\r");
+        Assert(!(bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB), "no BOM");
+        string text = Encoding.UTF8.GetString(bytes);
+        foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            using var doc = JsonDocument.Parse(line);
+            var root = doc.RootElement;
+            Assert(root.EnumerateObject().Select(p => p.Name).SequenceEqual(TopKeys), "top-level key order: " + string.Join(",", root.EnumerateObject().Select(p => p.Name)));
+            Eq(root.GetProperty("schema").GetString(), "play-record/1", "schema");
+            Assert(EndedBy.Contains(root.GetProperty("endedBy").GetString()), "endedBy value");
+            foreach (var s in root.GetProperty("seats").EnumerateArray())
+                Assert(s.EnumerateObject().Select(p => p.Name).SequenceEqual(SeatKeys), "seat key order");
+            AssertNoFloats(root);
+            foreach (var bad in new[] { "time", "Time", "date", "host", "machine", "path", "/home", "C:\\\\" })
+                Assert(!line.Contains(bad, StringComparison.Ordinal), $"record contains '{bad}'");
+        }
+    }
+
+    private static void AssertNoFloats(JsonElement e)
+    {
+        switch (e.ValueKind)
+        {
+            case JsonValueKind.Number: Assert(!e.GetRawText().Contains('.') && !e.GetRawText().Contains('e') && !e.GetRawText().Contains('E'), "non-integer number " + e.GetRawText()); break;
+            case JsonValueKind.Object: foreach (var p in e.EnumerateObject()) AssertNoFloats(p.Value); break;
+            case JsonValueKind.Array: foreach (var x in e.EnumerateArray()) AssertNoFloats(x); break;
+        }
+    }
+
+    private static byte[] GoldenRun() =>
+        Record.FileBytes(Runner.RunAll(Runner.Prepare(DecksDir, Decks.DefaultSeats), new RunOptions { Games = 3, Seed = 0, Parallel = 1 }));
+
+    private static void Golden()
+    {
+        byte[] want = File.ReadAllBytes(Path.Combine(Root, GoldenFile));
+        byte[] got = _hundred != null
+            ? Encoding.UTF8.GetBytes(string.Join("", Encoding.UTF8.GetString(_hundred).Split('\n').Take(3).Select(l => l + "\n")))
+            : GoldenRun();
+        Assert(got.SequenceEqual(want), $"golden differs (got sha {Decks.Sha256Hex(got)}, want {Decks.Sha256Hex(want)})");
+        Assert(GoldenRun().SequenceEqual(want), "golden differs on a fresh P=1 run");
+    }
+
+    // ---------------- source checks ----------------
+
+    private static IEnumerable<string> SourceFiles() =>
+        Directory.GetFiles(Path.Combine(Root, "src"), "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"));
+
+    private static void OnlyAdapterTouchesState()
+    {
+        var self = Path.Combine("src", "MtgPlay.Tests");
+        foreach (var f in SourceFiles())
+        {
+            if (Path.GetFileName(f) == "EngineAccess.cs" || f.Contains(self)) continue;
+            string src = File.ReadAllText(f);
+            Assert(!Regex.IsMatch(src, @"\bGameState\b|\.State\b"), $"{Path.GetRelativePath(Root, f)} touches GameState");
+        }
+    }
+
+    private static void NoReflectionNoPackages()
+    {
+        foreach (var f in SourceFiles())
+        {
+            string src = File.ReadAllText(f);
+            // Patterns are assembled so this file does not match itself.
+            foreach (var pat in new[] { "System." + "Reflection", "Binding" + "Flags", "Unsafe" + "Accessor", "Get" + "Field(", "Get" + "Method(" })
+                Assert(!src.Contains(pat), $"{Path.GetRelativePath(Root, f)} uses reflection ({pat})");
+        }
+        foreach (var f in Directory.GetFiles(Path.Combine(Root, "src"), "*.csproj", SearchOption.AllDirectories))
+            Assert(!File.ReadAllText(f).Contains("PackageReference"), $"{Path.GetRelativePath(Root, f)} has a PackageReference");
+        string cfg = File.ReadAllText(Path.Combine(Root, "nuget.config"));
+        Assert(cfg.Contains("<clear />") && !cfg.Contains("<add "), "nuget.config must clear all package sources");
+    }
+}

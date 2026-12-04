@@ -1,0 +1,120 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using MtgPlay;
+
+namespace MtgPlay.Cli;
+
+public static class Program
+{
+    private const string Usage =
+        "usage: run --games N --seed S [--seats a,b,c,d] [--agents random-1,...] [--max-turns 60] [--max-steps 4000]\n" +
+        "           [--log-cap 20000] [--parallel P] [--decks DIR] --out records.jsonl [--summary summary.json]\n" +
+        "Game i uses game seed S+i; the engine seed is 7000000+S+i. Exit 0 only if every game replays and no agent erred.";
+
+    public static int Main(string[] args)
+    {
+        if (args.Length == 0 || args[0] is "--help" or "-h" or "help") { Console.WriteLine(Usage); return args.Length == 0 ? 2 : 0; }
+        if (args[0] != "run") { Console.Error.WriteLine($"unknown command '{args[0]}'\n{Usage}"); return 2; }
+        try { return Run(args.Skip(1).ToArray()); }
+        catch (ArgumentException e) { Console.Error.WriteLine($"error: {e.Message}\n{Usage}"); return 2; }
+        catch (DeckError e) { Console.Error.WriteLine($"deck error: {e.Message}"); return 2; }
+    }
+
+    private static int Run(string[] a)
+    {
+        var kv = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (int i = 0; i < a.Length; i++)
+        {
+            if (a[i] is "--help" or "-h") { Console.WriteLine(Usage); return 0; }
+            if (!a[i].StartsWith("--", StringComparison.Ordinal) || i + 1 >= a.Length)
+                throw new ArgumentException($"bad argument '{a[i]}'");
+            kv[a[i]] = a[++i];
+        }
+        string Need(string k) => kv.TryGetValue(k, out var v) ? v : throw new ArgumentException($"{k} is required");
+        int Int(string k, int def) => kv.TryGetValue(k, out var v) ? int.Parse(v, CultureInfo.InvariantCulture) : def;
+        string[] List(string k, string[] def) => kv.TryGetValue(k, out var v) ? v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : def;
+
+        var known = new HashSet<string> { "--games", "--seed", "--seats", "--agents", "--max-turns", "--max-steps", "--log-cap", "--parallel", "--out", "--summary", "--decks" };
+        foreach (var k in kv.Keys) if (!known.Contains(k)) throw new ArgumentException($"unknown option {k}");
+
+        var o = new RunOptions
+        {
+            Games = int.Parse(Need("--games"), CultureInfo.InvariantCulture),
+            Seed = ulong.Parse(Need("--seed"), CultureInfo.InvariantCulture),
+            Seats = List("--seats", Decks.DefaultSeats),
+            Agents = List("--agents", new[] { RandomAgent.AgentName }),
+            MaxTurns = Int("--max-turns", 60), MaxSteps = Int("--max-steps", 4000), LogCap = Int("--log-cap", 20000),
+            Parallel = Int("--parallel", 1),
+        };
+        if (o.Games < 1) throw new ArgumentException("--games must be >= 1");
+        string outPath = Need("--out");
+        string? summaryPath = kv.TryGetValue("--summary", out var sp) ? sp : null;
+        string decksDir = kv.TryGetValue("--decks", out var dd) ? dd : Path.Combine(Decks.FindRepoRoot(), "decks");
+
+        var setup = Runner.Prepare(decksDir, o.Seats);
+        Runner.AgentsFor(o, setup.SeatDecks.Count); // validate names before playing
+
+        var sw = Stopwatch.StartNew();
+        var results = Runner.RunAll(setup, o);
+        sw.Stop();
+
+        byte[] file = Record.FileBytes(results);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath))!);
+        File.WriteAllBytes(outPath, file);
+        string sha = Decks.Sha256Hex(file);
+
+        var ended = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        foreach (var e in new[] { "won", "turnCap", "stepCap", "logCap", "noDecision", "agentError" }) ended[e] = 0;
+        foreach (var r in results) ended[r.EndedBy]++;
+        int replayFailures = results.Count(r => !r.ReplayOk);
+        var rejByAgent = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        foreach (var r in results)
+            for (int s = 0; s < r.SeatAgents.Length; s++)
+                rejByAgent[r.SeatAgents[s]] = (rejByAgent.TryGetValue(r.SeatAgents[s], out var c) ? c : 0) + r.Rejections[s];
+        double secs = sw.Elapsed.TotalSeconds;
+        double gps = secs > 0 ? results.Length / secs : 0;
+
+        Console.WriteLine($"games {results.Length}  endedBy {string.Join(" ", ended.Select(x => $"{x.Key}={x.Value}"))}");
+        Console.WriteLine($"replay failures {replayFailures}  rejections {string.Join(" ", rejByAgent.Select(x => $"{x.Key}={x.Value}"))}");
+        foreach (var r in results.Where(r => r.AgentError != null).Take(10)) Console.WriteLine($"agentError seed {r.Seed}: {r.AgentError}");
+        foreach (var r in results.Where(r => !r.ReplayOk).Take(10)) Console.WriteLine($"replay mismatch seed {r.Seed}");
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"wall {secs:F2}s  games/s {gps:F2}  parallel {o.Parallel}  cores {Environment.ProcessorCount}"));
+        Console.WriteLine($"records.jsonl sha256 {sha}");
+
+        if (summaryPath != null)
+        {
+            using var ms = new MemoryStream();
+            using (var w = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true }))
+            {
+                w.WriteStartObject();
+                w.WriteString("schema", "play-summary/1");
+                w.WriteNumber("games", results.Length);
+                w.WriteNumber("seed", o.Seed);
+                w.WriteString("seats", string.Join(",", o.Seats));
+                w.WriteString("agents", string.Join(",", o.Agents));
+                w.WriteStartObject("endedBy");
+                foreach (var x in ended) w.WriteNumber(x.Key, x.Value);
+                w.WriteEndObject();
+                w.WriteNumber("cappedGames", ended["turnCap"] + ended["stepCap"] + ended["logCap"]);
+                w.WriteNumber("replayFailures", replayFailures);
+                w.WriteNumber("agentErrors", ended["agentError"]);
+                w.WriteStartObject("rejections");
+                foreach (var x in rejByAgent) w.WriteNumber(x.Key, x.Value);
+                w.WriteEndObject();
+                w.WriteString("recordsSha256", sha);
+                w.WriteNumber("wallSeconds", Math.Round(secs, 3));
+                w.WriteNumber("gamesPerSecond", Math.Round(gps, 3));
+                w.WriteNumber("parallel", o.Parallel);
+                w.WriteNumber("processorCount", Environment.ProcessorCount);
+                w.WriteNumber("gamesPerSecondPerThread", Math.Round(gps / Math.Max(1, Math.Min(o.Parallel, Environment.ProcessorCount)), 3));
+                w.WriteEndObject();
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(summaryPath))!);
+            File.WriteAllBytes(summaryPath, ms.ToArray());
+        }
+        return replayFailures == 0 && ended["agentError"] == 0 ? 0 : 1;
+    }
+}

@@ -1,0 +1,59 @@
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  docs-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/docs-lint.py
+
+  build-test-run:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: build (Release)
+        run: |
+          dotnet build src/MtgPlay.Cli -c Release
+          dotnet build src/MtgPlay.Tests -c Release
+      - name: suite
+        run: |
+          dotnet run --project src/MtgPlay.Tests -c Release --no-build > suite.log 2>&1 || { cat suite.log; exit 1; }
+          grep -E "FAIL|SKIP|RESULT" suite.log
+      - name: run 100 games
+        run: |
+          dotnet run --project src/MtgPlay.Cli -c Release --no-build -- run --games 100 --seed 0 --parallel 2 --out out/records.jsonl --summary out/summary.json
+          echo "records.jsonl sha256 ($RUNNER_OS): $(sha256sum out/records.jsonl | cut -d' ' -f1)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: run-${{ runner.os }}
+          path: |
+            out/records.jsonl
+            out/summary.json
+
+  cross-os:
+    needs: build-test-run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: runs
+      - name: records.jsonl byte-identical on Windows and Linux (P3)
+        run: |
+          sha256sum runs/run-Linux/records.jsonl runs/run-Windows/records.jsonl
+          cmp runs/run-Linux/records.jsonl runs/run-Windows/records.jsonl
+          echo "identical"

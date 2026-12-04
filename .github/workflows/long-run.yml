@@ -1,0 +1,56 @@
+name: long-run
+on:
+  workflow_dispatch:
+    inputs:
+      games:
+        description: games per operating system
+        default: "1000"
+      seed:
+        description: first game seed
+        default: "0"
+      parallel:
+        description: threads
+        default: "4"
+
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet build src/MtgPlay.Cli -c Release
+      - name: run
+        run: |
+          dotnet run --project src/MtgPlay.Cli -c Release --no-build -- run --games ${{ inputs.games }} --seed ${{ inputs.seed }} --parallel ${{ inputs.parallel }} --out out/records.jsonl --summary out/summary.json
+          echo "records.jsonl sha256 ($RUNNER_OS): $(sha256sum out/records.jsonl | cut -d' ' -f1)"
+          cat out/summary.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: long-${{ runner.os }}
+          path: |
+            out/records.jsonl
+            out/summary.json
+
+  cross-os:
+    needs: run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: runs
+      - name: records.jsonl byte-identical on Windows and Linux (P3)
+        run: |
+          sha256sum runs/long-Linux/records.jsonl runs/long-Windows/records.jsonl
+          cmp runs/long-Linux/records.jsonl runs/long-Windows/records.jsonl
+          echo "identical"
