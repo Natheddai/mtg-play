@@ -464,9 +464,38 @@ public static class Program
         {
             Directory.CreateDirectory(Path.Combine(Root, "out"));
             File.WriteAllBytes(Path.Combine(Root, "out", "golden-got.jsonl"), got);
+            foreach (var line in DiffRecords(Encoding.UTF8.GetString(want), Encoding.UTF8.GetString(got))) Console.WriteLine("  diff " + line);
         }
         Assert(got.SequenceEqual(want), $"golden differs (actual bytes in out/golden-got.jsonl) (got sha {Decks.Sha256Hex(got)}, want {Decks.Sha256Hex(want)})");
         Assert(GoldenRun().SequenceEqual(want), "golden differs on a fresh P=1 run");
+    }
+
+    /// <summary>Field-level differences between two records files (for a readable CI log).</summary>
+    private static IEnumerable<string> DiffRecords(string want, string got)
+    {
+        var w = want.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var g = got.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        if (w.Length != g.Length) yield return $"line count want {w.Length} got {g.Length}";
+        for (int i = 0; i < Math.Min(w.Length, g.Length); i++)
+        {
+            if (w[i] == g[i]) continue;
+            var a = Flatten(JsonDocument.Parse(w[i]).RootElement, "");
+            var b = Flatten(JsonDocument.Parse(g[i]).RootElement, "");
+            foreach (var k in a.Keys.Union(b.Keys))
+            {
+                a.TryGetValue(k, out var x); b.TryGetValue(k, out var y);
+                if (x != y) yield return $"line {i} {k}: want {x} got {y}";
+            }
+        }
+    }
+
+    private static Dictionary<string, string> Flatten(JsonElement e, string prefix)
+    {
+        var r = new Dictionary<string, string>();
+        if (e.ValueKind == JsonValueKind.Object) foreach (var p in e.EnumerateObject()) foreach (var kv in Flatten(p.Value, prefix + "." + p.Name)) r[kv.Key] = kv.Value;
+        else if (e.ValueKind == JsonValueKind.Array) { int i = 0; foreach (var x in e.EnumerateArray()) foreach (var kv in Flatten(x, $"{prefix}[{i++}]")) r[kv.Key] = kv.Value; }
+        else r[prefix] = e.GetRawText();
+        return r;
     }
 
     // ---------------- source checks ----------------
