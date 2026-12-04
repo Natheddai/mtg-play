@@ -34,6 +34,7 @@ jobs:
           dotnet run --project src/MtgPlay.Tests -c Release --no-build > suite.log 2>&1 || { cat suite.log; exit 1; }
           grep -E "FAIL|SKIP|RESULT" suite.log
       - name: run 100 games
+        if: always()
         run: |
           dotnet run --project src/MtgPlay.Cli -c Release --no-build -- run --games 100 --seed 0 --parallel 2 --out out/records.jsonl --summary out/summary.json
           echo "records.jsonl sha256 ($RUNNER_OS): $(sha256sum out/records.jsonl | cut -d' ' -f1)"
@@ -44,6 +45,7 @@ jobs:
           path: |
             out/records.jsonl
             out/summary.json
+            out/golden-got.jsonl
 
   cross-os:
     needs: build-test-run
