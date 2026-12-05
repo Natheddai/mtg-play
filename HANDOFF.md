@@ -3,14 +3,18 @@
 Replaced each slice. Read second, after `CLAUDE.md`.
 
 - **Version:** play 0.1.2
-- **Code head:** `7231f95` (slice 3). This file and `reports/2026-12-05-7231f95.md` are the docs-only commit after it.
-- **Current ruling:** `rulings/PLAY-2026-12-05-slice3.md`: done, awaiting review.
+- **Code head:** `7231f95` (slice 3, unchanged). Bot v1 step 1 is docs only: walkthrough `docs/BOT_V1.md` (`9a9065c`),
+  this file and `reports/2026-12-05-9a9065c.md` after it, on branch `claude/project-thread-fkw13l` (pull request, not `main`).
+- **Current ruling:** `rulings/PLAY-2026-12-05-bot-v1.md` step 1 (walkthrough): done, awaiting review. Step 2 (the build)
+  waits for the review and for the engine's combat preview (player surface 1.1) relayed and re-pinned.
+- **Way of working:** branch + pull request (`CLAUDE.md` from `rulings/play/CLAUDE.start.md`); the user merges.
 - **Engine pin:** 0.3.32, player surface `PlayerApi` 1.0.0 (`engine/0.3.32/`, from mtg-reviewer
   `relay/engine-player-0.3.32/`, engine code `22062bd`). `engine/0.3.32/PLAYER_API.md` is the reference for what may be
   called.
 - **Decks pin:** compiler `cb453d1` (`decks/`, from mtg-reviewer `relay/compiler-decks-cb453d1/`): dain, frodo,
   slow_samurai, vrondiss. The compiler's 0.3.32 deck files come in a later re-pin.
-- **Agents:** random-1 1.0.1, random-2 1.0.0 (bot v1's yardstick).
+- **Agents:** random-1 1.0.1, random-2 1.0.0 (bot v1's yardstick). bot-v1 1.0.0 planned (`docs/BOT_V1.md`), not built.
+- **User decision (2026-12-05):** bot v1 mulligan keeps 7 with 2-6 lands and a spell while the decks are stand-in heavy.
 - **Record schema:** play-record/2 (`docs/RECORD.md`; summary.json is play-summary/2). Golden:
   `tests/golden/records-seed0-2.jsonl` (random-1) and `records-random2-seed0-2.jsonl`, both at 15 turns per seat.
   random-1 proof fixture: `tests/golden/random1-0.1.1-seed0-99.jsonl` (0.1.1's records, 60 per seat, 16,000 steps).
@@ -31,5 +35,9 @@ Replaced each slice. Read second, after `CLAUDE.md`.
   a plan, so it skips free non-mana activations (fetch lands, Commander's Sphere's sacrifice). With the flag: random-2
   1.1.0.
 - **O-9** Engine ask: no target count on the surface. The ward guard leaves out every cast while ward is out (wider than
-  "targeted casts"); ChooseCopyTargets counts the copied spell's targets on the stack. Waiting on a ruling about whether
-  the wider guard needs a random-1 version bump.
+  "targeted casts"); ChooseCopyTargets counts the copied spell's targets on the stack. Ruled (slice 3 review): random-1
+  stays 1.0.1 until a deck with ward or a target count arrives.
+- **O-10** Bot v1 build waits on engine ask 3 (combat preview) plus 3b (legal blockers per attacker; previews of other
+  seats' attacks). New asks from the walkthrough: 4 confirmed (no "enters tapped" fact), 5 (no description of what an
+  activated ability does; bushido absent from `Keywords`). See `docs/BOT_V1.md` §8.
+- **O-11** Pinned decks are 85-90 lands in 99 (stand-ins). Mulligan dial `keep7MaxLands` 6 until the decks change.
