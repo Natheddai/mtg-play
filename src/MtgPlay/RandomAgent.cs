@@ -12,7 +12,7 @@ public sealed class RandomAgent : IAgent
 {
     public const string AgentName = "random-1";
     public string Name => AgentName;
-    public string Version => "1.0.0";
+    public string Version => "1.0.1";
     public string? Profile => null;
 
     public const int KeepPercent = 70;        // Mulligan

@@ -44,6 +44,8 @@ public static class Program
         Test("random-1: a request kind it has no rule for fails by name", UnknownKindDirect);
         Test("P5 runner: an unknown request kind ends the game agentError naming the kind", UnknownKindGame);
         Test("P5 runner: an illegal answer ends the game agentError and is counted", IllegalAnswer);
+        Test("caps: the turn cap is per seat, steps and events scale with it, and the record states them", CapScaling);
+        Test("game length: turns per player, nearest-rank median and p95, count past 25", GameLengthStats);
         Test("P4 replay: a tampered log fails the replay check (ablation), the untampered one passes", ReplayAblation);
         Test("records: counts from the log agree with the engine's final state", CountsAgree);
         Test("P5 random-1: 100 games, every seat 0 rejections, every game replays; P=1 equals P=4", HundredGames);
@@ -324,7 +326,35 @@ public static class Program
         public DecisionResponse? FollowUp(DecisionRequest r, DecisionResponse x, string why, int n, AgentContext c) => null;
     }
 
-    private static readonly RunOptions Defaults = new();
+    // The suite's games use the slice-1 length (15 turns per seat = 60 engine turns at four seats) to stay fast; the
+    // default cap (60 per seat) is exercised by CapScaling and the CI runs.
+    private static readonly RunOptions Defaults = new() { MaxTurnsPerSeat = 15 };
+
+    private static void CapScaling()
+    {
+        var d = new RunOptions();
+        Eq(d.MaxTurnsPerSeat, 60, "default turns per seat");
+        Eq(d.EngineTurnLimit(4), 240, "four seats"); Eq(d.EngineTurnLimit(2), 120, "two seats");
+        Eq(d.StepCap(4), 16000, "default steps at four seats"); Eq(d.EventCap(4), 80000, "default events at four seats");
+        Eq(new RunOptions { MaxTurnsPerSeat = 15 }.StepCap(4), 4000, "slice-1 steps at 15 per seat");
+        Eq(new RunOptions { MaxTurnsPerSeat = 15, MaxSteps = 7 }.StepCap(4), 7, "explicit steps win");
+        // A tiny cap fires: the game stops once the engine's turn number passes 2 x 4 = 8.
+        var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
+        var o = new RunOptions { MaxTurnsPerSeat = 2 };
+        var g = Runner.PlayGame(setup, Runner.AgentsFor(o, 4), 0, o, keepLog: false);
+        Eq(g.EndedBy, "turnCap", "endedBy"); Eq(g.Turns, 9, "turns"); Assert(g.ReplayOk, "replays");
+        Assert(g.RecordLine.Contains("\"caps\":{\"turnsPerSeat\":2,\"engineTurns\":8,\"steps\":533,\"events\":2666}"), "caps in record: " + g.RecordLine[..300]);
+    }
+
+    private static void GameLengthStats()
+    {
+        Eq(GameLength.PerPlayer(61, 4), 16, "61 engine turns, 4 seats"); Eq(GameLength.PerPlayer(100, 4), 25, "exact multiple"); Eq(GameLength.PerPlayer(101, 4), 26, "rounds up");
+        var (m, p, s) = GameLength.Summarize(Enumerable.Range(1, 100));
+        Eq(m, 50, "median of 1..100"); Eq(p, 95, "p95 of 1..100"); Eq(s, 75, "past 25 of 1..100");
+        var one = GameLength.Summarize(new[] { 30 });
+        Eq(one.Median, 30, "single"); Eq(one.P95, 30, "single p95"); Eq(one.PastSlowLine, 1, "single past");
+        Eq(GameLength.Summarize(new[] { 25, 25 }).PastSlowLine, 0, "25 is not past 25");
+    }
 
     private static void UnknownKindGame()
     {
@@ -397,7 +427,7 @@ public static class Program
     private static void HundredGames()
     {
         var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
-        var o4 = new RunOptions { Games = 100, Seed = 0, Parallel = 4 };
+        var o4 = new RunOptions { Games = 100, Seed = 0, Parallel = 4, MaxTurnsPerSeat = 15 };
         var res = Runner.RunAll(setup, o4);
         for (int i = 0; i < res.Length; i++)
         {
@@ -408,7 +438,7 @@ public static class Program
         }
         _hundred = Record.FileBytes(res);
         // P = 1 over the first 10 seeds gives the same bytes as those lines of the P = 4 run.
-        var p1 = Record.FileBytes(Runner.RunAll(setup, new RunOptions { Games = 10, Seed = 0, Parallel = 1 }));
+        var p1 = Record.FileBytes(Runner.RunAll(setup, new RunOptions { Games = 10, Seed = 0, Parallel = 1, MaxTurnsPerSeat = 15 }));
         var p4First10 = Record.FileBytes(res.Take(10));
         Assert(p1.SequenceEqual(p4First10), "P=1 and P=4 bytes differ");
     }
@@ -421,7 +451,7 @@ public static class Program
 
     private static void RecordSchema()
     {
-        byte[] bytes = _hundred ?? Record.FileBytes(Runner.RunAll(Runner.Prepare(DecksDir, Decks.DefaultSeats), new RunOptions { Games = 3 }));
+        byte[] bytes = _hundred ?? Record.FileBytes(Runner.RunAll(Runner.Prepare(DecksDir, Decks.DefaultSeats), new RunOptions { Games = 3, MaxTurnsPerSeat = 15 }));
         Assert(bytes.Length > 0 && bytes[^1] == (byte)'\n', "ends with \\n");
         Assert(!bytes.Contains((byte)'\r'), "no \\r");
         Assert(!(bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB), "no BOM");
@@ -431,7 +461,7 @@ public static class Program
             using var doc = JsonDocument.Parse(line);
             var root = doc.RootElement;
             Assert(root.EnumerateObject().Select(p => p.Name).SequenceEqual(TopKeys), "top-level key order: " + string.Join(",", root.EnumerateObject().Select(p => p.Name)));
-            Eq(root.GetProperty("schema").GetString(), "play-record/1", "schema");
+            Eq(root.GetProperty("schema").GetString(), "play-record/2", "schema");
             Assert(EndedBy.Contains(root.GetProperty("endedBy").GetString()), "endedBy value");
             foreach (var s in root.GetProperty("seats").EnumerateArray())
                 Assert(s.EnumerateObject().Select(p => p.Name).SequenceEqual(SeatKeys), "seat key order");
@@ -452,7 +482,7 @@ public static class Program
     }
 
     private static byte[] GoldenRun() =>
-        Record.FileBytes(Runner.RunAll(Runner.Prepare(DecksDir, Decks.DefaultSeats), new RunOptions { Games = 3, Seed = 0, Parallel = 1 }));
+        Record.FileBytes(Runner.RunAll(Runner.Prepare(DecksDir, Decks.DefaultSeats), new RunOptions { Games = 3, Seed = 0, Parallel = 1, MaxTurnsPerSeat = 15 }));
 
     private static void Golden()
     {

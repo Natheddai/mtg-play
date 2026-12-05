@@ -10,10 +10,19 @@ public sealed class RunOptions
     public ulong Seed { get; init; }
     public IReadOnlyList<string> Seats { get; init; } = Decks.DefaultSeats;
     public IReadOnlyList<string> Agents { get; init; } = new[] { RandomAgent.AgentName };
-    public int MaxTurns { get; init; } = 60;
-    public int MaxSteps { get; init; } = 4000;
-    public int LogCap { get; init; } = 20000;
+    /// <summary>The turn cap is per player: the game stops once the engine's turn number passes this x the seat count.</summary>
+    public int MaxTurnsPerSeat { get; init; } = 60;
+    /// <summary>Explicit step cap; null = the default scaled with the engine-turn limit (<see cref="StepCap"/>).</summary>
+    public int? MaxSteps { get; init; }
+    /// <summary>Explicit log-event cap; null = the default scaled with the engine-turn limit (<see cref="EventCap"/>).</summary>
+    public int? LogCap { get; init; }
     public int Parallel { get; init; } = 1;
+
+    /// <summary>The engine's turn number counts every player's turn, so the cap is MaxTurnsPerSeat x seats.</summary>
+    public int EngineTurnLimit(int seats) => MaxTurnsPerSeat * seats;
+    /// <summary>Defaults are the slice-1 values (4000 steps, 20000 events for a 60-engine-turn game) scaled by limit / 60.</summary>
+    public int StepCap(int seats) => MaxSteps ?? (int)(4000L * EngineTurnLimit(seats) / 60);
+    public int EventCap(int seats) => LogCap ?? (int)(20000L * EngineTurnLimit(seats) / 60);
 }
 
 /// <summary>What one game produced: the record line plus what the summary needs.</summary>
@@ -22,6 +31,8 @@ public sealed class GameResult
     public required ulong Seed { get; init; }
     public required string RecordLine { get; init; }   // one JSON object, no trailing newline
     public required string EndedBy { get; init; }
+    public required int Turns { get; init; }            // the record's `turns`: highest turn number started
+    public required int Seats { get; init; }
     public required bool ReplayOk { get; init; }
     public required int[] Rejections { get; init; }
     public required string[] SeatAgents { get; init; }
@@ -36,7 +47,7 @@ public static class Runner
     public const ulong EngineSeedBase = 7_000_000UL;
     /// <summary>Purpose constant of an agent's decision stream (SplitMix64.Derive).</summary>
     public const ulong PurposeAgentDecisions = 0xA6E7_0001UL;
-    public const string Schema = "play-record/1";
+    public const string Schema = "play-record/2";
     public const int StartingLife = 40;
 
     public sealed class Setup
@@ -104,6 +115,7 @@ public static class Runner
         for (int s = 0; s < n; s++)
             ctxs[s] = new AgentContext(s, SplitMix64.Derive(gameSeed, s, PurposeAgentDecisions), new EngineAccess(engine, s));
 
+        int turnLimit = o.EngineTurnLimit(n), stepCap = o.StepCap(n), eventCap = o.EventCap(n);
         var rejections = new int[n];
         string? endedBy = null;
         int? errorSeat = null;
@@ -113,9 +125,9 @@ public static class Runner
         while (true)
         {
             if (EngineAccess.IsGameOver(engine)) { endedBy = "won"; break; }
-            if (EngineAccess.TurnNumber(engine) > o.MaxTurns) { endedBy = "turnCap"; break; }
-            if (steps >= o.MaxSteps) { endedBy = "stepCap"; break; }
-            if (engine.Log.Count >= o.LogCap) { endedBy = "logCap"; break; }
+            if (EngineAccess.TurnNumber(engine) > turnLimit) { endedBy = "turnCap"; break; }
+            if (steps >= stepCap) { endedBy = "stepCap"; break; }
+            if (engine.Log.Count >= eventCap) { endedBy = "logCap"; break; }
             var req = engine.Pending;
             if (req == null) { endedBy = "noDecision"; break; }
 
@@ -152,21 +164,43 @@ public static class Runner
 
         IReadOnlyList<GameEvent> log = engine.Log;
         IReadOnlyList<GameEvent> replayLog = tamperLog != null ? tamperLog(log) : log;
-        bool replayOk = EngineAccess.ReplayMatches(engine, replayLog);
+        // One rebuild per game serves both P4 and finalLife. If it throws (replayOk false, run fails), fall back to
+        // the engine's own final life so the record is still written.
+        var replay = EngineAccess.Replay(engine, replayLog);
+        bool replayOk = replay.Ok;
         string logDigest = LogDigest(log);
 
         var stats = LogStats.From(log, n, setup.SeatDecks.Select(d => d.CommanderId).ToArray());
-        stats.FinalLife = EngineAccess.LifeFromLog(log);
+        stats.FinalLife = replay.Life;
         string line = Record.Write(setup, agents, gameSeed, engineSeed, o, endedBy!, stats, errorSeat, errorReason,
-            steps, log.Count, logDigest, replayOk, rejections);
+            steps, log.Count, logDigest, replayOk, rejections, turnLimit, stepCap, eventCap);
 
         return new GameResult
         {
             Seed = gameSeed, RecordLine = line, EndedBy = endedBy!, ReplayOk = replayOk, Rejections = rejections,
+            Turns = stats.Turns, Seats = n,
             SeatAgents = agents.Select(a => a.Name).ToArray(),
             AgentError = errorReason == null ? null : $"seat {errorSeat}: {errorReason}",
             Log = keepLog ? log : null, Engine = keepLog ? engine : null,
         };
+    }
+}
+
+/// <summary>Game length in turns per player, for summary.json.</summary>
+public static class GameLength
+{
+    public const int SlowLine = 25;
+
+    /// <summary>The engine's turn number divided by the seats, rounded up.</summary>
+    public static int PerPlayer(int engineTurns, int seats) => (engineTurns + seats - 1) / seats;
+
+    /// <summary>Nearest-rank median and 95th percentile (integers, no interpolation) and the count past the slow line.</summary>
+    public static (int Median, int P95, int PastSlowLine) Summarize(IEnumerable<int> turnsPerPlayer)
+    {
+        var a = turnsPerPlayer.OrderBy(x => x).ToArray();
+        if (a.Length == 0) return (0, 0, 0);
+        int Rank(int pct) => a[Math.Max(0, (pct * a.Length + 99) / 100 - 1)];
+        return (Rank(50), Rank(95), a.Count(x => x > SlowLine));
     }
 }
 
@@ -189,7 +223,7 @@ public sealed class LogStats
     /// commanderDied: the seat's own commander (not a token, not a copy) moving from the battlefield to the
     /// graveyard. spellsCast: SpellCastEvent by the seat. attackersDeclared: attackers in the seat's
     /// AttackersDeclaredEvents. combatDamageToPlayers: combat DamageDealtEvent amounts to a player, by the source's
-    /// controller. finalLife is set by the runner from the state rebuilt from the log (EngineAccess.LifeFromLog):
+    /// controller. finalLife is set by the runner from the state rebuilt from the log (EngineAccess.Replay):
     /// damage changes life without a LifeChangedEvent, and recomputing life here would be rules logic. eliminated: PlayerLostEvent or
     /// PlayerLeftEvent; eliminatedOnTurn: the turn number of the latest TurnStartedEvent before it.
     /// </summary>
@@ -247,7 +281,7 @@ public static class Record
 
     public static string Write(Runner.Setup setup, IAgent[] agents, ulong seed, ulong engineSeed, RunOptions o,
         string endedBy, LogStats st, int? errorSeat, string? errorReason, int steps, int events, string logDigest,
-        bool replayOk, int[] rejections)
+        bool replayOk, int[] rejections, int turnLimit, int stepCap, int eventCap)
     {
         using var ms = new MemoryStream();
         using (var w = new Utf8JsonWriter(ms, WriterOptions))
@@ -262,9 +296,10 @@ public static class Record
             w.WriteNumber("seed", seed);
             w.WriteNumber("engineSeed", engineSeed);
             w.WriteStartObject("caps");
-            w.WriteNumber("turns", o.MaxTurns);
-            w.WriteNumber("steps", o.MaxSteps);
-            w.WriteNumber("events", o.LogCap);
+            w.WriteNumber("turnsPerSeat", o.MaxTurnsPerSeat);
+            w.WriteNumber("engineTurns", turnLimit);
+            w.WriteNumber("steps", stepCap);
+            w.WriteNumber("events", eventCap);
             w.WriteEndObject();
             w.WriteString("endedBy", endedBy);
             if (st.Winner is int win) w.WriteNumber("winner", win); else w.WriteNull("winner");

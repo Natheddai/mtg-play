@@ -64,7 +64,7 @@ ends the game agentError naming the kind` · `random-1: a request kind it has no
 P=4`.
 
 ## P6 — Records are data: byte-stable, versioned, and free of timings.
-`records.jsonl` holds one `play-record/1` object per game, in game-seed order, keys in the fixed order of
+`records.jsonl` holds one `play-record/2` object per game, in game-seed order, keys in the fixed order of
 `docs/RECORD.md`, UTF-8 without BOM, `\n` line ends, integers only. No wall-clock time, no machine name, no path.
 Timings live only in `summary.json`, which is not a record. A schema change bumps `schema` and is a design change
 (written walkthrough first). The golden `tests/golden/records-seed0-2.jsonl` is regenerated only with

@@ -9,9 +9,10 @@ namespace MtgPlay.Cli;
 public static class Program
 {
     private const string Usage =
-        "usage: run --games N --seed S [--seats a,b,c,d] [--agents random-1,...] [--max-turns 60] [--max-steps 4000]\n" +
-        "           [--log-cap 20000] [--parallel P] [--decks DIR] --out records.jsonl [--summary summary.json]\n" +
-        "Game i uses game seed S+i; the engine seed is 7000000+S+i. Exit 0 only if every game replays and no agent erred.";
+        "usage: run --games N --seed S [--seats a,b,c,d] [--agents random-1,...] [--max-turns-per-seat 60]\n" +
+        "           [--max-steps N] [--log-cap N] [--parallel P] [--decks DIR] --out records.jsonl [--summary summary.json]\n" +
+        "The turn cap is per player: the game stops once the engine's turn number passes N x seats. --max-steps and --log-cap\n" +
+        "default to 4000 and 20000 scaled by (N x seats) / 60. Game i uses game seed S+i; the engine seed is 7000000+S+i. Exit 0 only if every game replays and no agent erred.";
 
     public static int Main(string[] args)
     {
@@ -36,7 +37,7 @@ public static class Program
         int Int(string k, int def) => kv.TryGetValue(k, out var v) ? int.Parse(v, CultureInfo.InvariantCulture) : def;
         string[] List(string k, string[] def) => kv.TryGetValue(k, out var v) ? v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : def;
 
-        var known = new HashSet<string> { "--games", "--seed", "--seats", "--agents", "--max-turns", "--max-steps", "--log-cap", "--parallel", "--out", "--summary", "--decks" };
+        var known = new HashSet<string> { "--games", "--seed", "--seats", "--agents", "--max-turns-per-seat", "--max-steps", "--log-cap", "--parallel", "--out", "--summary", "--decks" };
         foreach (var k in kv.Keys) if (!known.Contains(k)) throw new ArgumentException($"unknown option {k}");
 
         var o = new RunOptions
@@ -45,10 +46,13 @@ public static class Program
             Seed = ulong.Parse(Need("--seed"), CultureInfo.InvariantCulture),
             Seats = List("--seats", Decks.DefaultSeats),
             Agents = List("--agents", new[] { RandomAgent.AgentName }),
-            MaxTurns = Int("--max-turns", 60), MaxSteps = Int("--max-steps", 4000), LogCap = Int("--log-cap", 20000),
+            MaxTurnsPerSeat = Int("--max-turns-per-seat", 60),
+            MaxSteps = kv.ContainsKey("--max-steps") ? Int("--max-steps", 0) : null,
+            LogCap = kv.ContainsKey("--log-cap") ? Int("--log-cap", 0) : null,
             Parallel = Int("--parallel", 1),
         };
         if (o.Games < 1) throw new ArgumentException("--games must be >= 1");
+        if (o.MaxTurnsPerSeat < 1) throw new ArgumentException("--max-turns-per-seat must be >= 1");
         string outPath = Need("--out");
         string? summaryPath = kv.TryGetValue("--summary", out var sp) ? sp : null;
         string decksDir = kv.TryGetValue("--decks", out var dd) ? dd : Path.Combine(Decks.FindRepoRoot(), "decks");
@@ -73,10 +77,16 @@ public static class Program
         foreach (var r in results)
             for (int s = 0; s < r.SeatAgents.Length; s++)
                 rejByAgent[r.SeatAgents[s]] = (rejByAgent.TryGetValue(r.SeatAgents[s], out var c) ? c : 0) + r.Rejections[s];
+
+        // Game length in turns per player: the record's `turns` divided by the seats, rounded up. Nearest-rank
+        // percentiles (integers, no interpolation) over every game, capped ones included.
+        const int SlowLine = GameLength.SlowLine;
+        var (median, p95, slow) = GameLength.Summarize(results.Select(r => GameLength.PerPlayer(r.Turns, r.Seats)));
         double secs = sw.Elapsed.TotalSeconds;
         double gps = secs > 0 ? results.Length / secs : 0;
 
         Console.WriteLine($"games {results.Length}  endedBy {string.Join(" ", ended.Select(x => $"{x.Key}={x.Value}"))}");
+        Console.WriteLine($"game length (turns per player) median {median}  p95 {p95}  past {SlowLine}: {slow} of {results.Length}");
         Console.WriteLine($"replay failures {replayFailures}  rejections {string.Join(" ", rejByAgent.Select(x => $"{x.Key}={x.Value}"))}");
         foreach (var r in results.Where(r => r.AgentError != null).Take(10)) Console.WriteLine($"agentError seed {r.Seed}: {r.AgentError}");
         foreach (var r in results.Where(r => !r.ReplayOk).Take(10)) Console.WriteLine($"replay mismatch seed {r.Seed}");
@@ -90,13 +100,20 @@ public static class Program
             using (var w = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true }))
             {
                 w.WriteStartObject();
-                w.WriteString("schema", "play-summary/1");
+                w.WriteString("schema", "play-summary/2");
                 w.WriteNumber("games", results.Length);
                 w.WriteNumber("seed", o.Seed);
                 w.WriteString("seats", string.Join(",", o.Seats));
                 w.WriteString("agents", string.Join(",", o.Agents));
                 w.WriteStartObject("endedBy");
                 foreach (var x in ended) w.WriteNumber(x.Key, x.Value);
+                w.WriteEndObject();
+                w.WriteNumber("maxTurnsPerSeat", o.MaxTurnsPerSeat);
+                w.WriteStartObject("gameLengthTurnsPerPlayer");
+                w.WriteNumber("median", median);
+                w.WriteNumber("p95", p95);
+                w.WriteNumber("slowLine", SlowLine);
+                w.WriteNumber("gamesPastSlowLine", slow);
                 w.WriteEndObject();
                 w.WriteNumber("cappedGames", ended["turnCap"] + ended["stepCap"] + ended["logCap"]);
                 w.WriteNumber("replayFailures", replayFailures);

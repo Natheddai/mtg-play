@@ -66,8 +66,9 @@ public sealed class EngineAccess
     public bool CastNeedsTargets(AvailableAction a) => CastDefinition(a)?.NeedsTargets ?? false;
 
     private static bool HasKeyword(CardDefinition def, string kw) =>
-        (def.Keywords?.Any(k => string.Equals(k, kw, StringComparison.OrdinalIgnoreCase)) ?? false)
-        || (def.GrantedKeywords?.Any(k => string.Equals(k, kw, StringComparison.OrdinalIgnoreCase)) ?? false);
+        // Printed keywords only. GrantedKeywords is what a grant-keyword spell gives to OTHER creatures until end of turn,
+        // not what this card has. Effective keywords come with PlayerView.Keywords in the 0.3.32 re-pin.
+        def.Keywords?.Any(k => string.Equals(k, kw, StringComparison.OrdinalIgnoreCase)) ?? false;
 
     /// <summary>Any permanent on the battlefield whose definition carries a ward cost or the ward keyword.</summary>
     public bool AnyWardOnBattlefield()
@@ -98,23 +99,21 @@ public sealed class EngineAccess
     public static bool IsGameOver(GameEngine e) => e.State.IsGameOver;
     public static int TurnNumber(GameEngine e) => e.State.TurnNumber;
 
+    /// <summary>The outcome of the single rebuild-from-log: P4's verdict and the seats' life totals.</summary>
+    public readonly record struct ReplayOutcome(bool Ok, int[] Life);
+
     /// <summary>
-    /// P4: rebuild the game from the log and compare it with the engine's final state. A rebuild that throws is a
-    /// replay failure too (recorded as replayOk false, which fails the run), never swallowed as a pass.
+    /// P4: rebuild the game from the log ONCE and compare it with the engine's final state. A rebuild that throws is a
+    /// replay failure too (Ok false, which fails the run), never swallowed as a pass. Life is that of the rebuilt state
+    /// (damage changes life without a LifeChangedEvent); when the rebuild throws it falls back to the engine's own
+    /// final state, which only happens on a failing run.
     /// </summary>
-    public static bool ReplayMatches(GameEngine e, IReadOnlyList<GameEvent> log)
+    public static ReplayOutcome Replay(GameEngine e, IReadOnlyList<GameEvent> log)
     {
         GameState rebuilt;
         try { rebuilt = GameEngine.RebuildFromLog(log); }
-        catch (Exception) { return false; }
-        return GameSerialization.StatesEqual(rebuilt, e.State);
-    }
-
-    /// <summary>Life totals of the state rebuilt from the log.</summary>
-    public static int[] LifeFromLog(IReadOnlyList<GameEvent> log)
-    {
-        var st = GameEngine.RebuildFromLog(log);
-        return st.Players.Select(p => p.Life).ToArray();
+        catch (Exception) { return new ReplayOutcome(false, e.State.Players.Select(p => p.Life).ToArray()); }
+        return new ReplayOutcome(GameSerialization.StatesEqual(rebuilt, e.State), rebuilt.Players.Select(p => p.Life).ToArray());
     }
 
     /// <summary>For tests: per seat (life, hasLost or hasLeft) of the engine's final state.</summary>
