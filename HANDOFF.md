@@ -8,6 +8,9 @@ Replaced each slice. Read second, after `CLAUDE.md`.
 - **Current ruling:** `rulings/PLAY-2026-12-05-bot-v1.md` step 1 (walkthrough): done, awaiting review. Step 2 (the build)
   waits for the review and for the engine's combat preview (player surface 1.1) relayed and re-pinned.
 - **Way of working:** branch + pull request (`CLAUDE.md` from `rulings/play/CLAUDE.start.md`); the user merges.
+- **Emulated branch protection (2026-12-05, infra PR):** `.claude/settings.json` denies pushes to `main`, force-pushes,
+  branch deletes and `git reset --hard origin/main`; CI `main-guard` / `merged-via-pr` goes red on a push to `main` that is
+  not a merged pull request. GitHub itself does not protect `main` (free plan).
 - **Engine pin:** 0.3.32, player surface `PlayerApi` 1.0.0 (`engine/0.3.32/`, from mtg-reviewer
   `relay/engine-player-0.3.32/`, engine code `22062bd`). `engine/0.3.32/PLAYER_API.md` is the reference for what may be
   called.
