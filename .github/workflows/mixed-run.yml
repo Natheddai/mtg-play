@@ -1,0 +1,63 @@
+name: mixed-run
+# One agent against three of another, seats rotated: each rotation plays the same game seeds with the challenger in a
+# different seat. Linux only (cross-OS identity is long-run's job). Prints each agent's win rate over all rotations.
+on:
+  workflow_dispatch:
+    inputs:
+      challenger:
+        description: the agent in one seat
+        default: "random-2"
+      field:
+        description: the agent in the other three seats
+        default: "random-1"
+      games:
+        description: games per rotation (four rotations)
+        default: "250"
+      seed:
+        description: first game seed
+        default: "0"
+      parallel:
+        description: threads
+        default: "4"
+
+jobs:
+  rotation:
+    strategy:
+      fail-fast: false
+      matrix:
+        seat: [0, 1, 2, 3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet build src/MtgPlay.Cli -c Release
+      - name: run
+        run: |
+          agents=""
+          for s in 0 1 2 3; do
+            if [ "$s" = "${{ matrix.seat }}" ]; then a="${{ inputs.challenger }}"; else a="${{ inputs.field }}"; fi
+            agents="${agents:+$agents,}$a"
+          done
+          echo "agents: $agents"
+          dotnet run --project src/MtgPlay.Cli -c Release --no-build -- run --games ${{ inputs.games }} --seed ${{ inputs.seed }} --parallel ${{ inputs.parallel }} --agents "$agents" --out out/records-seat${{ matrix.seat }}.jsonl --summary out/summary-seat${{ matrix.seat }}.json
+          cat out/summary-seat${{ matrix.seat }}.json
+          python3 tools/winrates.py out/records-seat${{ matrix.seat }}.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mixed-seat${{ matrix.seat }}
+          path: out/
+
+  win-rates:
+    needs: rotation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: runs
+      - name: win rates over all rotations
+        run: python3 tools/winrates.py runs/mixed-seat*/records-seat*.jsonl

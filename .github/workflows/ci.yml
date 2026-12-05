@@ -36,7 +36,7 @@ jobs:
       - name: run 100 games
         if: always()
         run: |
-          dotnet run --project src/MtgPlay.Cli -c Release --no-build -- run --games 100 --seed 0 --parallel 2 --out out/records.jsonl --summary out/summary.json
+          dotnet run --project src/MtgPlay.Cli -c Release --no-build -- run --games 100 --seed 0 --parallel 2 --agents random-2,random-2,random-2,random-2 --out out/records.jsonl --summary out/summary.json
           echo "records.jsonl sha256 ($RUNNER_OS): $(sha256sum out/records.jsonl | cut -d' ' -f1)"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -46,6 +46,7 @@ jobs:
             out/records.jsonl
             out/summary.json
             out/golden-got.jsonl
+            out/golden2-got.jsonl
 
   cross-os:
     needs: build-test-run
