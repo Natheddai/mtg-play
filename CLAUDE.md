@@ -1,6 +1,6 @@
 # MTG play — Start
 
-C# / .NET 8 headless game runner, bots, and a local browser interface for a human seat, that play Commander on a separate rules engine (`MtgEngine.dll`, a binary the reviewer relays to you; never source). This doc is **Start**: read every session, first, before anything else. It carries no state — no version numbers, no commit hashes, no open items — enforced by the `docs-lint` CI job (slice 1 builds it). If a line here would be wrong after the next slice, it belongs in `HANDOFF.md` (State). The full text of every hard rule below, with its tests, lives in `docs/INVARIANTS.md`.
+C# / .NET headless game runner, bots, and a local browser interface for a human seat, that play Commander on a separate rules engine (`MtgEngine.dll`, a binary the reviewer relays to you; never source). This doc is **Start**: read every session, first, before anything else. It carries no state — no version numbers, no commit hashes, no open items — enforced by the `docs-lint` CI job (slice 1 builds it). If a line here would be wrong after the next slice, it belongs in `HANDOFF.md` (State). The full text of every hard rule below, with its tests, lives in `docs/INVARIANTS.md`.
 
 ## Connect-and-verify checklist
 Run this at session start, and again after any resume, before reading anything past this doc:

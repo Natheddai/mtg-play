@@ -97,11 +97,11 @@ Tests: `P6 records: schema, key order, integers only, no timings` · `P6 records
 
 ## P7 — No packages and no network without a ruling.
 No NuGet package (no `PackageReference` anywhere) and no network at build, test or run time. `nuget.config` clears
-every package source, so a restore that would need one fails. Only the .NET 8 SDK and the vendored engine binary.
+every package source, so a restore that would need one fails. Only the .NET SDK and the vendored engine binary.
 Adding a package needs a ruling.
 
 Allowed by ruling PLAY-2026-12-05-human-seat-interface: `src/MtgPlay.Ui` uses the `Microsoft.NET.Sdk.Web` SDK and its
-shared framework `Microsoft.AspNetCore.App`, both part of the .NET 8 SDK (not packages), and listens on `127.0.0.1`
+shared framework `Microsoft.AspNetCore.App`, both part of the .NET SDK (not packages), and listens on `127.0.0.1`
 only (`IPAddress.Loopback`), never on other interfaces. Its page (`wwwroot/`, hand-written HTML, CSS and JavaScript,
 served from the assembly) loads nothing from outside the machine.
 
