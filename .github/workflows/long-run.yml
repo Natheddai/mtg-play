@@ -11,6 +11,9 @@ on:
       parallel:
         description: threads
         default: "4"
+      agents:
+        description: one agent per seat, comma-separated
+        default: "random-2,random-2,random-2,random-2"
 
 jobs:
   run:
@@ -31,7 +34,7 @@ jobs:
       - run: dotnet build src/MtgPlay.Cli -c Release
       - name: run
         run: |
-          dotnet run --project src/MtgPlay.Cli -c Release --no-build -- run --games ${{ inputs.games }} --seed ${{ inputs.seed }} --parallel ${{ inputs.parallel }} --out out/records.jsonl --summary out/summary.json
+          dotnet run --project src/MtgPlay.Cli -c Release --no-build -- run --games ${{ inputs.games }} --seed ${{ inputs.seed }} --parallel ${{ inputs.parallel }} --agents ${{ inputs.agents }} --out out/records.jsonl --summary out/summary.json
           echo "records.jsonl sha256 ($RUNNER_OS): $(sha256sum out/records.jsonl | cut -d' ' -f1)"
           cat out/summary.json
       - uses: actions/upload-artifact@v4

@@ -10,15 +10,15 @@ Integers only; `null` where noted. Written by `src/MtgPlay/Runner.cs` (`Record.W
 | `decks` | object: deck name → SHA-256 (hex) of that deck file, for each distinct deck seated, sorted by name |
 | `seed` | the game seed (`--seed` + game index) |
 | `engineSeed` | the seed given to the engine: `7000000 + seed` |
-| `caps` | object: `turnsPerSeat` (the per-player turn cap), `engineTurns` (the engine-turn limit it came to: `turnsPerSeat` x seats), `steps`, `events` (the caps the game ran under) |
+| `caps` | object: `turnsPerSeat` (the per-player turn cap), `engineTurns` (the engine-turn limit it came to: `turnsPerSeat` x seats), `steps`, `events` (the caps the game ran under; defaults 10,000 steps and 20,000 events per 60 engine turns) |
 | `endedBy` | `won` · `turnCap` · `stepCap` · `logCap` · `noDecision` · `agentError` |
-| `winner` | the winning seat from the log's `GameEndedEvent`, or `null` |
+| `winner` | the winning seat, from the engine's `Status.Winner`; `null` unless `endedBy` is `won` (play 0.1.0-0.1.1 wrote `null` always: they read a `GameEndedEvent` the engine does not log) |
 | `agentError` | `null`, or object `seat`, `reason` (the first rejection reason, or the unknown request kind) |
 | `turns` | the highest turn number started (`TurnStartedEvent`); the engine counts every player's turn, so turns per player is this divided by the seats, rounded up |
 | `steps` | decisions accepted by the engine |
 | `events` | length of the game log |
-| `logDigest` | SHA-256 (hex) of `GameSerialization.LogToJson(log)` with `\r\n` normalised to `\n` (the engine writes indented JSON with the OS line ending) |
-| `replayOk` | P4: the state rebuilt from the log equals the final state |
+| `logDigest` | SHA-256 (hex) of `GameSerialization.LogToJson(log)` with `\r\n` normalised to `\n` (since engine 0.3.32 the text always uses `\n`; the normalisation is kept as a guard) |
+| `replayOk` | P4: `GameEngine.VerifyReplay().Equal` (the state rebuilt from the log equals the final state) |
 | `seats` | array, one object per seat, below |
 
 Per seat, in this order:
@@ -28,8 +28,8 @@ Per seat, in this order:
 | `seat` | index |
 | `deck` | deck name |
 | `agent`, `agentVersion` | the agent's name and version |
-| `profile` | the agent's named weight profile; `null` for random-1 |
-| `finalLife` | life of the state rebuilt from the log (damage changes life without a `LifeChangedEvent`) |
+| `profile` | the agent's named weight profile; `null` for random-1 and random-2 |
+| `finalLife` | the seat's life in the engine's final state, from the public part of a view (`SeatView.Life`); equal to the rebuilt state's whenever `replayOk` |
 | `eliminated` | a `PlayerLostEvent` or `PlayerLeftEvent` for the seat |
 | `eliminatedOnTurn` | turn number of the latest `TurnStartedEvent` before that event, or `null` |
 | `commanderCast` | `SpellCastEvent`s by the seat of its commander's definition |
@@ -47,4 +47,5 @@ the record keeps `endedBy` and the raw facts and carries no score or rating.
 `gamesPerSecond`, `parallel`, `processorCount`, `gamesPerSecondPerThread`).
 
 ## Changes
+- play 0.1.2 (same `play-record/2` keys): `winner` now comes from `Status.Winner` (it was always `null`); `finalLife` from the engine's view instead of the rebuilt state; default `caps.steps` 10,000 per 60 engine turns (was 4,000).
 - `play-record/2`: `caps` is `turnsPerSeat`, `engineTurns`, `steps`, `events` (was `turns`, `steps`, `events`). The turn cap is per player, and `steps` and `events` default to 4000 and 20000 scaled by `engineTurns` / 60. No other key changed.

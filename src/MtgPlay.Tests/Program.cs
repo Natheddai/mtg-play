@@ -18,18 +18,22 @@ public static class Program
     private static string Root = "";
     private static string DecksDir => Path.Combine(Root, "decks");
     public const string GoldenFile = "tests/golden/records-seed0-2.jsonl";
+    public const string Golden2File = "tests/golden/records-random2-seed0-2.jsonl";
+    /// <summary>play 0.1.1's records (engine 0.3.31) for seeds 0-99 at the slice-2 caps: the random-1 equality proof.</summary>
+    public const string Random1ProofFile = "tests/golden/random1-0.1.1-seed0-99.jsonl";
 
     public static int Main(string[] args)
     {
         Root = Decks.FindRepoRoot();
         if (args.Contains("--regen-golden"))
         {
-            File.WriteAllBytes(Path.Combine(Root, GoldenFile), GoldenRun());
-            Console.WriteLine($"wrote {GoldenFile}");
+            File.WriteAllBytes(Path.Combine(Root, GoldenFile), GoldenRun(RandomAgent.AgentName));
+            File.WriteAllBytes(Path.Combine(Root, Golden2File), GoldenRun(Random2Agent.AgentName));
+            Console.WriteLine($"wrote {GoldenFile} and {Golden2File}");
             return 0;
         }
 
-        Test("P1 engine: vendored MtgEngine.dll matches its SHA256SUMS line", EngineSum);
+        Test("P1 engine: vendored engine files match their SHA256SUMS lines", EngineSum);
         Test("P1 engine: loaded version equals the pinned folder", EnginePin);
         Test("decks: vendored deck files match SHA256SUMS", DeckSums);
         Test("P3 prng: SplitMix64 known vectors", PrngVectors);
@@ -39,8 +43,11 @@ public static class Program
         Test("decks: a not-supported commander errors naming the deck", UnsupportedCommander);
         Test("decks: Adventure lines match their card", Adventures);
         Test("decks: merged card database holds every deck's cards", MergedDb);
-        Test("random-1: a scripted request of each kind gets a legal-shaped answer", ScriptedTable);
+        Test("random-1, random-2: a scripted request of each kind gets a legal-shaped answer", ScriptedTable);
         Test("random-1: menace follow-up edges", MenaceEdges);
+        Test("random-1: candidates exclude every action that is not payable now", Random1PayableOnly);
+        Test("random-2: a scripted mana plan is followed step by step, with no draws", Random2FollowsPlan);
+        Test("random-2: mana abilities are never candidates on their own", Random2NoLooseMana);
         Test("random-1: a request kind it has no rule for fails by name", UnknownKindDirect);
         Test("P5 runner: an unknown request kind ends the game agentError naming the kind", UnknownKindGame);
         Test("P5 runner: an illegal answer ends the game agentError and is counted", IllegalAnswer);
@@ -48,10 +55,11 @@ public static class Program
         Test("game length: turns per player, nearest-rank median and p95, count past 25", GameLengthStats);
         Test("P4 replay: a tampered log fails the replay check (ablation), the untampered one passes", ReplayAblation);
         Test("records: counts from the log agree with the engine's final state", CountsAgree);
-        Test("P5 random-1: 100 games, every seat 0 rejections, every game replays; P=1 equals P=4", HundredGames);
+        Test("P5 random-2: 100 games, every seat 0 rejections, every game replays, no mana ability outside a plan; P=1 equals P=4", HundredGames);
         Test("P6 records: schema, key order, integers only, no timings", RecordSchema);
-        Test("P6 records: golden seeds 0-2 byte-for-byte", Golden);
-        Test("P2 source: only EngineAccess.cs touches GameState", OnlyAdapterTouchesState);
+        Test("P6 records: golden seeds 0-2 byte-for-byte (random-1 and random-2)", Golden);
+        Test("random-1 proof: seeds 0-99 at the slice-2 caps equal play 0.1.1's records except engine and logDigest", Random1Proof);
+        Test("P2 source: an agent has no path to GameEngine", AgentHasNoEngine);
         Test("P1/P7 source: no reflection, no packages, no package sources", NoReflectionNoPackages);
 
         Console.WriteLine($"RESULT: {_pass} passed, {_fail} failed");
@@ -78,7 +86,15 @@ public static class Program
         var dirs = Directory.GetDirectories(Path.Combine(Root, "engine"));
         Eq(dirs.Length, 1, "engine/ version folders");
         var sums = ReadSums(Path.Combine(dirs[0], "SHA256SUMS"));
-        Eq(Decks.Sha256Hex(File.ReadAllBytes(Path.Combine(dirs[0], "MtgEngine.dll"))), sums["MtgEngine.dll"], "MtgEngine.dll sha256");
+        // Every vendored file except the sums and SOURCE.txt is listed and matches; the relay's other files
+        // (README.md, MtgEngine.deps.json) are listed but not vendored.
+        var vendored = Directory.GetFiles(dirs[0]).Select(Path.GetFileName).Where(f => f is not ("SHA256SUMS" or "SOURCE.txt")).ToList();
+        Assert(vendored.Contains("MtgEngine.dll") && vendored.Contains("PLAYER_API.md"), "MtgEngine.dll and PLAYER_API.md vendored: " + string.Join(",", vendored));
+        foreach (var f in vendored)
+        {
+            Assert(sums.ContainsKey(f!), $"{f} is not in SHA256SUMS");
+            Eq(Decks.Sha256Hex(File.ReadAllBytes(Path.Combine(dirs[0], f!))), sums[f!], $"{f} sha256");
+        }
     }
 
     private static void EnginePin()
@@ -217,12 +233,17 @@ public static class Program
             Cards = setup.Cards, CommandZone = setup.SeatDecks.Select(d => new List<string> { d.CommanderId }).ToList(),
             StartingLife = 40,
         });
-        return new Probe { Engine = engine, Ctx = new AgentContext(0, new SplitMix64(seed), new EngineAccess(engine, 0)) };
+        return new Probe { Engine = engine, Ctx = new AgentContext(0, new SplitMix64(seed), engine.Seat(0)) };
     }
 
     private static void ScriptedTable()
     {
-        var a = new RandomAgent();
+        ScriptedTableFor(new RandomAgent());
+        ScriptedTableFor(new Random2Agent());
+    }
+
+    private static void ScriptedTableFor(IAgent a)
+    {
         var p = NewProbe(11);
         var ctx = p.Ctx;
         var hand = ImmutableArray.Create(101, 102, 103, 104, 105, 106, 107);
@@ -335,15 +356,15 @@ public static class Program
         var d = new RunOptions();
         Eq(d.MaxTurnsPerSeat, 60, "default turns per seat");
         Eq(d.EngineTurnLimit(4), 240, "four seats"); Eq(d.EngineTurnLimit(2), 120, "two seats");
-        Eq(d.StepCap(4), 16000, "default steps at four seats"); Eq(d.EventCap(4), 80000, "default events at four seats");
-        Eq(new RunOptions { MaxTurnsPerSeat = 15 }.StepCap(4), 4000, "slice-1 steps at 15 per seat");
+        Eq(d.StepCap(4), 40000, "default steps at four seats"); Eq(d.EventCap(4), 80000, "default events at four seats");
+        Eq(new RunOptions { MaxTurnsPerSeat = 15 }.StepCap(4), 10000, "steps at 15 per seat");
         Eq(new RunOptions { MaxTurnsPerSeat = 15, MaxSteps = 7 }.StepCap(4), 7, "explicit steps win");
         // A tiny cap fires: the game stops once the engine's turn number passes 2 x 4 = 8.
         var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
         var o = new RunOptions { MaxTurnsPerSeat = 2 };
         var g = Runner.PlayGame(setup, Runner.AgentsFor(o, 4), 0, o, keepLog: false);
         Eq(g.EndedBy, "turnCap", "endedBy"); Eq(g.Turns, 9, "turns"); Assert(g.ReplayOk, "replays");
-        Assert(g.RecordLine.Contains("\"caps\":{\"turnsPerSeat\":2,\"engineTurns\":8,\"steps\":533,\"events\":2666}"), "caps in record: " + g.RecordLine[..300]);
+        Assert(g.RecordLine.Contains("\"caps\":{\"turnsPerSeat\":2,\"engineTurns\":8,\"steps\":1333,\"events\":2666}"), "caps in record: " + g.RecordLine[..300]);
     }
 
     private static void GameLengthStats()
@@ -386,21 +407,25 @@ public static class Program
     {
         var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
         var clean = Runner.PlayGame(setup, Runner.AgentsFor(Defaults, 4), 3, Defaults, keepLog: true);
-        Assert(clean.ReplayOk, "control: the untampered log replays");
+        Assert(clean.ReplayOk, "control: VerifyReplay on the untampered game passes");
+        Assert(EngineAccess.Replay(clean.Engine!).Ok, "control: a second VerifyReplay passes too (read-only)");
+        // Ablation: flip one event (the first combat damage to a player deals one more) and rebuild from that log.
+        // The engine's own comparison must tell the two rebuilds apart, and the runner must record replayOk false.
         bool flipped = false;
-        var bad = Runner.PlayGame(setup, Runner.AgentsFor(Defaults, 4), 3, Defaults, keepLog: false, tamperLog: log =>
+        var bad = Runner.PlayGame(setup, Runner.AgentsFor(Defaults, 4), 3, Defaults, keepLog: false, replayOverride: e =>
         {
-            var copy = log.ToList();
-            // Flip one event: the first combat damage to a player deals one more.
-            int i = copy.FindIndex(e => e is DamageDealtEvent d && d.IsCombat && d.RecipientPlayerIndex != null);
+            var copy = e.Log.ToList();
+            int i = copy.FindIndex(x => x is DamageDealtEvent d && d.IsCombat && d.RecipientPlayerIndex != null);
             Assert(i >= 0, "seed 3 has combat damage to a player");
             var d = (DamageDealtEvent)copy[i];
             copy[i] = d with { Amount = d.Amount + 1 };
             flipped = true;
-            return copy;
+            bool equal = GameSerialization.StatesEqual(GameEngine.RebuildFromLog(copy), GameEngine.RebuildFromLog(e.Log));
+            return new EngineAccess.ReplayOutcome(equal, equal ? null : "tampered");
         });
         Assert(flipped, "tamper ran");
         Assert(!bad.ReplayOk, "a flipped event must fail the replay check");
+        Assert(bad.RecordLine.Contains("\"replayOk\":false"), "the record says replayOk false");
     }
 
     private static void CountsAgree()
@@ -410,12 +435,15 @@ public static class Program
         {
             var g = Runner.PlayGame(setup, Runner.AgentsFor(Defaults, 4), seed, Defaults, keepLog: true);
             var fin = EngineAccess.FinalSeats(g.Engine!);
+            // Every seat's view gives the same public life totals.
+            for (int v = 1; v < 4; v++)
+                Assert(g.Engine!.ViewFor(v).Seats.Select(x => x.Life).SequenceEqual(fin.Select(x => x.Life)), $"seed {seed}: seat {v}'s view agrees on life");
             using var doc = JsonDocument.Parse(g.RecordLine);
             var seats = doc.RootElement.GetProperty("seats");
             for (int s = 0; s < 4; s++)
             {
-                Eq(seats[s].GetProperty("finalLife").GetInt32(), fin[s].life, $"seed {seed} seat {s} life");
-                Eq(seats[s].GetProperty("eliminated").GetBoolean(), fin[s].out_, $"seed {seed} seat {s} eliminated");
+                Eq(seats[s].GetProperty("finalLife").GetInt32(), fin[s].Life, $"seed {seed} seat {s} life");
+                Eq(seats[s].GetProperty("eliminated").GetBoolean(), fin[s].Out, $"seed {seed} seat {s} eliminated");
             }
             int casts = g.Log!.OfType<SpellCastEvent>().Count();
             Eq(Enumerable.Range(0, 4).Sum(s => seats[s].GetProperty("spellsCast").GetInt32()), casts, "spellsCast total");
@@ -423,11 +451,12 @@ public static class Program
     }
 
     private static byte[]? _hundred;
+    private static readonly RunOptions R2 = new() { MaxTurnsPerSeat = 15, Agents = new[] { Random2Agent.AgentName } };
 
     private static void HundredGames()
     {
         var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
-        var o4 = new RunOptions { Games = 100, Seed = 0, Parallel = 4, MaxTurnsPerSeat = 15 };
+        var o4 = new RunOptions { Games = 100, Seed = 0, Parallel = 4, MaxTurnsPerSeat = 15, Agents = R2.Agents };
         var res = Runner.RunAll(setup, o4);
         for (int i = 0; i < res.Length; i++)
         {
@@ -435,12 +464,173 @@ public static class Program
             Assert(res[i].AgentError == null, $"seed {res[i].Seed}: {res[i].AgentError}");
             Assert(res[i].ReplayOk, $"seed {res[i].Seed}: replay mismatch");
             Eq(res[i].Seed, (ulong)i, "records in game-seed order");
+            CheckWinner(res[i].RecordLine);
         }
         _hundred = Record.FileBytes(res);
         // P = 1 over the first 10 seeds gives the same bytes as those lines of the P = 4 run.
-        var p1 = Record.FileBytes(Runner.RunAll(setup, new RunOptions { Games = 10, Seed = 0, Parallel = 1, MaxTurnsPerSeat = 15 }));
-        var p4First10 = Record.FileBytes(res.Take(10));
-        Assert(p1.SequenceEqual(p4First10), "P=1 and P=4 bytes differ");
+        var p1 = Record.FileBytes(Runner.RunAll(setup, new RunOptions { Games = 10, Seed = 0, Parallel = 1, MaxTurnsPerSeat = 15, Agents = R2.Agents }));
+        Assert(p1.SequenceEqual(Record.FileBytes(res.Take(10))), "P=1 and P=4 bytes differ");
+        // No mana ability outside a plan, watched on the first 20 games: an off-plan activation after which the
+        // seat's own pool grew (mana abilities resolve at once; a ManaChoiceRequest in between is skipped).
+        int loose = 0, offPlanActivations = 0, planned = 0;
+        for (ulong seed = 0; seed < 20; seed++)
+        {
+            var watches = Enumerable.Range(0, 4).Select(_ => new ManaWatch()).ToArray();
+            var g = Runner.PlayGame(setup, watches, seed, R2, keepLog: false);
+            Assert(g.AgentError == null && g.ReplayOk, $"watched seed {seed}: {g.AgentError}");
+            loose += watches.Sum(w => w.Loose); offPlanActivations += watches.Sum(w => w.OffPlanActivations); planned += watches.Sum(w => w.PlansStarted);
+        }
+        Console.WriteLine($"  random-2 over 20 games: plans followed {planned}, off-plan ActivateAbility {offPlanActivations}, of them mana abilities {loose}");
+        Assert(planned > 0, "random-2 followed no plan in 20 games");
+        Eq(loose, 0, "mana abilities activated outside a plan");
+        Eq(offPlanActivations, 0, "ActivateAbility outside a plan (random-2 takes one only when it needs a plan)");
+    }
+
+    /// <summary>A won game names its one seat left standing as winner; any other game has winner null.</summary>
+    private static void CheckWinner(string line)
+    {
+        using var doc = JsonDocument.Parse(line);
+        var r = doc.RootElement;
+        var alive = r.GetProperty("seats").EnumerateArray().Where(x => !x.GetProperty("eliminated").GetBoolean()).Select(x => x.GetProperty("seat").GetInt32()).ToList();
+        if (r.GetProperty("endedBy").GetString() == "won")
+        {
+            Eq(alive.Count, 1, "won: one seat left");
+            Eq(r.GetProperty("winner").GetInt32(), alive[0], "won: the winner is the seat left");
+        }
+        else Eq(r.GetProperty("winner").ValueKind, JsonValueKind.Null, "not won: winner null");
+    }
+
+    /// <summary>random-2 with a watcher (its own seat's view only) that counts mana abilities it activates off-plan.</summary>
+    private sealed class ManaWatch : IAgent
+    {
+        private readonly Random2Agent _inner = new();
+        private int? _poolBefore;
+        public int Loose, OffPlanActivations, PlansStarted;
+        public string Name => _inner.Name;
+        public string Version => _inner.Version;
+        public string? Profile => null;
+        public DecisionResponse? FollowUp(DecisionRequest r, DecisionResponse x, string why, int n, AgentContext c) => _inner.FollowUp(r, x, why, n, c);
+        public DecisionResponse Decide(DecisionRequest r, AgentContext c)
+        {
+            if (_poolBefore is int before && r is not ManaChoiceRequest)
+            {
+                if (c.Me.View().Self.ManaPool.Total > before) Loose++;
+                _poolBefore = null;
+            }
+            bool was = _inner.FollowingPlan;
+            var resp = _inner.Decide(r, c);
+            if (!was && _inner.FollowingPlan) PlansStarted++;
+            if (!was && !_inner.FollowingPlan && resp is PriorityActionResponse p)
+            {
+                if (p.Action == PriorityActionType.ActivateManaAbility) Loose++;
+                if (p.Action == PriorityActionType.ActivateAbility) { OffPlanActivations++; _poolBefore = c.Me.View().Self.ManaPool.Total; }
+            }
+            return resp;
+        }
+    }
+
+    private static AvailableAction Act(PriorityActionType t, int obj, string def, int ability = 0, bool payable = true, bool affordable = true,
+        params ManaStep[] plan) =>
+        new(t, obj, def, ability) { Payable = payable, Affordable = affordable, ManaPlan = plan.ToImmutableArray() };
+
+    private static void Random1PayableOnly()
+    {
+        var a = new RandomAgent();
+        var ctx = NewProbe(14).Ctx;
+        var req = new PriorityActionRequest(1, 0, TurnStep.Main1, true, ImmutableArray.Create(
+            Act(PriorityActionType.Pass, 0, null!),
+            Act(PriorityActionType.CastSpell, 101, "x", payable: false, affordable: true, plan: new ManaStep(PriorityActionType.ActivateManaAbility, 7, 0, null)),
+            Act(PriorityActionType.ActivateAbility, 102, "y", payable: false, affordable: true, plan: new ManaStep(PriorityActionType.ActivateManaAbility, 7, 0, null)),
+            Act(PriorityActionType.CastSpell, 103, "z", payable: true)));
+        var seen = new HashSet<int>();
+        for (int i = 0; i < 300; i++)
+        {
+            var r = (PriorityActionResponse)a.Decide(req, ctx);
+            seen.Add(r.Action == PriorityActionType.Pass ? 0 : r.CardObjectId);
+        }
+        Assert(seen.SetEquals(new[] { 0, 103 }), "random-1 picks only Pass or the payable cast: " + string.Join(",", seen));
+    }
+
+    private static void Random2FollowsPlan()
+    {
+        var plan = new[]
+        {
+            new ManaStep(PriorityActionType.ActivateManaAbility, 7, 0, null),
+            new ManaStep(PriorityActionType.ActivateAbility, 8, 1, ManaColor.Red),
+        };
+        var req = new PriorityActionRequest(1, 0, TurnStep.Main1, true, ImmutableArray.Create(
+            Act(PriorityActionType.Pass, 0, null!),
+            Act(PriorityActionType.ActivateManaAbility, 7, "mountain"),
+            Act(PriorityActionType.ActivateAbility, 8, "command_tower", 1),
+            Act(PriorityActionType.CastSpell, 101, "x", payable: false, affordable: true, plan: plan)));
+        bool checkedOne = false;
+        for (ulong seed = 0; seed < 40; seed++)
+        {
+            var p = NewProbe(15);
+            var a = new Random2Agent();
+            var ctx = new AgentContext(0, new SplitMix64(seed), p.Ctx.Me);
+            var first = (PriorityActionResponse)a.Decide(req, ctx);
+            if (first.Action == PriorityActionType.Pass) { Assert(!a.FollowingPlan, "Pass starts no plan"); continue; }
+            Eq(first.Action, PriorityActionType.ActivateManaAbility, $"seed {seed} step 1"); Eq(first.CardObjectId, 7, "step 1 object");
+            Assert(a.FollowingPlan, "following");
+            // The reference stream made the same draws as the agent's before any plan step.
+            var refRng = new SplitMix64(seed);
+            new Random2Agent().Decide(req, new AgentContext(0, refRng, p.Ctx.Me));
+            var second = (PriorityActionResponse)a.Decide(req with { RequestId = 2 }, ctx);
+            Eq(second.Action, PriorityActionType.ActivateAbility, "step 2"); Eq(second.CardObjectId, 8, "step 2 object"); Eq(second.AbilityIndex, 1, "step 2 ability");
+            var choice = (ManaChoiceResponse)a.Decide(new ManaChoiceRequest(3, 0, 8, 1, 1, ImmutableArray.Create(ManaColor.White, ManaColor.Red)), ctx);
+            Eq(choice.OptionIndex, 1, "the step's colour");
+            var last = (PriorityActionResponse)a.Decide(req with { RequestId = 4 }, ctx);
+            Eq(last.Action, PriorityActionType.CastSpell, "then the action"); Eq(last.CardObjectId, 101, "the chosen action");
+            Assert(!a.FollowingPlan, "plan done");
+            Eq(ctx.Rng.NextU64(), refRng.NextU64(), "no draws while following the plan");
+            checkedOne = true;
+        }
+        Assert(checkedOne, "some seed chose the cast");
+
+        // A plan is dropped when another request comes: the table answers it, and the next priority is decided afresh.
+        for (ulong seed = 0; seed < 40; seed++)
+        {
+            var p = NewProbe(15);
+            var a = new Random2Agent();
+            var ctx = new AgentContext(0, new SplitMix64(seed), p.Ctx.Me);
+            if (((PriorityActionResponse)a.Decide(req, ctx)).Action == PriorityActionType.Pass) continue;
+            a.Decide(new OptionalEffectRequest(5, 0, 3, 0, "d"), ctx);
+            Assert(!a.FollowingPlan, "dropped after another request kind");
+            break;
+        }
+    }
+
+    private static void Random2NoLooseMana()
+    {
+        // Never picked on their own: a mountain's ActivateManaAbility, a payable ActivateAbility (Command Tower's mana
+        // ability, and also a free non-mana one: the surface cannot tell them apart), an unaffordable cast. Picked:
+        // Pass, the land, the affordable cast and the equip that needs a plan (both start with their plan's step).
+        var req = new PriorityActionRequest(1, 0, TurnStep.Main1, true, ImmutableArray.Create(
+            Act(PriorityActionType.Pass, 0, null!),
+            Act(PriorityActionType.ActivateManaAbility, 7, "mountain"),
+            Act(PriorityActionType.ActivateAbility, 8, "command_tower", 0),
+            Act(PriorityActionType.ActivateAbility, 9, "arid_mesa", 0),
+            Act(PriorityActionType.CastSpell, 101, "x", payable: false, affordable: false),
+            Act(PriorityActionType.ActivateAbility, 102, "equip", 0, payable: false, affordable: true,
+                plan: new ManaStep(PriorityActionType.ActivateAbility, 8, 0, ManaColor.White)),
+            Act(PriorityActionType.CastSpell, 104, "y", payable: false, affordable: true,
+                plan: new ManaStep(PriorityActionType.ActivateManaAbility, 7, 0, null)),
+            Act(PriorityActionType.PlayLand, 103, "plains")));
+        var a = new Random2Agent();
+        var ctx = NewProbe(16).Ctx;
+        var firsts = new HashSet<(PriorityActionType, int)>();
+        var finals = new HashSet<int>();
+        for (int i = 0; i < 400; i++)
+        {
+            var r = (PriorityActionResponse)a.Decide(req, ctx);
+            firsts.Add((r.Action, r.CardObjectId));
+            while (a.FollowingPlan) r = (PriorityActionResponse)a.Decide(req, ctx);
+            finals.Add(r.CardObjectId);
+        }
+        Assert(firsts.SetEquals(new[] { (PriorityActionType.Pass, 0), (PriorityActionType.ActivateAbility, 8), (PriorityActionType.ActivateManaAbility, 7), (PriorityActionType.PlayLand, 103) }),
+            "first answers: Pass, a plan's first step (8 for 102, 7 for 104), or the land: " + string.Join(",", firsts));
+        Assert(finals.SetEquals(new[] { 0, 102, 104, 103 }), "chosen actions: Pass, 102, 104, 103: " + string.Join(",", finals));
     }
 
     private static readonly string[] TopKeys =
@@ -481,23 +671,65 @@ public static class Program
         }
     }
 
-    private static byte[] GoldenRun() =>
-        Record.FileBytes(Runner.RunAll(Runner.Prepare(DecksDir, Decks.DefaultSeats), new RunOptions { Games = 3, Seed = 0, Parallel = 1, MaxTurnsPerSeat = 15 }));
+    private static byte[] GoldenRun(string agent) =>
+        Record.FileBytes(Runner.RunAll(Runner.Prepare(DecksDir, Decks.DefaultSeats),
+            new RunOptions { Games = 3, Seed = 0, Parallel = 1, MaxTurnsPerSeat = 15, Agents = new[] { agent } }));
 
     private static void Golden()
     {
-        byte[] want = File.ReadAllBytes(Path.Combine(Root, GoldenFile));
-        byte[] got = _hundred != null
-            ? Encoding.UTF8.GetBytes(string.Join("", Encoding.UTF8.GetString(_hundred).Split('\n').Take(3).Select(l => l + "\n")))
-            : GoldenRun();
+        // random-1: the golden of slice 2, regenerated for engine 0.3.32 (engine, logDigest, caps.steps moved).
+        CheckGolden(GoldenFile, GoldenRun(RandomAgent.AgentName), "golden-got.jsonl");
+        // random-2: the first three lines of the 100-game run, and a fresh P=1 run.
+        byte[] want2 = File.ReadAllBytes(Path.Combine(Root, Golden2File));
+        if (_hundred != null)
+        {
+            byte[] first3 = Encoding.UTF8.GetBytes(string.Join("", Encoding.UTF8.GetString(_hundred).Split('\n').Take(3).Select(l => l + "\n")));
+            Assert(first3.SequenceEqual(want2), "random-2 golden differs from the 100-game run's first three records");
+        }
+        CheckGolden(Golden2File, GoldenRun(Random2Agent.AgentName), "golden2-got.jsonl");
+    }
+
+    private static void CheckGolden(string file, byte[] got, string outName)
+    {
+        byte[] want = File.ReadAllBytes(Path.Combine(Root, file));
         if (!got.SequenceEqual(want))
         {
             Directory.CreateDirectory(Path.Combine(Root, "out"));
-            File.WriteAllBytes(Path.Combine(Root, "out", "golden-got.jsonl"), got);
-            foreach (var line in DiffRecords(Encoding.UTF8.GetString(want), Encoding.UTF8.GetString(got))) Console.WriteLine("  diff " + line);
+            File.WriteAllBytes(Path.Combine(Root, "out", outName), got);
+            foreach (var line in DiffRecords(Encoding.UTF8.GetString(want), Encoding.UTF8.GetString(got)).Take(20)) Console.WriteLine("  diff " + line);
         }
-        Assert(got.SequenceEqual(want), $"golden differs (actual bytes in out/golden-got.jsonl) (got sha {Decks.Sha256Hex(got)}, want {Decks.Sha256Hex(want)})");
-        Assert(GoldenRun().SequenceEqual(want), "golden differs on a fresh P=1 run");
+        Assert(got.SequenceEqual(want), $"{file} differs (actual bytes in out/{outName}) (got sha {Decks.Sha256Hex(got)}, want {Decks.Sha256Hex(want)})");
+    }
+
+    /// <summary>
+    /// Ruling PLAY-2026-12-05-slice3 §3: for seeds 0-99 at the slice-2 caps (60 turns per seat, 16,000 steps), every
+    /// record field of random-1 except engine and logDigest equals play 0.1.1's (engine 0.3.31; the fixture is the CI
+    /// 100-game run of a022ba4, SHA-256 f8a9dc6b…, regenerated from that commit).
+    /// </summary>
+    private static string ExpectedWinner(string line)
+    {
+        var node = System.Text.Json.Nodes.JsonNode.Parse(line)!;
+        if (node["endedBy"]!.GetValue<string>() == "won" && node["winner"] is null)
+        {
+            var alive = node["seats"]!.AsArray().Where(x => !x!["eliminated"]!.GetValue<bool>()).ToList();
+            Eq(alive.Count, 1, "a won game has one seat left");
+            node["winner"] = alive[0]!["seat"]!.GetValue<int>();
+        }
+        return node.ToJsonString();
+    }
+
+    private static void Random1Proof()
+    {
+        var o = new RunOptions { Games = 100, Seed = 0, Parallel = Math.Max(2, Environment.ProcessorCount), MaxSteps = 16000, Agents = new[] { RandomAgent.AgentName } };
+        var got = Encoding.UTF8.GetString(Record.FileBytes(Runner.RunAll(Runner.Prepare(DecksDir, Decks.DefaultSeats), o)));
+        // play 0.1.1 wrote winner null in every record (it read a GameEndedEvent the engine never logs). The expected
+        // winner of a won game is its one seat not eliminated; the fixture itself stays as 0.1.1 wrote it.
+        var want = string.Join("", File.ReadAllLines(Path.Combine(Root, Random1ProofFile)).Select(l => ExpectedWinner(l) + "\n"));
+        var all = DiffRecords(want, got).ToList();
+        Console.WriteLine($"  random-1 proof: {all.Count(d => d.Contains(".logDigest:"))} of 100 logDigests moved (engine 0.3.31 → 0.3.32)");
+        var diffs = all.Where(d => !Regex.IsMatch(d, @"^line \d+ \.(engine|logDigest):")).ToList();
+        if (diffs.Count > 0) Console.WriteLine("  first difference: " + diffs[0]);
+        Eq(diffs.Count, 0, "differing fields other than engine and logDigest");
     }
 
     /// <summary>Field-level differences between two records files (for a readable CI log).</summary>
@@ -534,16 +766,37 @@ public static class Program
         Directory.GetFiles(Path.Combine(Root, "src"), "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"));
 
-    private static void OnlyAdapterTouchesState()
+    /// <summary>Names an agent file must not contain: the engine object and its runner-only members (PLAYER_API.md §1).</summary>
+    private static readonly Regex RunnerOnly = new(@"\bGameEngine\b|\bEngineAccess\b|\bGameState\b|\bViewFor\b|\bPendingFor\b|\bSubmitDecision\b|\bRebuildFromLog\b|\bVerifyReplay\b|\.Log\b|\.Status\b|\bCardDatabase\b|\bRunner\b");
+
+    private static void AgentHasNoEngine()
     {
-        var self = Path.Combine("src", "MtgPlay.Tests");
-        foreach (var f in SourceFiles())
+        // Ablation: the pattern catches each way to the engine it names.
+        foreach (var bad in new[] { "GameEngine e", "EngineAccess.Replay(x)", "e.PendingFor(1)", "x.Log.Count", "e.Status.Winner", "e.ViewFor(2)" })
+            Assert(RunnerOnly.IsMatch(bad), "pattern misses: " + bad);
+        // AgentContext holds the seat, the agent's stream and its PlayerSeat, nothing else; PlayerSeat itself offers
+        // only Seat, View, Pending, Submit and CardFacts (the engine's §1), none of which returns the engine.
+        string agents = File.ReadAllText(Path.Combine(Root, "src", "MtgPlay", "Agents.cs"));
+        var ctxBody = Regex.Match(agents, @"class AgentContext\s*\{(.*?)\n\}", RegexOptions.Singleline).Groups[1].Value;
+        var members = Regex.Matches(ctxBody, @"public\s+([\w<>?]+)\s+(\w+)\s*\{").Select(m => m.Groups[1].Value + " " + m.Groups[2].Value).ToList();
+        Assert(members.SequenceEqual(new[] { "int Seat", "SplitMix64 Rng", "PlayerSeat Me" }), "AgentContext members: " + string.Join(", ", members));
+        // Agent files (every file defining an IAgent, and AgentContext's) name none of the runner side.
+        var agentFiles = SourceFiles().Where(f => f.Contains(Path.Combine("src", "MtgPlay") + Path.DirectorySeparatorChar) &&
+            Regex.IsMatch(File.ReadAllText(f), @"class \w+\s*:\s*(IAgent|RandomTable)\b|class AgentContext\b")).ToList();
+        foreach (var name in new[] { "Agents.cs", "RandomAgent.cs", "Random2Agent.cs" })
+            Assert(agentFiles.Any(f => Path.GetFileName(f) == name), $"{name} is checked");
+        foreach (var f in agentFiles)
         {
-            if (Path.GetFileName(f) == "EngineAccess.cs" || f.Contains(self)) continue;
-            string src = File.ReadAllText(f);
-            Assert(!Regex.IsMatch(src, @"\bGameState\b|\.State\b"), $"{Path.GetRelativePath(Root, f)} touches GameState");
+            var m = RunnerOnly.Match(StripComments(File.ReadAllText(f)));
+            Assert(!m.Success, $"{Path.GetRelativePath(Root, f)} names '{m.Value}'");
         }
+        // Outside the tests, only the runner holds the engine.
+        foreach (var f in SourceFiles().Where(f => !f.Contains(Path.Combine("src", "MtgPlay.Tests"))))
+            if (Path.GetFileName(f) is not ("Runner.cs" or "EngineAccess.cs"))
+                Assert(!Regex.IsMatch(StripComments(File.ReadAllText(f)), @"\bGameEngine\b"), $"{Path.GetRelativePath(Root, f)} names GameEngine");
     }
+
+    private static string StripComments(string src) => Regex.Replace(src, @"//[^\n]*", "");
 
     private static void NoReflectionNoPackages()
     {

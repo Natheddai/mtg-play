@@ -20,8 +20,11 @@ public sealed class RunOptions
 
     /// <summary>The engine's turn number counts every player's turn, so the cap is MaxTurnsPerSeat x seats.</summary>
     public int EngineTurnLimit(int seats) => MaxTurnsPerSeat * seats;
-    /// <summary>Defaults are the slice-1 values (4000 steps, 20000 events for a 60-engine-turn game) scaled by limit / 60.</summary>
-    public int StepCap(int seats) => MaxSteps ?? (int)(4000L * EngineTurnLimit(seats) / 60);
+    /// <summary>
+    /// Defaults: 10,000 steps (ruling PLAY-2026-12-05-slice3: the step cap catches loops, it does not end long games)
+    /// and 20,000 events per 60 engine turns, scaled by limit / 60.
+    /// </summary>
+    public int StepCap(int seats) => MaxSteps ?? (int)(10000L * EngineTurnLimit(seats) / 60);
     public int EventCap(int seats) => LogCap ?? (int)(20000L * EngineTurnLimit(seats) / 60);
 }
 
@@ -37,6 +40,7 @@ public sealed class GameResult
     public required int[] Rejections { get; init; }
     public required string[] SeatAgents { get; init; }
     public string? AgentError { get; init; }
+    public string? ReplayDifference { get; init; }
     public IReadOnlyList<GameEvent>? Log { get; init; }  // kept only on request (tests)
     public GameEngine? Engine { get; init; }            // kept only on request (tests)
 }
@@ -90,14 +94,14 @@ public static class Runner
     }
 
     /// <summary>
-    /// SHA-256 of GameSerialization.LogToJson(log) with "\r\n" normalised to "\n". The engine writes indented JSON
-    /// with the OS line ending (CRLF on Windows); everything else in the text is the same on every OS (P3).
+    /// SHA-256 of GameSerialization.LogToJson(log) with "\r\n" normalised to "\n". Since engine 0.3.32 the log text
+    /// always uses "\n"; the normalisation stays as a guard and changes nothing.
     /// </summary>
     public static string LogDigest(IReadOnlyList<GameEvent> log) =>
         Decks.Sha256Hex(GameSerialization.LogToJson(log).Replace("\r\n", "\n", StringComparison.Ordinal));
 
     public static GameResult PlayGame(Setup setup, IAgent[] agents, ulong gameSeed, RunOptions o, bool keepLog,
-        Func<IReadOnlyList<GameEvent>, IReadOnlyList<GameEvent>>? tamperLog = null)
+        Func<GameEngine, EngineAccess.ReplayOutcome>? replayOverride = null)
     {
         int n = setup.SeatDecks.Count;
         ulong engineSeed = EngineSeedBase + gameSeed;
@@ -113,7 +117,7 @@ public static class Runner
 
         var ctxs = new AgentContext[n];
         for (int s = 0; s < n; s++)
-            ctxs[s] = new AgentContext(s, SplitMix64.Derive(gameSeed, s, PurposeAgentDecisions), new EngineAccess(engine, s));
+            ctxs[s] = new AgentContext(s, SplitMix64.Derive(gameSeed, s, PurposeAgentDecisions), engine.Seat(s));
 
         int turnLimit = o.EngineTurnLimit(n), stepCap = o.StepCap(n), eventCap = o.EventCap(n);
         var rejections = new int[n];
@@ -128,20 +132,20 @@ public static class Runner
             if (EngineAccess.TurnNumber(engine) > turnLimit) { endedBy = "turnCap"; break; }
             if (steps >= stepCap) { endedBy = "stepCap"; break; }
             if (engine.Log.Count >= eventCap) { endedBy = "logCap"; break; }
-            var req = engine.Pending;
-            if (req == null) { endedBy = "noDecision"; break; }
-
-            int seat = req.PlayerIndex;
+            // Routing: the seat PendingFor names. The agent answers through its own handle (PlayerSeat.Submit).
+            var pending = EngineAccess.PendingRequest(engine, n);
+            if (pending == null) { endedBy = "noDecision"; break; }
+            var (seat, req) = pending.Value;
             var agent = agents[seat];
             DecisionResponse resp;
             try { resp = agent.Decide(req, ctxs[seat]); }
-            catch (UnknownRequestKind e)
+            catch (AgentFailure e)
             {
                 endedBy = "agentError"; errorSeat = seat; errorReason = e.Message;
                 break;
             }
 
-            var result = engine.SubmitDecision(resp);
+            var result = ctxs[seat].Me.Submit(resp);
             int attempt = 0;
             while (!result.Ok)
             {
@@ -156,29 +160,30 @@ public static class Runner
                     break;
                 }
                 resp = next;
-                result = engine.SubmitDecision(resp);
+                result = ctxs[seat].Me.Submit(resp);
             }
             if (endedBy != null) break;
             steps++;
         }
 
         IReadOnlyList<GameEvent> log = engine.Log;
-        IReadOnlyList<GameEvent> replayLog = tamperLog != null ? tamperLog(log) : log;
-        // One rebuild per game serves both P4 and finalLife. If it throws (replayOk false, run fails), fall back to
-        // the engine's own final life so the record is still written.
-        var replay = EngineAccess.Replay(engine, replayLog);
+        // P4: one rebuild per game, by the engine (VerifyReplay). finalLife is the engine's own, from the public part
+        // of a view: when the replay matches it equals the rebuilt state's, and a mismatch fails the run anyway.
+        var replay = replayOverride != null ? replayOverride(engine) : EngineAccess.Replay(engine);
         bool replayOk = replay.Ok;
         string logDigest = LogDigest(log);
 
         var stats = LogStats.From(log, n, setup.SeatDecks.Select(d => d.CommanderId).ToArray());
-        stats.FinalLife = replay.Life;
+        stats.FinalLife = EngineAccess.FinalSeats(engine).Select(x => x.Life).ToArray();
+        // The engine logs no GameEndedEvent: the winner is the engine's Status.Winner (null for a draw or a capped game).
+        stats.Winner = EngineAccess.Winner(engine);
         string line = Record.Write(setup, agents, gameSeed, engineSeed, o, endedBy!, stats, errorSeat, errorReason,
             steps, log.Count, logDigest, replayOk, rejections, turnLimit, stepCap, eventCap);
 
         return new GameResult
         {
             Seed = gameSeed, RecordLine = line, EndedBy = endedBy!, ReplayOk = replayOk, Rejections = rejections,
-            Turns = stats.Turns, Seats = n,
+            Turns = stats.Turns, Seats = n, ReplayDifference = replay.FirstDifference,
             SeatAgents = agents.Select(a => a.Name).ToArray(),
             AgentError = errorReason == null ? null : $"seat {errorSeat}: {errorReason}",
             Log = keepLog ? log : null, Engine = keepLog ? engine : null,
@@ -207,7 +212,7 @@ public static class GameLength
 /// <summary>Per-seat facts counted from the game log only (never from the agents).</summary>
 public sealed class LogStats
 {
-    public int? Winner;
+    public int? Winner;   // set by the runner from Status.Winner, not from the log
     public int Turns;
     public int[] FinalLife = Array.Empty<int>();
     public bool[] Eliminated = Array.Empty<bool>();
@@ -223,8 +228,8 @@ public sealed class LogStats
     /// commanderDied: the seat's own commander (not a token, not a copy) moving from the battlefield to the
     /// graveyard. spellsCast: SpellCastEvent by the seat. attackersDeclared: attackers in the seat's
     /// AttackersDeclaredEvents. combatDamageToPlayers: combat DamageDealtEvent amounts to a player, by the source's
-    /// controller. finalLife is set by the runner from the state rebuilt from the log (EngineAccess.Replay):
-    /// damage changes life without a LifeChangedEvent, and recomputing life here would be rules logic. eliminated: PlayerLostEvent or
+    /// controller. finalLife is set by the runner from the engine's view (EngineAccess.FinalSeats): damage
+    /// changes life without a LifeChangedEvent, and recomputing life here would be rules logic. eliminated: PlayerLostEvent or
     /// PlayerLeftEvent; eliminatedOnTurn: the turn number of the latest TurnStartedEvent before it.
     /// </summary>
     public static LogStats From(IReadOnlyList<GameEvent> log, int n, string[] commanderIds)
@@ -257,7 +262,6 @@ public sealed class LogStats
                 }
                 case PlayerLostEvent pl: Eliminate(s, pl.PlayerIndex, turn); break;
                 case PlayerLeftEvent pf: Eliminate(s, pf.PlayerIndex, turn); break;
-                case GameEndedEvent g: s.Winner = g.Winner; break;
             }
         }
         return s;

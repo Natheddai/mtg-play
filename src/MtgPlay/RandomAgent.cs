@@ -4,15 +4,15 @@ using MtgEngine;
 namespace MtgPlay;
 
 /// <summary>
-/// random-1: the milestone-2 yardstick. Every answer is drawn from the deciding seat's own stream
-/// (AgentContext.Rng), with integer probabilities (Chance(p) = NextInt(100) &lt; p). The draw order of each rule is
-/// written next to it; nothing here reads another seat's hidden information (P2).
+/// The random decision table shared by random-1 and random-2 (ruling PLAY-2026-12-04-slice1 §2). Every answer is drawn
+/// from the deciding seat's own stream (AgentContext.Rng), with integer probabilities (Chance(p) = NextInt(100) &lt; p).
+/// The draw order of each rule is written next to it. Reads come only from the request and the seat's handle
+/// (<see cref="SeatReads"/>): what that seat may know (P2).
 /// </summary>
-public sealed class RandomAgent : IAgent
+public abstract class RandomTable : IAgent
 {
-    public const string AgentName = "random-1";
-    public string Name => AgentName;
-    public string Version => "1.0.1";
+    public abstract string Name { get; }
+    public abstract string Version { get; }
     public string? Profile => null;
 
     public const int KeepPercent = 70;        // Mulligan
@@ -23,8 +23,15 @@ public sealed class RandomAgent : IAgent
     public const int BlockPercent = 50;       // DeclareBlockers, per blocker
     public const int MenaceRetries = 5;
 
+    /// <summary>The priority rule: the one place random-1 and random-2 differ.</summary>
+    protected abstract DecisionResponse Priority(PriorityActionRequest r, AgentContext ctx);
+
+    /// <summary>An answer the agent's own state gives before the table (random-2: the mana plan it is following).</summary>
+    protected virtual DecisionResponse? Intercept(DecisionRequest request, AgentContext ctx) => null;
+
     public DecisionResponse Decide(DecisionRequest request, AgentContext ctx)
     {
+        if (Intercept(request, ctx) is DecisionResponse planned) return planned;
         var rng = ctx.Rng;
         int id = request.RequestId, p = request.PlayerIndex;
         switch (request)
@@ -77,10 +84,11 @@ public sealed class RandomAgent : IAgent
             case ChooseCopyTargetsRequest r:
             {
                 // Draws: Chance(25) → empty (keep the old targets); else Subset(options, k) with
-                // k = the copied card's TargetsRequired, capped at the number of options.
+                // k = the number of targets the copied spell has on the stack (SeatReads.CopyTargetCount), capped at
+                // the number of options.
                 if (rng.Chance(KeepTargetsPercent))
                     return new ChooseCopyTargetsResponse(id, p, ImmutableArray<Target>.Empty);
-                int k = Math.Min(ctx.Access.TargetsRequired(r.CopiedDefinitionId), r.Options.Length);
+                int k = Math.Min(SeatReads.CopyTargetCount(ctx.Me.View(), r.SourceStackId), r.Options.Length);
                 var picks = rng.Subset(r.Options, k).Select(o => new Target(o.Type, o.Id)).ToImmutableArray();
                 return new ChooseCopyTargetsResponse(id, p, picks);
             }
@@ -148,32 +156,24 @@ public sealed class RandomAgent : IAgent
         return new Target(o.Type, o.Id);
     }
 
-    private DecisionResponse Priority(PriorityActionRequest r, AgentContext ctx)
+    /// <summary>
+    /// The shared priority draw: Pass when no non-Pass candidate; else Chance(35) → Pass; else NextInt(candidates).
+    /// Returns null for Pass, else the chosen candidate.
+    /// </summary>
+    protected static AvailableAction? Draw(List<AvailableAction> nonPass, SplitMix64 rng)
     {
-        // Candidates, in the engine's listed order: every non-Pass action, except casts the seat's pool cannot pay
-        // and, while any permanent on the battlefield has ward, casts that need targets.
-        // Draws: none when no non-Pass candidate; else Chance(35) → Pass; else NextInt(candidates).
-        bool ward = false, wardChecked = false;
-        var cands = new List<AvailableAction>();
-        foreach (var a in r.Available)
-        {
-            if (a.Type == PriorityActionType.Pass) continue;
-            if (a.Type is PriorityActionType.CastSpell or PriorityActionType.CastAdventure)
-            {
-                if (!ctx.Access.CanPay(a)) continue;
-                if (ctx.Access.CastNeedsTargets(a))
-                {
-                    if (!wardChecked) { ward = ctx.Access.AnyWardOnBattlefield(); wardChecked = true; }
-                    if (ward) continue;
-                }
-            }
-            cands.Add(a);
-        }
-        if (cands.Count == 0 || ctx.Rng.Chance(PassPercent))
-            return new PriorityActionResponse(r.RequestId, r.PlayerIndex, PriorityActionType.Pass, 0, 0);
-        var pick = cands[ctx.Rng.NextInt(cands.Count)];
-        return new PriorityActionResponse(r.RequestId, r.PlayerIndex, pick.Type, pick.CardObjectId, pick.AbilityIndex);
+        if (nonPass.Count == 0 || rng.Chance(PassPercent)) return null;
+        return nonPass[rng.NextInt(nonPass.Count)];
     }
+
+    protected static PriorityActionResponse Submit(PriorityActionRequest r, PriorityActionType type, int objectId, int abilityIndex) =>
+        new(r.RequestId, r.PlayerIndex, type, objectId, abilityIndex);
+
+    protected static PriorityActionResponse PassResponse(PriorityActionRequest r) =>
+        Submit(r, PriorityActionType.Pass, 0, 0);
+
+    protected static bool IsCast(AvailableAction a) =>
+        a.Type is PriorityActionType.CastSpell or PriorityActionType.CastAdventure;
 
     public DecisionResponse? FollowUp(DecisionRequest request, DecisionResponse rejected, string reason, int attempt, AgentContext ctx)
     {
@@ -186,14 +186,66 @@ public sealed class RandomAgent : IAgent
         if (prev.Assignments.IsDefaultOrEmpty) return null; // no blocks already rejected: nothing left to try
         if (attempt > MenaceRetries) return empty;
 
+        var view = ctx.Me.View();
         var used = new HashSet<int>(prev.Assignments.Select(a => a.BlockerId));
         var lone = prev.Assignments.GroupBy(a => a.AttackerId).Where(g => g.Count() == 1).Select(g => g.Key)
-            .Where(ctx.Access.HasMenace).OrderBy(x => x).ToList();
+            .Where(att => SeatReads.HasMenace(view, att)).OrderBy(x => x).ToList();
         var fixable = lone.Where(att => r.LegalBlockers.Any(b => !used.Contains(b.CreatureId) && b.CanBlockAttackerIds.Contains(att))).ToList();
         if (fixable.Count == 0) return empty;
         int target = fixable[ctx.Rng.NextInt(fixable.Count)];
         var free = r.LegalBlockers.Where(b => !used.Contains(b.CreatureId) && b.CanBlockAttackerIds.Contains(target)).ToList();
         var add = free[ctx.Rng.NextInt(free.Count)];
         return new DeclareBlockersResponse(r.RequestId, r.PlayerIndex, prev.Assignments.Add(new BlockAssignment(add.CreatureId, target)));
+    }
+}
+
+/// <summary>
+/// random-1: the milestone-2 baseline. Priority candidates, in the engine's listed order: every non-Pass action the
+/// seat can pay now (AvailableAction.Payable), except, while any permanent on the battlefield has a ward cost, casts
+/// (see <see cref="SeatReads.AnyWard"/> for why every cast, not only targeted ones).
+/// </summary>
+public sealed class RandomAgent : RandomTable
+{
+    public const string AgentName = "random-1";
+    public override string Name => AgentName;
+    public override string Version => "1.0.1";
+
+    protected override DecisionResponse Priority(PriorityActionRequest r, AgentContext ctx)
+    {
+        // Draws: none when no non-Pass candidate; else Chance(35) → Pass; else NextInt(candidates).
+        bool? ward = null;
+        var cands = new List<AvailableAction>();
+        foreach (var a in r.Available)
+        {
+            if (a.Type == PriorityActionType.Pass) continue;
+            if (!a.Payable) continue;
+            if (IsCast(a) && (ward ??= SeatReads.AnyWard(ctx.Me.View()))) continue;
+            cands.Add(a);
+        }
+        var pick = Draw(cands, ctx.Rng);
+        return pick == null ? PassResponse(r) : Submit(r, pick.Type, pick.CardObjectId, pick.AbilityIndex);
+    }
+}
+
+/// <summary>
+/// Reads of what the seat may know, from its <see cref="PlayerView"/> only (P2). The engine's player surface 1.0.0
+/// says nothing about how many targets a card needs, so:
+///  - the ward guard cannot tell a targeted cast from an untargeted one: while any permanent on the battlefield has a
+///    ward cost, every cast is excluded (a superset of "targeted casts"; no card in the pinned decks has ward);
+///  - ChooseCopyTargets takes the number of targets of the copied spell on the stack (the request's SourceStackId),
+///    not the card's TargetsRequired.
+/// </summary>
+public static class SeatReads
+{
+    public static bool AnyWard(PlayerView view) => view.Battlefield.Any(p => p.WardCost != null);
+
+    public static bool HasMenace(PlayerView view, int objectId) =>
+        view.Battlefield.Any(p => p.ObjectId == objectId && p.Keywords.Any(k => string.Equals(k, "menace", StringComparison.OrdinalIgnoreCase)));
+
+    public static int CopyTargetCount(PlayerView view, int sourceStackId)
+    {
+        foreach (var s in view.Stack)
+            if (s.StackId == sourceStackId) return s.Targets.IsDefault ? 0 : s.Targets.Length;
+        return 0;
     }
 }

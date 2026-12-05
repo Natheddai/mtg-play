@@ -9,10 +9,10 @@ namespace MtgPlay.Cli;
 public static class Program
 {
     private const string Usage =
-        "usage: run --games N --seed S [--seats a,b,c,d] [--agents random-1,...] [--max-turns-per-seat 60]\n" +
+        "usage: run --games N --seed S [--seats a,b,c,d] [--agents random-1|random-2,...] [--max-turns-per-seat 60]\n" +
         "           [--max-steps N] [--log-cap N] [--parallel P] [--decks DIR] --out records.jsonl [--summary summary.json]\n" +
         "The turn cap is per player: the game stops once the engine's turn number passes N x seats. --max-steps and --log-cap\n" +
-        "default to 4000 and 20000 scaled by (N x seats) / 60. Game i uses game seed S+i; the engine seed is 7000000+S+i. Exit 0 only if every game replays and no agent erred.";
+        "default to 10000 and 20000 scaled by (N x seats) / 60. Game i uses game seed S+i; the engine seed is 7000000+S+i. Exit 0 only if every game replays and no agent erred.";
 
     public static int Main(string[] args)
     {
@@ -89,7 +89,7 @@ public static class Program
         Console.WriteLine($"game length (turns per player) median {median}  p95 {p95}  past {SlowLine}: {slow} of {results.Length}");
         Console.WriteLine($"replay failures {replayFailures}  rejections {string.Join(" ", rejByAgent.Select(x => $"{x.Key}={x.Value}"))}");
         foreach (var r in results.Where(r => r.AgentError != null).Take(10)) Console.WriteLine($"agentError seed {r.Seed}: {r.AgentError}");
-        foreach (var r in results.Where(r => !r.ReplayOk).Take(10)) Console.WriteLine($"replay mismatch seed {r.Seed}");
+        foreach (var r in results.Where(r => !r.ReplayOk).Take(10)) Console.WriteLine($"replay mismatch seed {r.Seed}: {r.ReplayDifference}");
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"wall {secs:F2}s  games/s {gps:F2}  parallel {o.Parallel}  cores {Environment.ProcessorCount}"));
         Console.WriteLine($"records.jsonl sha256 {sha}");
