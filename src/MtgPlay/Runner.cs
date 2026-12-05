@@ -103,91 +103,169 @@ public static class Runner
     public static GameResult PlayGame(Setup setup, IAgent[] agents, ulong gameSeed, RunOptions o, bool keepLog,
         Func<GameEngine, EngineAccess.ReplayOutcome>? replayOverride = null)
     {
-        int n = setup.SeatDecks.Count;
-        ulong engineSeed = EngineSeedBase + gameSeed;
-        var engine = GameEngine.NewGame(new NewGameOptions
+        var session = new Session(setup, agents, gameSeed, o);
+        if (session.Advance() is int seat)
+            throw new InvalidOperationException($"seat {seat} answers from outside the runner (HumanAgent): use a Session");
+        return session.Finish(keepLog, replayOverride);
+    }
+
+    /// <summary>
+    /// One game, steppable: the runner's loop. <see cref="Advance"/> lets every agent answer in turn until the game ends
+    /// or a request is pending for an external seat (a <see cref="HumanAgent"/>, answered from outside through
+    /// <see cref="SubmitExternal"/>, e.g. by the browser page). With no external seat, Advance plays the whole game.
+    /// Not thread-safe: the caller serialises calls.
+    /// </summary>
+    public sealed class Session
+    {
+        private readonly Setup _setup;
+        private readonly IAgent[] _agents;
+        private readonly RunOptions _o;
+        private readonly GameEngine _engine;
+        private readonly AgentContext[] _ctxs;
+        private readonly int _n, _turnLimit, _stepCap, _eventCap;
+        private readonly int[] _rejections;
+        private string? _endedBy;
+        private int? _errorSeat;
+        private string? _errorReason;
+        private int _steps;
+
+        public ulong GameSeed { get; }
+        public ulong EngineSeed { get; }
+        public int Seats => _n;
+        /// <summary>Null while the game runs; then won · turnCap · stepCap · logCap · noDecision · agentError.</summary>
+        public string? EndedBy => _endedBy;
+        public IReadOnlyList<int> Rejections => _rejections;
+        /// <summary>Runner side only (tests): the engine. Never handed to an agent or to the page.</summary>
+        public GameEngine Engine => _engine;
+
+        public Session(Setup setup, IAgent[] agents, ulong gameSeed, RunOptions o)
         {
-            PlayerCount = n,
-            Decklists = setup.SeatDecks.Select(d => d.Library.ToList()).ToList(),
-            Seed = engineSeed,
-            Cards = setup.Cards,
-            CommandZone = setup.SeatDecks.Select(d => new List<string> { d.CommanderId }).ToList(),
-            StartingLife = StartingLife,
-        });
-
-        var ctxs = new AgentContext[n];
-        for (int s = 0; s < n; s++)
-            ctxs[s] = new AgentContext(s, SplitMix64.Derive(gameSeed, s, PurposeAgentDecisions), engine.Seat(s));
-
-        int turnLimit = o.EngineTurnLimit(n), stepCap = o.StepCap(n), eventCap = o.EventCap(n);
-        var rejections = new int[n];
-        string? endedBy = null;
-        int? errorSeat = null;
-        string? errorReason = null;
-        int steps = 0;
-
-        while (true)
-        {
-            if (EngineAccess.IsGameOver(engine)) { endedBy = "won"; break; }
-            if (EngineAccess.TurnNumber(engine) > turnLimit) { endedBy = "turnCap"; break; }
-            if (steps >= stepCap) { endedBy = "stepCap"; break; }
-            if (engine.Log.Count >= eventCap) { endedBy = "logCap"; break; }
-            // Routing: the seat PendingFor names. The agent answers through its own handle (PlayerSeat.Submit).
-            var pending = EngineAccess.PendingRequest(engine, n);
-            if (pending == null) { endedBy = "noDecision"; break; }
-            var (seat, req) = pending.Value;
-            var agent = agents[seat];
-            DecisionResponse resp;
-            try { resp = agent.Decide(req, ctxs[seat]); }
-            catch (AgentFailure e)
+            _setup = setup;
+            _agents = agents;
+            _o = o;
+            _n = setup.SeatDecks.Count;
+            if (agents.Length != _n) throw new ArgumentException($"{agents.Length} agents for {_n} seats");
+            GameSeed = gameSeed;
+            EngineSeed = EngineSeedBase + gameSeed;
+            _engine = GameEngine.NewGame(new NewGameOptions
             {
-                endedBy = "agentError"; errorSeat = seat; errorReason = e.Message;
-                break;
-            }
-
-            var result = ctxs[seat].Me.Submit(resp);
-            int attempt = 0;
-            while (!result.Ok)
-            {
-                string reason = result.Rejection?.Reason ?? "(no reason)";
-                attempt++;
-                var next = agent.FollowUp(req, resp, reason, attempt, ctxs[seat]);
-                if (next == null)
-                {
-                    // P5: never retried, repaired or hidden by the runner.
-                    rejections[seat]++;
-                    endedBy = "agentError"; errorSeat = seat; errorReason = $"rejected {req.Kind}: {reason}";
-                    break;
-                }
-                resp = next;
-                result = ctxs[seat].Me.Submit(resp);
-            }
-            if (endedBy != null) break;
-            steps++;
+                PlayerCount = _n,
+                Decklists = setup.SeatDecks.Select(d => d.Library.ToList()).ToList(),
+                Seed = EngineSeed,
+                Cards = setup.Cards,
+                CommandZone = setup.SeatDecks.Select(d => new List<string> { d.CommanderId }).ToList(),
+                StartingLife = StartingLife,
+            });
+            _ctxs = new AgentContext[_n];
+            for (int s = 0; s < _n; s++)
+                _ctxs[s] = new AgentContext(s, SplitMix64.Derive(gameSeed, s, PurposeAgentDecisions), _engine.Seat(s));
+            _turnLimit = o.EngineTurnLimit(_n);
+            _stepCap = o.StepCap(_n);
+            _eventCap = o.EventCap(_n);
+            _rejections = new int[_n];
         }
 
-        IReadOnlyList<GameEvent> log = engine.Log;
-        // P4: one rebuild per game, by the engine (VerifyReplay). finalLife is the engine's own, from the public part
-        // of a view: when the replay matches it equals the rebuilt state's, and a mismatch fails the run anyway.
-        var replay = replayOverride != null ? replayOverride(engine) : EngineAccess.Replay(engine);
-        bool replayOk = replay.Ok;
-        string logDigest = LogDigest(log);
+        public bool IsExternal(int seat) => _agents[seat] is HumanAgent;
 
-        var stats = LogStats.From(log, n, setup.SeatDecks.Select(d => d.CommanderId).ToArray());
-        stats.FinalLife = EngineAccess.FinalSeats(engine).Select(x => x.Life).ToArray();
-        // The engine logs no GameEndedEvent: the winner is the engine's Status.Winner (null for a draw or a capped game).
-        stats.Winner = EngineAccess.Winner(engine);
-        string line = Record.Write(setup, agents, gameSeed, engineSeed, o, endedBy!, stats, errorSeat, errorReason,
-            steps, log.Count, logDigest, replayOk, rejections, turnLimit, stepCap, eventCap);
+        /// <summary>The seat's own handle (P2): what an external seat's front end may read and answer through.</summary>
+        public PlayerSeat SeatHandle(int seat) => _ctxs[seat].Me;
 
-        return new GameResult
+        /// <summary>
+        /// Lets the agents answer until the game ends (returns null, EndedBy set) or a request is pending for an
+        /// external seat (returns that seat). The end checks run before every decision, as they always have.
+        /// </summary>
+        public int? Advance()
         {
-            Seed = gameSeed, RecordLine = line, EndedBy = endedBy!, ReplayOk = replayOk, Rejections = rejections,
-            Turns = stats.Turns, Seats = n, ReplayDifference = replay.FirstDifference,
-            SeatAgents = agents.Select(a => a.Name).ToArray(),
-            AgentError = errorReason == null ? null : $"seat {errorSeat}: {errorReason}",
-            Log = keepLog ? log : null, Engine = keepLog ? engine : null,
-        };
+            while (_endedBy == null)
+            {
+                if (EngineAccess.IsGameOver(_engine)) { _endedBy = "won"; break; }
+                if (EngineAccess.TurnNumber(_engine) > _turnLimit) { _endedBy = "turnCap"; break; }
+                if (_steps >= _stepCap) { _endedBy = "stepCap"; break; }
+                if (_engine.Log.Count >= _eventCap) { _endedBy = "logCap"; break; }
+                // Routing: the seat PendingFor names. The agent answers through its own handle (PlayerSeat.Submit).
+                var pending = EngineAccess.PendingRequest(_engine, _n);
+                if (pending == null) { _endedBy = "noDecision"; break; }
+                var (seat, req) = pending.Value;
+                if (IsExternal(seat)) return seat;
+                var agent = _agents[seat];
+                DecisionResponse resp;
+                try { resp = agent.Decide(req, _ctxs[seat]); }
+                catch (AgentFailure e)
+                {
+                    _endedBy = "agentError"; _errorSeat = seat; _errorReason = e.Message;
+                    break;
+                }
+
+                var result = _ctxs[seat].Me.Submit(resp);
+                int attempt = 0;
+                while (!result.Ok)
+                {
+                    string reason = result.Rejection?.Reason ?? "(no reason)";
+                    attempt++;
+                    var next = agent.FollowUp(req, resp, reason, attempt, _ctxs[seat]);
+                    if (next == null)
+                    {
+                        // P5: never retried, repaired or hidden by the runner.
+                        _rejections[seat]++;
+                        _endedBy = "agentError"; _errorSeat = seat; _errorReason = $"rejected {req.Kind}: {reason}";
+                        break;
+                    }
+                    resp = next;
+                    result = _ctxs[seat].Me.Submit(resp);
+                }
+                if (_endedBy != null) break;
+                _steps++;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// An external seat's answer, submitted once through its own handle. Accepted: one step. Rejected: counted in
+        /// that seat's rejections and the game goes on (P5's human-seat paragraph): the same request is asked again.
+        /// </summary>
+        public SubmitResult SubmitExternal(int seat, DecisionResponse resp)
+        {
+            if (_endedBy != null) throw new InvalidOperationException("the game is over");
+            if (!IsExternal(seat)) throw new InvalidOperationException($"seat {seat} is not external");
+            var r = _ctxs[seat].Me.Submit(resp);
+            if (r.Ok) _steps++; else _rejections[seat]++;
+            return r;
+        }
+
+        /// <summary>The seat concedes (104.3a): GameEngine.LeavePlayer. The other seats play on (Advance).</summary>
+        public void Leave(int seat)
+        {
+            if (_endedBy != null) throw new InvalidOperationException("the game is over");
+            _engine.LeavePlayer(seat);
+        }
+
+        /// <summary>The record (and the P4 check) once the game has ended.</summary>
+        public GameResult Finish(bool keepLog, Func<GameEngine, EngineAccess.ReplayOutcome>? replayOverride = null)
+        {
+            if (_endedBy == null) throw new InvalidOperationException("the game has not ended");
+            IReadOnlyList<GameEvent> log = _engine.Log;
+            // P4: one rebuild per game, by the engine (VerifyReplay). finalLife is the engine's own, from the public part
+            // of a view: when the replay matches it equals the rebuilt state's, and a mismatch fails the run anyway.
+            var replay = replayOverride != null ? replayOverride(_engine) : EngineAccess.Replay(_engine);
+            bool replayOk = replay.Ok;
+            string logDigest = LogDigest(log);
+
+            var stats = LogStats.From(log, _n, _setup.SeatDecks.Select(d => d.CommanderId).ToArray());
+            stats.FinalLife = EngineAccess.FinalSeats(_engine).Select(x => x.Life).ToArray();
+            // The engine logs no GameEndedEvent: the winner is the engine's Status.Winner (null for a draw or a capped game).
+            stats.Winner = EngineAccess.Winner(_engine);
+            string line = Record.Write(_setup, _agents, GameSeed, EngineSeed, _o, _endedBy, stats, _errorSeat, _errorReason,
+                _steps, log.Count, logDigest, replayOk, _rejections, _turnLimit, _stepCap, _eventCap);
+
+            return new GameResult
+            {
+                Seed = GameSeed, RecordLine = line, EndedBy = _endedBy, ReplayOk = replayOk, Rejections = _rejections.ToArray(),
+                Turns = stats.Turns, Seats = _n, ReplayDifference = replay.FirstDifference,
+                SeatAgents = _agents.Select(a => a.Name).ToArray(),
+                AgentError = _errorReason == null ? null : $"seat {_errorSeat}: {_errorReason}",
+                Log = keepLog ? log : null, Engine = keepLog ? _engine : null,
+            };
+        }
     }
 }
 

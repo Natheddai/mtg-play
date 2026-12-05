@@ -1,0 +1,609 @@
+// MTG play, the human seat's page. Hand-written, no framework, nothing loaded from outside this machine.
+// It shows what GET /api/state gives (seat 0's own view) and answers the pending request only with options that
+// request lists (POST /api/answer with option indices). It holds no game logic: legality, costs and combat are the
+// engine's; a rejected answer shows the engine's reason.
+"use strict";
+
+const app = document.getElementById("app");
+const detail = document.getElementById("detail");
+const menu = document.getElementById("menu");
+
+let S = null;               // the last /api/state body
+let sel = fresh(-1);        // the selection for the pending request
+let note = null;            // a message from the page itself (a stopped mana plan, a page error)
+let busy = false;
+let chosenDeck = null, chosenSeed = 0;
+
+function fresh(requestId) { return { requestId, picks: [], pairs: [], armed: null }; }
+
+const DECK_TITLES = { dain: "Dain", frodo: "Frodo", slow_samurai: "Slow Samurai", vrondiss: "Vrondiss" };
+const STEP_NAMES = { Untap: "untap step", Upkeep: "upkeep", Draw: "draw step", Main1: "first main phase",
+  BeginningOfCombat: "beginning of combat", DeclareAttackers: "declare attackers", DeclareBlockers: "declare blockers",
+  FirstStrikeDamage: "first-strike damage", CombatDamage: "combat damage", EndOfCombat: "end of combat",
+  Main2: "second main phase", End: "end step", Cleanup: "cleanup" };
+const PASS_WORDS = { Upkeep: "go to draw step", Draw: "go to main phase", Main1: "go to combat",
+  BeginningOfCombat: "go to attackers", DeclareAttackers: "go to blockers", DeclareBlockers: "go to damage",
+  FirstStrikeDamage: "go to damage", CombatDamage: "end combat", EndOfCombat: "go to second main phase",
+  Main2: "go to end step", End: "end the turn", Cleanup: "end the turn" };
+const COLOR_LETTER = { White: "W", Blue: "U", Black: "B", Red: "R", Green: "G", Colorless: "C" };
+
+// ------------------------------------------------------------------ server calls
+async function load() {
+  hideMenu();
+  const r = await fetch("/api/state", { cache: "no-store" });
+  S = await r.json();
+  const p = prompt_();
+  if (!p || p.requestId !== sel.requestId) sel = fresh(p ? p.requestId : -1);
+  render();
+}
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  return r.json();
+}
+async function answer(pick, pairs) {
+  if (busy) return;
+  busy = true; note = null;
+  try {
+    const p = prompt_();
+    const res = await post("/api/answer", { requestId: p.requestId, pick: pick || [], pairs: pairs || [] });
+    if (!res.ok && res.error) note = "The page sent something it should not have: " + res.error;
+    await load();
+  } finally { busy = false; }
+}
+
+// ------------------------------------------------------------------ lookups (display only)
+const view = () => S && S.view;
+const prompt_ = () => (S && S.view && S.view.prompt) || null;
+const facts = def => (view() && view().cards[def]) || null;
+const nameOf = def => (facts(def) ? facts(def).name : def);
+const seatName = i => (view() && i === view().you.seat ? "you" : deckOf(i) || "Player " + (i + 1));
+const deckOf = i => (S.game.seatDecks[i] ? DECK_TITLES[S.game.seatDecks[i]] || S.game.seatDecks[i] : "");
+function findObj(oid) {
+  const v = view();
+  for (const p of v.battlefield) if (p.oid === oid) return { def: p.def, perm: p };
+  for (const c of v.you.hand) if (c.oid === oid) return { def: c.def };
+  for (const s of v.seats) for (const z of [s.graveyard, s.commandZone]) for (const c of z) if (c.oid === oid) return { def: c.def };
+  for (const c of v.exile) if (c.oid === oid) return { def: c.def };
+  return null;
+}
+const objName = oid => { const o = findObj(oid); return o ? nameOf(o.def) : "card #" + oid; };
+function colorClass(def, colors) {
+  const cs = colors || (facts(def) ? facts(def).colors : []);
+  if (!cs || cs.length === 0) return "cC";
+  if (cs.length > 1) return "cM";
+  return "c" + (COLOR_LETTER[cs[0]] || cs[0][0]);
+}
+function targetText(t) {
+  if (t.type === "Player") return seatName(t.seat);
+  if (t.type === "StackItem") { const s = view().stack.find(x => x.sid === t.sid); return s ? nameOf(s.def) + " (on the stack)" : "a stack item"; }
+  return t.label || objName(t.oid);
+}
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") e.className = v; else if (k === "on") for (const [ev, f] of Object.entries(v)) e.addEventListener(ev, f);
+    else if (k === "style") e.setAttribute("style", v); else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) e.append(k.nodeType ? k : String(k));
+  return e;
+}
+
+// ------------------------------------------------------------------ what the prompt makes clickable
+// Returns, for the current prompt, maps from board things to what a click does.
+function offers() {
+  const p = prompt_();
+  const o = { byOid: new Map(), bySeat: new Map(), bySid: new Map(), loose: [] };
+  if (!p) return o;
+  const add = (map, key, entry) => { if (!map.has(key)) map.set(key, []); map.get(key).push(entry); };
+  if (p.kind === "PriorityActionRequest") {
+    for (const a of p.options) {
+      if (a.action === "Pass") continue;
+      if (findObj(a.oid)) add(o.byOid, a.oid, a); else o.loose.push(a);
+    }
+  } else if (p.mode === "select") {
+    for (const opt of p.options) {
+      if (opt.target) {
+        if (opt.target.type === "Player") add(o.bySeat, opt.target.seat, opt);
+        else if (opt.target.type === "StackItem") add(o.bySid, opt.target.sid, opt);
+        else if (findObj(opt.target.oid)) add(o.byOid, opt.target.oid, opt); else o.loose.push(opt);
+      } else if (opt.oid !== undefined && findObj(opt.oid)) add(o.byOid, opt.oid, opt);
+      else o.loose.push(opt);
+    }
+  } else if (p.mode === "attack") {
+    for (const opt of p.options) add(o.byOid, opt.oid, opt);
+    if (sel.armed !== null) for (const pl of p.options[sel.armed].players) add(o.bySeat, pl, { seatPick: pl });
+  } else if (p.mode === "block") {
+    for (const opt of p.options) add(o.byOid, opt.oid, opt);
+    if (sel.armed !== null) p.options[sel.armed].attackers.forEach((a, k) => add(o.byOid, a.oid, { attackerPick: k }));
+  }
+  return o;
+}
+
+function onCardClick(oid, ev) {
+  const p = prompt_(); if (!p || busy) return;
+  const list = OFF.byOid.get(oid); if (!list) return;
+  if (p.kind === "PriorityActionRequest") return openActions(list, ev.currentTarget);
+  if (p.mode === "select") return toggle(list[0].i);
+  if (p.mode === "attack") {
+    const atk = list.find(x => x.i !== undefined);
+    if (atk) {
+      const k = sel.pairs.findIndex(q => q[0] === atk.i);
+      if (k >= 0) { sel.pairs.splice(k, 1); sel.armed = null; }
+      else if (atk.players.length === 1) sel.pairs.push([atk.i, 0]);
+      else sel.armed = sel.armed === atk.i ? null : atk.i;
+    }
+    return render();
+  }
+  if (p.mode === "block") {
+    const pick = list.find(x => x.attackerPick !== undefined);
+    if (pick && sel.armed !== null) { sel.pairs = sel.pairs.filter(q => q[0] !== sel.armed); sel.pairs.push([sel.armed, pick.attackerPick]); sel.armed = null; return render(); }
+    const blk = list.find(x => x.i !== undefined);
+    if (blk) {
+      const k = sel.pairs.findIndex(q => q[0] === blk.i);
+      if (k >= 0) { sel.pairs.splice(k, 1); sel.armed = null; }
+      else if (blk.attackers.length === 1) sel.pairs.push([blk.i, 0]);
+      else sel.armed = sel.armed === blk.i ? null : blk.i;
+    }
+    return render();
+  }
+}
+function onSeatClick(seat) {
+  const p = prompt_(); if (!p || busy) return;
+  const list = OFF.bySeat.get(seat); if (!list) return;
+  if (p.mode === "select") return toggle(list[0].i);
+  if (p.mode === "attack" && sel.armed !== null) {
+    const k = p.options[sel.armed].players.indexOf(seat);
+    sel.pairs.push([sel.armed, k]); sel.armed = null; render();
+  }
+}
+function onStackClick(sid) {
+  const p = prompt_(); if (!p || busy) return;
+  const list = OFF.bySid.get(sid); if (list && p.mode === "select") toggle(list[0].i);
+}
+function toggle(i) {
+  const k = sel.picks.indexOf(i);
+  if (k >= 0) sel.picks.splice(k, 1); else sel.picks.push(i);
+  const p = prompt_();
+  // A choice of exactly one thing goes straight away.
+  if (p.min === 1 && p.max === 1 && sel.picks.length === 1) return answer(sel.picks);
+  render();
+}
+
+// ------------------------------------------------------------------ priority actions and the engine's mana plan
+function actionLabel(a) {
+  const n = nameOf(a.def);
+  switch (a.action) {
+    case "PlayLand": return "Play " + n;
+    case "CastSpell": return "Cast " + n;
+    case "CastAdventure": return "Cast " + n + " as an Adventure";
+    case "ActivateManaAbility": return "Tap " + n + " for mana";
+    case "ActivateAbility": return "Activate " + n + (a.ability ? " (ability " + (a.ability + 1) + ")" : "");
+    default: return a.action + " " + n;
+  }
+}
+function openActions(list, anchor) {
+  const items = [];
+  for (const a of list) {
+    if (a.payable) items.push({ label: actionLabel(a), run: () => answer([a.i]) });
+    else {
+      if (a.affordable && a.plan.length) items.push({ label: actionLabel(a) + ": tap mana for me", run: () => runPlan(a) });
+      items.push({ label: actionLabel(a) + (a.affordable ? " with mana already in your pool" : " (not enough mana: the engine decides)"), dim: true, run: () => answer([a.i]) });
+    }
+  }
+  if (items.length === 1 && !items[0].dim) return items[0].run();
+  showMenu(items, anchor);
+}
+function showMenu(items, anchor) {
+  menu.replaceChildren(...items.map(it => el("button", { class: it.dim ? "dim" : null, on: { click: () => { hideMenu(); it.run(); } } }, it.label)));
+  const r = anchor.getBoundingClientRect();
+  menu.hidden = false;
+  const top = Math.max(8, Math.min(window.innerHeight - menu.offsetHeight - 8, r.top - menu.offsetHeight - 6));
+  menu.style.left = Math.max(8, Math.min(window.innerWidth - menu.offsetWidth - 8, r.left)) + "px";
+  menu.style.top = top + "px";
+  menu.querySelector("button").focus();
+}
+function hideMenu() { menu.hidden = true; }
+document.addEventListener("click", e => { if (!menu.hidden && !menu.contains(e.target) && !e.target.closest(".card,.btn")) hideMenu(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { hideMenu(); if (sel.armed !== null) { sel.armed = null; render(); } } });
+
+// "Tap mana for me": submit the engine's own ManaPlan one step at a time, then the action, each only if the request
+// pending at that moment offers it. Anything else asked in between stops the plan and shows that request.
+async function runPlan(a) {
+  if (busy) return;
+  busy = true; note = null;
+  const same = (o, t, oid, ab) => o.action === t && o.oid === oid && o.ability === ab;
+  try {
+    const steps = a.plan.map(s => ({ action: s.action, oid: s.oid, ability: s.ability, choice: s.choice }));
+    steps.push({ action: a.action, oid: a.oid, ability: a.ability, choice: null, last: true });
+    for (const s of steps) {
+      await load();
+      let p = prompt_();
+      const opt = p && p.kind === "PriorityActionRequest" ? p.options.find(o => same(o, s.action, s.oid, s.ability)) : null;
+      if (!opt) { note = "Stopped tapping mana: " + (s.last ? actionLabel(a) : "tapping " + objName(s.oid)) + " is not offered now."; break; }
+      let res = await post("/api/answer", { requestId: p.requestId, pick: [opt.i] });
+      if (!res.ok) { note = res.rejected ? null : "Stopped: " + res.error; await load(); return; }
+      if (s.last) break;
+      await load();
+      p = prompt_();
+      if (p && p.kind === "ManaChoiceRequest" && p.source.oid === s.oid) {
+        const k = p.options.findIndex(o => o.color === s.choice);
+        if (s.choice === null || k < 0) { note = "Stopped tapping mana: the colour the plan names is not offered."; break; }
+        res = await post("/api/answer", { requestId: p.requestId, pick: [k] });
+        if (!res.ok) break;
+      }
+    }
+    await load();
+  } finally { busy = false; }
+}
+
+// ------------------------------------------------------------------ rendering
+let OFF = offers();
+
+function render() {
+  hideMenu();
+  if (!S) return;
+  if (!S.game) return renderStart();
+  OFF = offers();
+  const v = view();
+  const me = v.you.seat;
+  const opps = v.seats.filter(s => s.seat !== me);
+  const p = prompt_();
+  const prio = v.priorityPlayer >= 0 ? seatName(v.priorityPlayer) : "no one";
+  const kids = [
+    el("header", { class: "turnbar" },
+      el("span", { class: "turn" }, v.status.isPreGame ? "Before the game" : "Turn " + v.turn),
+      el("span", { class: "who" }, v.status.isPreGame ? "mulligans" : [el("b", {}, v.activePlayer === me ? "Your" : seatName(v.activePlayer) + "’s"), " turn, ", STEP_NAMES[v.step] || v.step]),
+      el("span", { class: "who" }, "Priority: ", el("b", {}, prio)),
+      el("span", { class: "spacer" }),
+      el("span", { class: "meta" }, "Game " + S.game.id + ", seed " + S.game.seed),
+      el("button", { class: "btn warn", on: { click: concede } }, "Concede")),
+    el("section", { class: "board" },
+      el("div", { class: "opps" }, opps.map(s => seatPanel(s))),
+      el("div", { class: "mine" + (OFF.bySeat.has(me) ? " seat offer" : "") + (sel.picks.some(i => isSeatPick(i, me)) ? " seat picked" : ""),
+        on: { click: e => { if (e.target === e.currentTarget) onSeatClick(me); } } },
+        permanents(me, false))),
+    el("aside", { class: "side" },
+      el("div", { class: "panel" }, el("h3", {}, "The stack"), stackList()),
+      exilePanel()),
+    promptBar(p),
+    youRow(v),
+  ];
+  app.replaceChildren(el("div", { class: "table" }, kids));
+  if (S.game.end) app.append(endOverlay());
+}
+
+function isSeatPick(i, seat) { const p = prompt_(); const o = p && p.options[i]; return o && o.target && o.target.type === "Player" && o.target.seat === seat; }
+
+function seatPanel(s) {
+  const v = view();
+  const out = s.hasLost || s.hasLeft;
+  const dmgToMe = v.seats[v.you.seat].commanderDamageTaken.filter(d => d.fromSeat === s.seat).reduce((a, d) => a + d.amount, 0);
+  const cmdr = s.commanderCasts.length ? s.commanderCasts[0].def : (s.commandZone[0] && s.commandZone[0].def);
+  const inZone = s.commandZone.length > 0;
+  const offered = OFF.bySeat.has(s.seat);
+  const picked = sel.picks.some(i => isSeatPick(i, s.seat));
+  return el("section", {
+      class: "seat" + (out ? " out" : "") + (v.activePlayer === s.seat ? " active" : "") + (offered ? " offer" : "") + (picked ? " picked" : ""),
+      "data-seat": s.seat, on: { click: e => { if (!e.target.closest(".card,.linkish")) onSeatClick(s.seat); } },
+      "aria-label": deckOf(s.seat) },
+    el("div", { class: "seathead" },
+      el("div", {}, el("h2", {}, deckOf(s.seat)), el("div", { class: "deckname" }, s.name + ", computer" + (out ? (s.hasLeft ? ", left the game" : ", lost") : ""))),
+      el("div", { class: "life" + (s.life <= 10 ? " low" : "") }, s.life)),
+    el("div", { class: "facts" },
+      el("span", {}, "Hand ", el("b", {}, s.handSize)),
+      el("span", {}, "Library ", el("b", {}, s.librarySize)),
+      el("button", { class: "linkish", on: { click: () => showList(deckOf(s.seat) + "’s graveyard", s.graveyard) } }, "Graveyard " + s.graveyard.length),
+      el("span", {}, "Commander ", el("b", {}, cmdr ? nameOf(cmdr) : "?"), inZone ? " (in command zone)" : ""),
+      el("span", {}, "Commander damage to you ", el("b", {}, dmgToMe))),
+    permanents(s.seat, true));
+}
+
+function permanents(seat, small) {
+  const perms = view().battlefield.filter(p => p.controller === seat);
+  const lands = perms.filter(p => p.types.includes("Land") && !p.types.includes("Creature"));
+  const rest = perms.filter(p => !lands.includes(p));
+  return [
+    el("div", { class: "zone" + (rest.length ? "" : " empty"), "data-empty": "No creatures or other permanents" }, rest.map(p => permCard(p, small))),
+    el("div", { class: "zone lands" + (lands.length ? "" : " empty"), "data-empty": "No lands" }, lands.map(p => permCard(p, true))),
+  ];
+}
+
+function cardBody(def, p) {
+  const f = facts(def) || {};
+  const types = p ? p.types : (f.types || []);
+  const subs = p ? p.subtypes : (f.subtypes || []);
+  const kws = p ? p.keywords : (f.keywords || []);
+  const power = p ? p.power : f.power, tough = p ? p.toughness : f.toughness;
+  const tags = [];
+  if (p) {
+    if (p.isCommander) tags.push(el("span", { class: "tag" }, "commander"));
+    if (p.isToken) tags.push(el("span", { class: "tag" }, "token"));
+    if (p.plusOne) tags.push(el("span", { class: "tag" }, "+1/+1 ×" + p.plusOne));
+    if (p.summoningSick && types.includes("Creature")) tags.push(el("span", { class: "tag sick" }, "summoning sick"));
+    if (p.attacking !== null) tags.push(el("span", { class: "tag atk" }, "attacking " + seatName(p.attacking)));
+    if (p.blocking.length) tags.push(el("span", { class: "tag blk" }, "blocking " + p.blocking.map(b => objName(b.oid)).join(", ")));
+    if (p.attachedTo) tags.push(el("span", { class: "tag" }, "on " + objName(p.attachedTo.oid)));
+    if (p.attachedHere.length) tags.push(el("span", { class: "tag" }, "with " + p.attachedHere.map(a => objName(a.oid)).join(", ")));
+    if (p.ward) tags.push(el("span", { class: "tag" }, "ward " + p.ward));
+  }
+  return [
+    f.cost ? el("span", { class: "cost" }, f.cost) : null,
+    el("span", { class: "nm" }, nameOf(def)),
+    el("span", { class: "tl" }, types.join(" ") + (subs.length ? " — " + subs.join(" ") : "")),
+    kws.length ? el("span", { class: "kw" }, kws.join(", ")) : null,
+    tags.length ? el("span", { class: "tags" }, tags) : null,
+    power !== null && power !== undefined ? el("span", { class: "pt" + (p && p.damage ? " hurt" : "") }, power + "/" + tough + (p && p.damage ? " (" + p.damage + " dmg)" : "")) : null,
+  ];
+}
+
+function cardClasses(oid, def, colors) {
+  const list = OFF.byOid.get(oid);
+  const p = prompt_();
+  let c = "card " + colorClass(def, colors);
+  if (list) {
+    const pickedHere = p && (p.mode === "select" ? list.some(x => sel.picks.includes(x.i))
+      : (p.mode === "attack" || p.mode === "block") ? list.some(x => x.i !== undefined && sel.pairs.some(q => q[0] === x.i)) : false);
+    if (pickedHere) c += " picked";
+    else {
+      c += " offer";
+      if (p.kind === "PriorityActionRequest" && !list.some(a => a.payable || a.affordable)) c += " dim";
+    }
+    if ((p.mode === "attack" || p.mode === "block") && sel.armed !== null && list.some(x => x.i === sel.armed)) c += " armed";
+  }
+  return c;
+}
+
+function permCard(p, small) {
+  const clickable = OFF.byOid.has(p.oid);
+  const tag = clickable ? "button" : "div";
+  return el(tag, {
+    class: cardClasses(p.oid, p.def, p.colors) + (p.tapped ? " tapped" : "") + (small ? " small" : ""),
+    tabindex: clickable ? null : "0",
+    "aria-label": nameOf(p.def) + (p.tapped ? ", tapped" : ""), "data-oid": p.oid,
+    on: { click: e => { e.stopPropagation(); onCardClick(p.oid, e); }, mouseenter: () => showDetail(p.def, p), focus: () => showDetail(p.def, p), mouseleave: hideDetail, blur: hideDetail },
+  }, cardBody(p.def, p));
+}
+
+function handCard(c, i, n) {
+  const clickable = OFF.byOid.has(c.oid);
+  const mid = (n - 1) / 2, fan = n > 1 ? (i - mid) * Math.min(4, 24 / n) : 0;
+  return el(clickable ? "button" : "div", {
+    class: cardClasses(c.oid, c.def),
+    style: `--fan:${fan.toFixed(2)}deg;--lift:${(Math.abs(i - mid) * 2).toFixed(1)}px`,
+    tabindex: clickable ? null : "0",
+    "aria-label": nameOf(c.def), "data-oid": c.oid,
+    on: { click: e => onCardClick(c.oid, e), mouseenter: () => showDetail(c.def), focus: () => showDetail(c.def), mouseleave: hideDetail, blur: hideDetail },
+  }, cardBody(c.def));
+}
+
+function stackList() {
+  const st = view().stack;
+  if (!st.length) return el("p", { class: "list" }, "Empty");
+  return el("div", { class: "stack" }, st.map(s => {
+    const offered = OFF.bySid.has(s.sid);
+    const picked = offered && OFF.bySid.get(s.sid).some(o => sel.picks.includes(o.i));
+    const what = s.kind === "Spell" ? (s.isCopy ? "Copy of a spell" : s.asAdventure ? "Adventure" : "Spell") : s.kind === "TriggeredAbility" ? "Triggered ability" : "Activated ability";
+    return el(offered ? "button" : "div", { class: "stackitem " + colorClass(s.def) + (picked ? " picked" : offered ? " offer" : ""),
+        style: "border-left-color: var(--" + colorClass(s.def).slice(1) + ")",
+        on: { click: () => onStackClick(s.sid), mouseenter: () => showDetail(s.def), mouseleave: hideDetail } },
+      el("div", { class: "nm" }, nameOf(s.def)),
+      el("div", { class: "sub" }, what + ", " + (s.controller === view().you.seat ? "yours" : seatName(s.controller) + "’s")),
+      s.description ? el("div", { class: "sub" }, s.description) : null,
+      s.targets.length ? el("div", { class: "sub" }, "Targets: " + s.targets.map(targetText).join(", ")) : null);
+  }));
+}
+
+function exilePanel() {
+  const ex = view().exile;
+  if (!ex.length) return null;
+  return el("div", { class: "panel" }, el("h3", {}, "Exile"), el("ul", { class: "list" }, ex.map(c => el("li", {}, nameOf(c.def)))));
+}
+
+function youRow(v) {
+  const me = v.seats[v.you.seat];
+  const pool = v.you.manaPool;
+  const loose = OFF.loose.filter(a => a.action);  // priority actions on cards not on the board (command zone, exile)
+  return el("section", { class: "you" },
+    el("div", { class: "stats" },
+      el("div", { class: "life" + (me.life <= 10 ? " low" : "") }, me.life),
+      el("div", { class: "facts" }, el("span", {}, "You (" + deckOf(v.you.seat) + ")" + (me.hasLeft ? ", left the game" : me.hasLost ? ", lost" : "")), el("span", {}, "Library ", el("b", {}, v.you.librarySize))),
+      el("div", { class: "pool", "aria-label": "mana pool" }, ["W", "U", "B", "R", "G", "C"].map(k => el("span", { class: "pip " + k + (pool[k] ? "" : " zero") }, pool[k]))),
+      el("div", { class: "facts" },
+        el("button", { class: "linkish", on: { click: () => showList("Your graveyard", me.graveyard) } }, "Graveyard " + me.graveyard.length),
+        el("span", {}, "Command zone: ", me.commandZone.length ? me.commandZone.map(c => nameOf(c.def)).join(", ") : "empty")),
+      me.commandZone.map(c => OFF.byOid.has(c.oid) ? el("button", { class: cardClasses(c.oid, c.def) + " small", "data-oid": c.oid, on: { click: e => onCardClick(c.oid, e), mouseenter: () => showDetail(c.def), mouseleave: hideDetail } }, cardBody(c.def)) : null),
+      loose.length ? el("div", { class: "btns" }, loose.map(a => el("button", { class: "btn", on: { click: e => openActions([a], e.currentTarget) } }, actionLabel(a)))) : null),
+    el("div", { class: "hand", "aria-label": "your hand" }, v.you.hand.length ? v.you.hand.map((c, i) => handCard(c, i, v.you.hand.length)) : el("span", { class: "who" }, "Your hand is empty")));
+}
+
+// ------------------------------------------------------------------ the prompt line
+function promptBar(p) {
+  const v = view();
+  const parts = [];
+  if (S.game.end) return el("section", { class: "prompt waiting" }, "The game is over.");
+  if (!p) return el("section", { class: "prompt waiting" }, "Waiting for the other players…");
+  const btn = (label, f, cls, dis) => el("button", { class: "btn " + (cls || ""), disabled: dis, on: { click: f } }, label);
+  let ask = "", hint = "", btns = [];
+  switch (p.kind) {
+    case "MulliganRequest":
+      ask = "Keep this hand?"; hint = p.mulligansTaken ? "Mulligans taken: " + p.mulligansTaken + "." : "Your opening hand is below.";
+      btns = [btn("Keep", () => answer([0]), "primary"), btn("Mulligan", () => answer([1]))]; break;
+    case "BottomCardsRequest":
+      ask = "Put " + p.min + " card" + (p.min === 1 ? "" : "s") + " from your hand on the bottom of your library";
+      hint = "Click cards in your hand."; btns = [confirmBtn(p, "Put on the bottom")]; break;
+    case "DiscardRequest":
+      ask = "Discard " + p.min + " card" + (p.min === 1 ? "" : "s"); hint = "Click cards in your hand."; btns = [confirmBtn(p, "Discard")]; break;
+    case "PriorityActionRequest": {
+      ask = v.activePlayer === v.you.seat ? "Your move" : "You may respond";
+      const n = p.options.filter(o => o.action !== "Pass").length;
+      hint = n ? "Glowing cards can be played or used. Dim ones are offered but you may lack the mana." : "Nothing to play right now.";
+      const pass = p.options.find(o => o.action === "Pass");
+      btns = pass ? [btn(passLabel(), () => answer([pass.i]), "primary")] : [];
+      break;
+    }
+    case "TargetSelectionRequest":
+    case "AbilityTargetsRequest":
+    case "ChooseCopyTargetsRequest": {
+      const what = p.def ? nameOf(p.def) : p.source ? objName(p.source.oid) : "it";
+      ask = p.kind === "ChooseCopyTargetsRequest" ? "Choose new targets for the copy of " + what : "Choose targets for " + what;
+      hint = (p.description ? p.description + " " : "") + "Click the highlighted cards or players." + (p.kind === "ChooseCopyTargetsRequest" ? " Choose none to keep the old targets." : "");
+      btns = [confirmBtn(p, p.kind === "ChooseCopyTargetsRequest" && !sel.picks.length ? "Keep the old targets" : "Confirm targets")].concat(listButtons(p));
+      break;
+    }
+    case "ManaPaymentRequest":
+      ask = "Pay " + p.cost + " for " + nameOf(p.def); btns = [btn(p.options[0].label, () => answer([0]), "primary")]; break;
+    case "AbilityCostChoiceRequest":
+      ask = "Choose how to pay " + objName(p.source.oid) + "’s cost (" + p.costKind + ")";
+      btns = p.options.map(o => btn(o.cards.map(c => c.def ? nameOf(c.def) : "#" + c.oid).join(", ") || "Nothing", () => answer([o.i]))); break;
+    case "AbilityManaPaymentRequest":
+      ask = "Pay " + p.cost + " for " + objName(p.source.oid); btns = p.options.map(o => btn(o.label, () => answer([o.i]))); break;
+    case "ManaChoiceRequest":
+      ask = "Choose the colour of mana " + objName(p.source.oid) + " makes"; btns = p.options.map(o => btn(o.label, () => answer([o.i]))); break;
+    case "OptionalEffectRequest":
+      ask = p.description || "Use this optional effect?"; btns = [btn("Yes", () => answer([0]), "primary"), btn("No", () => answer([1]))]; break;
+    case "CommanderZoneChoiceRequest":
+      ask = "Move " + objName(p.commander.oid) + " to the command zone?"; hint = p.description || "";
+      btns = [btn("Yes, command zone", () => answer([0]), "primary"), btn("No", () => answer([1]))]; break;
+    case "SearchLibraryRequest":
+      ask = "Search your library" + (p.purpose ? ": " + p.purpose : "");
+      hint = "Choose " + (p.min === p.max ? p.min : p.min + " to " + p.max) + ". The engine names library cards by number only for now.";
+      btns = [confirmBtn(p, "Take these")].concat(listButtons(p)); break;
+    case "DeclareAttackersRequest": {
+      ask = "Declare attackers";
+      hint = sel.armed !== null ? "Now click the player " + objName(p.options[sel.armed].oid) + " attacks." : "Click a glowing creature, then the player it attacks. Click it again to take it back.";
+      const list = sel.pairs.map(([i, k]) => objName(p.options[i].oid) + " → " + seatName(p.options[i].players[k]));
+      btns = [btn(sel.pairs.length ? "Attack" : "No attacks", () => answer([], sel.pairs), "primary")];
+      if (list.length) hint += " Attacking: " + list.join("; ") + ".";
+      break;
+    }
+    case "DeclareBlockersRequest": {
+      ask = "Declare blockers";
+      const atk = p.attackers.map(a => a.label + " (attacking " + seatName(a.attacking) + ")").join("; ");
+      hint = (sel.armed !== null ? "Now click the attacker " + objName(p.options[sel.armed].oid) + " blocks." : "Click a glowing creature of yours, then the attacker it blocks.") + " Attackers: " + atk + ".";
+      const list = sel.pairs.map(([i, k]) => objName(p.options[i].oid) + " blocks " + objName(p.options[i].attackers[k].oid));
+      if (list.length) hint += " Blocking: " + list.join("; ") + ".";
+      btns = [btn(sel.pairs.length ? "Block" : "No blocks", () => answer([], sel.pairs), "primary")];
+      break;
+    }
+    case "TriggerOrderRequest":
+    case "ReplacementOrderRequest":
+    case "OrderBlockersRequest":
+    case "ArrangeLibraryTopRequest":
+    case "AssignFoundCardsRequest":
+      ask = { TriggerOrderRequest: "Put your triggers on the stack in an order", ReplacementOrderRequest: "Choose the order of the replacement effects",
+        OrderBlockersRequest: "Order the blockers of " + (p.attacker ? objName(p.attacker.oid) : "the attacker"),
+        ArrangeLibraryTopRequest: "Arrange the top of your library", AssignFoundCardsRequest: "Assign the cards you found" }[p.kind];
+      hint = (p.description ? p.description + " " : "") + (p.slots ? "Slots, in order: " + p.slots.join(", ") + ". " : "") + "Click them in the order you want, or keep the order shown.";
+      btns = orderButtons(p); break;
+    default:
+      ask = "The engine asks “" + p.kind + "”, which this page cannot answer yet.";
+      hint = "You can concede; the other players then finish the game.";
+      btns = [btn("Concede", concede, "warn")];
+  }
+  parts.push(el("span", { class: "ask" }, ask), el("span", { class: "btns" }, btns));
+  if (hint) parts.push(el("span", { class: "hint" }, hint));
+  const err = S.game.lastRejection ? "The engine said no: " + S.game.lastRejection + " Try again." : null;
+  if (err) parts.push(el("span", { class: "err", role: "alert" }, err));
+  if (note) parts.push(el("span", { class: "err", role: "status" }, note));
+  return el("section", { class: "prompt", "data-request": p.requestId }, parts);
+}
+
+function passLabel() {
+  const v = view();
+  if (v.stack.length) return "Pass (let " + nameOf(v.stack[v.stack.length - 1].def) + " resolve)";
+  return "Pass (" + (PASS_WORDS[v.step] || "continue") + ")";
+}
+function confirmBtn(p, label) {
+  const n = sel.picks.length;
+  return el("button", { class: "btn primary", disabled: (p.min !== null && n < p.min) || (p.max !== null && n > p.max),
+    on: { click: () => answer(sel.picks.slice()) } }, label + (p.max > 1 ? " (" + n + ")" : ""));
+}
+function optionText(p, o) {
+  if (o.target) return targetText(o.target) + (o.ward ? " (ward " + o.ward + ")" : "");
+  if (o.def) return nameOf(o.def);
+  if (o.oid !== undefined) { const f = findObj(o.oid); return f ? nameOf(f.def) : "Card #" + o.oid; }
+  return o.label || "Option " + (o.i + 1);
+}
+// Every option also as a button, for options with no place on the board (and for keyboard use).
+function listButtons(p) {
+  return p.options.filter(o => !(o.target && o.target.type === "Player") && !(o.target && o.target.oid !== undefined && findObj(o.target.oid)) && !(o.oid !== undefined && findObj(o.oid)) && !(o.target && o.target.type === "StackItem"))
+    .map(o => el("button", { class: "btn" + (sel.picks.includes(o.i) ? " picked" : ""), on: { click: () => toggle(o.i) } }, optionText(p, o)));
+}
+function orderButtons(p) {
+  const out = [];
+  for (const o of p.options) {
+    const at = sel.picks.indexOf(o.i);
+    out.push(el("button", { class: "btn" + (at >= 0 ? " picked" : ""), on: { click: () => {
+      if (at >= 0) sel.picks.splice(at, 1); else sel.picks.push(o.i);
+      if (sel.picks.length === p.options.length) return answer(sel.picks.slice());
+      render();
+    } } }, (at >= 0 ? (at + 1) + ". " : "") + optionText(p, o)));
+  }
+  out.push(el("button", { class: "btn primary", on: { click: () => answer(p.options.map(o => o.i)) } }, "Keep this order"));
+  return out;
+}
+
+// ------------------------------------------------------------------ details, lists, end screen, start page
+function showDetail(def, p) {
+  const f = facts(def);
+  if (!f) { detail.hidden = true; return; }
+  detail.replaceChildren(
+    el("h4", {}, f.name + (f.cost ? "  " + f.cost : "")),
+    el("div", { class: "tl" }, (f.types || []).join(" ") + ((f.subtypes || []).length ? " — " + f.subtypes.join(" ") : "") + (f.power !== null ? "  " + f.power + "/" + f.toughness : "")),
+    el("p", {}, f.text || ""),
+    p && p.damage ? el("p", {}, "Damage marked: " + p.damage) : null);
+  detail.hidden = false;
+}
+function hideDetail() { detail.hidden = true; }
+
+function showList(title, cards) {
+  const over = el("div", { class: "over", on: { click: e => { if (e.target === over) over.remove(); } } },
+    el("div", { class: "box" }, el("h2", {}, title),
+      el("div", { class: "listbox" }, cards.length ? el("ol", { class: "list" }, cards.slice().reverse().map(c => el("li", {}, nameOf(c.def)))) : el("p", {}, "Empty.")),
+      el("p", {}, el("button", { class: "btn", on: { click: () => over.remove() } }, "Close"))));
+  document.body.append(over);
+  over.querySelector(".btn").focus();
+}
+
+function endOverlay() {
+  const v = view(), e = S.game.end, st = v.status;
+  const won = st.winner === v.you.seat;
+  const title = st.winner === null || st.winner === undefined ? (e.endedBy === "won" ? "A draw" : "Game stopped") : won ? "You won" : seatName(st.winner) + " won";
+  const reasons = { turnCap: "the turn limit was reached", stepCap: "the step limit was reached", logCap: "the event limit was reached",
+    noDecision: "the engine asked nothing more", agentError: "a computer player failed: " + (e.agentError || "") };
+  return el("div", { class: "over" }, el("div", { class: "box" },
+    el("h2", {}, title),
+    el("p", {}, "How it ended: ", el("b", {}, st.endReason || reasons[e.endedBy] || e.endedBy)),
+    el("p", {}, "Replay check: ", el("b", {}, e.replayOk ? "the game replays exactly from its log" : "FAILED" + (e.replayDifference ? " (" + e.replayDifference + ")" : ""))),
+    el("p", {}, "Seed ", el("b", {}, S.game.seed), ", your rejected clicks: ", el("b", {}, S.game.rejections)),
+    el("p", {}, e.recordError ? "The record could not be written: " + e.recordError : e.recordsPath ? "Saved to " + e.recordsPath : ""),
+    el("p", {}, el("button", { class: "btn primary", on: { click: () => { chosenSeed = Number(S.game.seed) + 1; chosenDeck = S.game.deck; S.game = null; render(); } } }, "New game"))));
+}
+
+async function concede() {
+  if (busy) return;
+  busy = true;
+  try { await post("/api/concede"); await load(); } finally { busy = false; }
+}
+
+function renderStart() {
+  if (chosenDeck === null) chosenDeck = S.defaultDeck;
+  const seedInput = el("input", { type: "number", min: "0", step: "1", value: String(chosenSeed), id: "seed", on: { input: e => { chosenSeed = Math.max(0, Math.floor(Number(e.target.value) || 0)); } } });
+  app.replaceChildren(el("div", { class: "start" },
+    el("h1", {}, "Commander, four at the table"),
+    el("p", { class: "lede" }, "You take the first seat with one of your decks. The other three decks are played by computer players that choose at random for now. The same deck and seed always deal the same game."),
+    el("div", { class: "decks", role: "group", "aria-label": "Your deck" }, S.decks.map(d => el("button", { class: "deck", "aria-pressed": d === chosenDeck ? "true" : "false",
+      on: { click: () => { chosenDeck = d; renderStart(); } } }, el("strong", {}, DECK_TITLES[d] || d), el("span", {}, d === chosenDeck ? "Your deck" : "")))),
+    el("div", { class: "seedrow" }, el("label", { for: "seed" }, "Seed"), seedInput,
+      el("button", { class: "btn quiet", on: { click: () => { chosenSeed += 1; renderStart(); } } }, "New seed")),
+    el("button", { class: "btn primary", on: { click: start } }, "Start the game")));
+}
+async function start() {
+  if (busy) return;
+  busy = true;
+  try { await post("/api/new", { deck: chosenDeck, seed: chosenSeed }); sel = fresh(-1); note = null; await load(); }
+  finally { busy = false; }
+}
+
+load();

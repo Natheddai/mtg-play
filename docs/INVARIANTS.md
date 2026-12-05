@@ -25,11 +25,21 @@ and the loop: it routes each request with `PendingFor`, the agent's answer is su
 `PlayerSeat.Submit`, and the runner counts rejections (P5). `src/MtgPlay/EngineAccess.cs` keeps only the runner's
 side (`Status`, `VerifyReplay`, `PendingFor`, the public part of a view for life totals) and is named by no agent file;
 `Log` (the record's counts and `logDigest`) is read in `src/MtgPlay/Runner.cs`. Only `Runner.cs` and `EngineAccess.cs`
-name `GameEngine` outside the tests. The seed never reaches an agent (PLAYER_API.md A-2).
+name `GameEngine` outside the tests (the runner's loop is `Runner.Session`, in `Runner.cs`). The seed never reaches an agent (PLAYER_API.md A-2).
+
+**The human seat's page** (rulings PLAY-2026-12-05-human-seat-interface and -ui-slice1) is seat 0's agent. Everything the
+page receives comes from `GET /api/state`, built by `src/MtgPlay.Ui/HumanSeatView.cs` (with the prompt and the answer
+translation in `src/MtgPlay.Ui/Prompts.cs`) from seat 0's `PlayerSeat` only: `View()`, `Pending()`, and the
+`CardFacts` of each definition the view or the request names. The server (`UiServer.cs`) adds only the game's id, the
+seed (the human's own choice, shown to reproduce a game), the human's rejection count and last rejection reason, and
+the end-of-game result. Every object id the page receives sits under the key `oid`.
 
 Tests: `P2 source: an agent has no path to GameEngine` (agent files name no runner-only member, `AgentContext` holds
 only `int Seat`, `SplitMix64 Rng`, `PlayerSeat Me`, only the runner names `GameEngine`; ablation: the pattern catches
-each runner-only name it lists).
+each runner-only name it lists) · `P2 source: the page's state files read only a PlayerSeat` · `P2 ui: /api/state is
+byte-identical when seat 1's library order differs, through the mulligan and first turn; no other seat's hand id
+reaches the page (ablation)` (two cards of seat 1's decklist swapped, below its opening hand; the ablation adds one of
+seat 1's hand ids to the state on the runner's side and the test catches it).
 
 ## P3 — A game is reproducible from its inputs, on every operating system.
 The same engine version, deck files, seeds, caps and agent versions give the same bytes, on Windows and Linux, at any
@@ -43,7 +53,8 @@ Every file is checked out byte-for-byte (`.gitattributes`: `* -text`).
 Tests: `P3 prng: SplitMix64 known vectors` · `P3 prng: NextInt bounds, Permutation and Subset shapes` ·
 `P3 prng: derived streams differ per seat and per purpose, and repeat per inputs` · `P5 random-2: 100 games, …; P=1
 equals P=4` · `P6 records: golden seeds 0-2 byte-for-byte`. CI: the `cross-os` job fails unless the Windows and
-Linux `records.jsonl` of the same run are byte-identical.
+Linux `records.jsonl` of the same run are byte-identical, and likewise `human-scripted.jsonl` (the page's scripted
+games, seeds 0-2, test `P3/P4 ui: a scripted clicker plays seeds 0-2 …`).
 
 ## P4 — Every game is replayed from its log and must match.
 After every game the runner calls `GameEngine.VerifyReplay()`: the engine rebuilds the state from its log and compares
@@ -62,9 +73,17 @@ game ends `endedBy: "agentError"`. The one exception is a follow-up the agent's 
 lives in the agent (`IAgent.FollowUp`), not the runner. A request kind an agent has no rule for ends the game
 `agentError` with the kind's name; agents never guess. Any `agentError` makes the run exit non-zero.
 
+**The human seat** (ruling PLAY-2026-12-05-human-seat-interface): a person's illegal click is not an agent bug. If the
+engine rejects the human seat's answer, the page shows the engine's reason and the same request is asked again; the
+seat's `rejections` counter goes up and the game goes on (no `agentError`). The page answers only with options the
+pending request lists (option indices); an index the request does not list is refused by the server and never sent to
+the engine. A request kind with no page form shows its name and a Concede button, never a text box. Bots keep P5 as
+written above.
+
 Tests: `P5 runner: an illegal answer ends the game agentError and is counted` · `P5 runner: an unknown request kind
 ends the game agentError naming the kind` · `random-1: a request kind it has no rule for fails by name` ·
-`random-1: menace follow-up edges` · `P5 random-2: 100 games, every seat 0 rejections, every game replays, no mana
+`random-1: menace follow-up edges` · `P5 ui: a rejected human answer shows the engine's reason, is counted, and the
+request is asked again` · `P5 random-2: 100 games, every seat 0 rejections, every game replays, no mana
 ability outside a plan; P=1 equals P=4` · `random-1 proof: …`.
 
 ## P6 — Records are data: byte-stable, versioned, and free of timings.
@@ -81,5 +100,11 @@ No NuGet package (no `PackageReference` anywhere) and no network at build, test 
 every package source, so a restore that would need one fails. Only the .NET 8 SDK and the vendored engine binary.
 Adding a package needs a ruling.
 
-Tests: `P1/P7 source: no reflection, no packages, no package sources`. CI builds with the cleared sources on both
+Allowed by ruling PLAY-2026-12-05-human-seat-interface: `src/MtgPlay.Ui` uses the `Microsoft.NET.Sdk.Web` SDK and its
+shared framework `Microsoft.AspNetCore.App`, both part of the .NET 8 SDK (not packages), and listens on `127.0.0.1`
+only (`IPAddress.Loopback`), never on other interfaces. Its page (`wwwroot/`, hand-written HTML, CSS and JavaScript,
+served from the assembly) loads nothing from outside the machine.
+
+Tests: `P1/P7 source: no reflection, no packages, no package sources` · `P7 ui: the server listens on 127.0.0.1 only` ·
+`P7 ui: the page loads nothing from outside the machine (no http(s) address but 127.0.0.1 in wwwroot)`. CI builds with the cleared sources on both
 operating systems.

@@ -29,6 +29,7 @@ jobs:
         run: |
           dotnet build src/MtgPlay.Cli -c Release
           dotnet build src/MtgPlay.Tests -c Release
+          dotnet build src/MtgPlay.Ui -c Release
       - name: suite
         run: |
           dotnet run --project src/MtgPlay.Tests -c Release --no-build > suite.log 2>&1 || { cat suite.log; exit 1; }
@@ -47,6 +48,22 @@ jobs:
             out/summary.json
             out/golden-got.jsonl
             out/golden2-got.jsonl
+            out/human-scripted.jsonl
+      - name: publish the human seat's page (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          dotnet publish src/MtgPlay.Ui -c Release -o out/ui -p:UseAppHost=true
+          cp -r decks out/ui/decks
+          printf '%s\r\n' \
+            '1. Install Microsoft'"'"'s free ".NET 8 ASP.NET Core Runtime" (x64) once, from https://dotnet.microsoft.com/download/dotnet/8.0' \
+            '2. Double-click MtgPlay.Ui.exe: a small black window opens and your browser shows the game (or open http://127.0.0.1:5170).' \
+            '3. To stop, close the black window. Finished games are saved in the out folder next to MtgPlay.Ui.exe.' > out/ui/START.txt
+          ls out/ui
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: mtg-play-ui-windows
+          path: out/ui/
 
   cross-os:
     needs: build-test-run
@@ -59,4 +76,9 @@ jobs:
         run: |
           sha256sum runs/run-Linux/records.jsonl runs/run-Windows/records.jsonl
           cmp runs/run-Linux/records.jsonl runs/run-Windows/records.jsonl
+          echo "identical"
+      - name: human-scripted.jsonl byte-identical on Windows and Linux (P3, the page's scripted games)
+        run: |
+          sha256sum runs/run-Linux/human-scripted.jsonl runs/run-Windows/human-scripted.jsonl
+          cmp runs/run-Linux/human-scripted.jsonl runs/run-Windows/human-scripted.jsonl
           echo "identical"
