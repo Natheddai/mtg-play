@@ -10,6 +10,9 @@ Replaced each slice. Read second, after `CLAUDE.md`.
   (`PLAY-2026-12-05-bot-v1-step2.md`, on mtg-reviewer) still waits for the engine's combat preview relayed; it commits
   `PLAY-2026-12-05-bot-v1-review.md` first.
 - **Way of working:** branch + pull request (`CLAUDE.md` from `rulings/play/CLAUDE.start.md`); the user merges.
+- **Emulated branch protection (2026-12-05, infra PR 2):** `.claude/settings.json` denies pushes to `main`, force-pushes,
+  branch deletes and `git reset --hard origin/main`; CI `main-guard` / `merged-via-pr` goes red on a push to `main` that is
+  not a merged pull request. GitHub itself does not protect `main` (free plan).
 - **Interface:** `src/MtgPlay.Ui` (`dotnet run --project src/MtgPlay.Ui -c Release`, `--port` default 5170,
   `--no-browser`): one game at a time, seat 0 human (`HumanAgent`, agentVersion = `PlayVersion.Current`), seats 1-3
   random-2, the other decks in the order dain, frodo, slow_samurai, vrondiss. Finished games append to
