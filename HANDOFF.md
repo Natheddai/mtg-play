@@ -2,9 +2,10 @@
 
 Replaced each slice. Read second, after `CLAUDE.md`.
 
-- **Version:** play 0.1.3
-- **Code head:** `9f0025e` (interface slice 1). Branch `claude/project-thread-fb1mrn`, pull request 3 against `main`;
-  this file and `reports/2026-12-05-9f0025e.md` are the commit after it.
+- **Version:** play 0.1.4
+- **Code head:** `fe430f5` (move to .NET 10, no ruling: the user's decision 2026-12-05 to leave .NET 8, which is end of
+  life). Branch `claude/project-thread-r0laoh`, stacked on pull request 3 (`claude/project-thread-fb1mrn`, interface
+  slice 1); merge 3 first. This file and `reports/2026-12-05-fe430f5.md` are the commit after it.
 - **Current ruling:** `rulings/PLAY-2026-12-05-ui-slice1.md` (interface UI-1): done, awaiting review and the user's
   hands-on try. Decision record `rulings/PLAY-2026-12-05-human-seat-interface.md`. Bot v1 step 2
   (`PLAY-2026-12-05-bot-v1-step2.md`, on mtg-reviewer) still waits for the engine's combat preview relayed; it commits
@@ -17,8 +18,8 @@ Replaced each slice. Read second, after `CLAUDE.md`.
   `--no-browser`): one game at a time, seat 0 human (`HumanAgent`, agentVersion = `PlayVersion.Current`), seats 1-3
   random-2, the other decks in the order dain, frodo, slow_samurai, vrondiss. Finished games append to
   `out/human-games.jsonl`. The runner's loop is `Runner.Session` (steppable); `Runner.PlayGame` is a Session with no
-  external seat. Windows build: CI artifact `mtg-play-ui-windows` (framework-dependent, needs the .NET 8 ASP.NET Core
-  Runtime, `START.txt` inside).
+  external seat. Windows build: CI artifact `mtg-play-ui-windows` (framework-dependent, needs the ASP.NET Core Runtime
+  10.0 x64, `START.txt` inside).
 - **Engine pin:** 0.3.32, player surface `PlayerApi` 1.0.0 (`engine/0.3.32/`, from mtg-reviewer
   `relay/engine-player-0.3.32/`, engine code `22062bd`). `engine/0.3.32/PLAYER_API.md` is the reference for what may be
   called.
@@ -34,11 +35,12 @@ Replaced each slice. Read second, after `CLAUDE.md`.
   operating systems (not a golden file).
 - **Caps:** `--max-turns-per-seat` (default 60). Step cap default 10,000 and log cap 20,000 per 60 engine turns (40,000
   and 80,000 at four seats).
-- **Last CI:** runs 47491070643 (push) and 47491089609 (pull_request) on `9f0025e`: all 4 jobs success on each, Windows
+- **Last CI (before .NET 10):** runs 47491070643 (push) and 47491089609 (pull_request) on `9f0025e`: all 4 jobs success on each, Windows
   suite 35/35, `cross-os` identical for both files, artifact `mtg-play-ui-windows`. Before this slice:
   run 47468025605 on `7231f95`, all 4 jobs success; long run 47468030512 (1,000 games, identical on both OSes); mixed
   run 47468033503 (random-2 vs three random-1: 80.0%).
-- **Toolchain:** .NET 8 SDK (8.0.134 locally via apt; CI `8.0.x`), no packages. CI artifact downloads are blocked from
+- **Toolchain:** .NET 10 SDK, all projects `net10.0` (10.0.115 locally via apt; CI `10.0.x`). The engine binary is
+  net8.0 and loads on the .NET 10 runtime, no packages. CI artifact downloads are blocked from
   the build workspace.
 
 ## Open items
