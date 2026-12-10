@@ -50,7 +50,7 @@ Replaced each slice. Read second, after `CLAUDE.md`.
   wins 88% at 60 per player (median 45, p95 61), 99% past 25 turns. Four random-2: every game won, median 28, p95 39, 69%
   past 25. One random-2 (seat 0) vs three random-1: random-2 wins 93% (median 23, p95 38). Before (0.1.5): 90% / 98%;
   won 100%, median 28, p95 42, 68%; 80%.
-- **O-18** The user's PC copy of the page (`C:\\Users\\Nathe\\Downloads\\ai access\\Click here\\Browser screen`) is not the
+- **O-18** The user's PC copy of the page (`C:\Users\Nathe\Downloads\ai access\Click here\Browser screen`) is not the
   project's shared folder: a build must be copied to the PC itself (folder access), with the game closed (Windows locks
   the program files while it runs), and checked by reading the files back.
 - **O-17** Engine finding F3: an untargeted activated ability with a short pool still has to float mana first (the
