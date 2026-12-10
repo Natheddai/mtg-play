@@ -123,6 +123,8 @@ function offers() {
       } else if (opt.oid !== undefined && findObj(opt.oid)) add(o.byOid, opt.oid, opt);
       else o.loose.push(opt);
     }
+  } else if (p.mode === "sources") {
+    for (const opt of p.options) { if (findObj(opt.oid)) add(o.byOid, opt.oid, opt); else o.loose.push(opt); }
   } else if (p.mode === "attack") {
     for (const opt of p.options) add(o.byOid, opt.oid, opt);
     if (sel.armed !== null) for (const pl of p.options[sel.armed].players) add(o.bySeat, pl, { seatPick: pl });
@@ -138,6 +140,12 @@ function onCardClick(oid, ev) {
   const list = OFF.byOid.get(oid); if (!list) return;
   if (p.kind === "PriorityActionRequest") return openActions(list, ev.currentTarget);
   if (p.mode === "select") return toggle(list[0].i);
+  if (p.mode === "sources") {
+    // One option per permanent: a source that makes one thing toggles; one that makes several opens a small menu.
+    const picked = list.find(x => sel.picks.includes(x.i));
+    if (picked || list.length === 1) return toggleSource(picked ? picked.i : list[0].i);
+    return showMenu(list.map(x => ({ label: "Tap " + optionText(p, x) + " for " + x.makes, run: () => toggleSource(x.i) })), ev.currentTarget);
+  }
   if (p.mode === "attack") {
     const atk = list.find(x => x.i !== undefined);
     if (atk) {
@@ -173,6 +181,21 @@ function onSeatClick(seat) {
 function onStackClick(sid) {
   const p = prompt_(); if (!p || busy) return;
   const list = OFF.bySid.get(sid); if (list && p.mode === "select") toggle(list[0].i);
+}
+function toggleSource(i) {
+  const p = prompt_();
+  const oid = p.options[i].oid;
+  const had = sel.picks.includes(i);
+  sel.picks = sel.picks.filter(k => p.options[k].oid !== oid);
+  if (!had) sel.picks.push(i);
+  render();
+}
+// The pool after the chosen sources (display only: the engine judges the answer).
+function poolAfter(p) {
+  const t = Object.assign({}, p.pool);
+  for (const i of sel.picks) for (const c of Object.keys(t)) t[c] += p.options[i].produced[c];
+  const s = ["W", "U", "B", "R", "G", "C"].map(c => ("{" + c + "}").repeat(t[c])).join("");
+  return s || "nothing";
 }
 function toggle(i) {
   const k = sel.picks.indexOf(i);
@@ -355,7 +378,7 @@ function cardClasses(oid, def, colors) {
   const p = prompt_();
   let c = "card " + colorClass(def, colors);
   if (list) {
-    const pickedHere = p && (p.mode === "select" ? list.some(x => sel.picks.includes(x.i))
+    const pickedHere = p && (p.mode === "select" || p.mode === "sources" ? list.some(x => sel.picks.includes(x.i))
       : (p.mode === "attack" || p.mode === "block") ? list.some(x => x.i !== undefined && sel.pairs.some(q => q[0] === x.i)) : false);
     if (pickedHere) c += " picked";
     else {
@@ -471,6 +494,17 @@ function promptBar(p) {
     }
     case "ManaPaymentRequest":
       ask = "Pay " + p.cost + " for " + nameOf(p.def); btns = [btn(p.options[0].label, () => answer([0]), "primary")]; break;
+    case "ManaSourcesRequest": {
+      const what = p.def ? nameOf(p.def) : p.source ? objName(p.source.oid) : "it";
+      ask = "Pay " + p.cost + " for " + what + ": your pool has " + p.poolText + ". Tap mana:";
+      hint = sel.picks.length
+        ? "Tapping: " + sel.picks.map(i => optionText(p, p.options[i]) + " (" + p.options[i].makes + ")").join(", ") + ". Your pool will have " + poolAfter(p) + ". Press “Pay”, or click a source again to untap it."
+        : "Click the glowing lands or other sources to tap, then “Pay”. Or press “Tap for me” to let the engine choose.";
+      btns = [btn("Tap for me", () => answer(p.suggested.slice()), "primary"),
+        btn("Pay" + (sel.picks.length ? " (" + sel.picks.length + ")" : ""), () => answer(sel.picks.slice()), "", !sel.picks.length)]
+        .concat(p.options.filter(o => !findObj(o.oid)).map(o => el("button", { class: "btn" + (sel.picks.includes(o.i) ? " picked" : ""), on: { click: () => toggleSource(o.i) } }, optionText(p, o) + " (" + o.makes + ")")));
+      break;
+    }
     case "AbilityCostChoiceRequest":
       ask = "Choose how to pay " + objName(p.source.oid) + "’s cost (" + p.costKind + ")";
       btns = p.options.map(o => btn(o.cards.map(c => c.def ? nameOf(c.def) : "#" + c.oid).join(", ") || "Nothing", () => answer([o.i]))); break;

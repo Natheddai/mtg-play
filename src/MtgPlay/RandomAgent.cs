@@ -62,6 +62,10 @@ public abstract class RandomTable : IAgent
                 // No draws: auto-pay.
                 return new ManaPaymentResponse(id, p, null!);
 
+            case ManaSourcesRequest r:
+                // PlayerApi 1.1.0 (CR 601.2g, 605.3a; ruling PLAY-2026-12-10-repin-0.3.34 §2): no draws, the engine's plan.
+                return new ManaSourcesResponse(id, p, r.Suggested);
+
             case AbilityCostChoiceRequest r:
                 return new AbilityCostChoiceResponse(id, p, rng.NextInt(r.Options.Length));
 
@@ -208,7 +212,7 @@ public sealed class RandomAgent : RandomTable
 {
     public const string AgentName = "random-1";
     public override string Name => AgentName;
-    public override string Version => "1.0.1";
+    public override string Version => "1.0.2";
 
     protected override DecisionResponse Priority(PriorityActionRequest r, AgentContext ctx)
     {

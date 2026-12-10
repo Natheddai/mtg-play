@@ -2,45 +2,41 @@
 
 Replaced each slice. Read second, after `CLAUDE.md`.
 
-- **Version:** play 0.1.5
-- **Code head:** `6b26fd2` (auto-pass and a clearer target hint, no ruling: the user's asks after the first human
-  playtest, 2026-12-10). Branch `claude/project-thread-whdy8z`. This file and `reports/2026-12-10-6b26fd2.md` are the
-  commit after it.
-- **Current ruling:** none for this slice. Last ruling `rulings/PLAY-2026-12-05-ui-slice1.md` (interface UI-1, merged).
-  Decision record `rulings/PLAY-2026-12-05-human-seat-interface.md`. Bot v1 step 2
-  (`PLAY-2026-12-05-bot-v1-step2.md`, on mtg-reviewer) still waits for the engine's combat preview relayed; it commits
-  `PLAY-2026-12-05-bot-v1-review.md` first.
-- **Way of working:** branch + pull request (`CLAUDE.md` from `rulings/play/CLAUDE.start.md`); the user merges.
-  GitHub `protect-main` ruleset on `main` since 2026-12-10 (pull request required, no force-push or delete); the
-  emulated main-guard workflow is gone.
+- **Version:** play 0.1.6
+- **Code head:** `ccfe981` (re-pin to engine 0.3.34 + decks `6a51e39`, `ManaSourcesRequest` answered by the bots and
+  the page). Branch `claude/project-thread-4pi9sz`. This file and `reports/2026-12-10-ccfe981.md` are the commit after it.
+- **Current ruling:** `rulings/PLAY-2026-12-10-repin-0.3.34.md`. Also committed: `PLAY-2026-12-10-autopass-review.md`.
+  Bot v1 step 2 (`PLAY-2026-12-05-bot-v1-step2.md`, on mtg-reviewer) still waits for the engine's combat preview
+  (`PlayerApi` 1.2.0); it commits `PLAY-2026-12-05-bot-v1-review.md` first.
+- **Way of working:** branch + pull request (`CLAUDE.md` from `rulings/play/CLAUDE.start.md`); the review thread
+  merges after an approving verdict and green CI; the user decides direction and Magic rules. GitHub `protect-main`
+  ruleset on `main` (pull request required, no force-push or delete).
 - **Interface:** `src/MtgPlay.Ui` (`dotnet run --project src/MtgPlay.Ui -c Release`, `--port` default 5170,
   `--no-browser`): one game at a time, seat 0 human (`HumanAgent`, agentVersion = `PlayVersion.Current`), seats 1-3
   random-2, the other decks in the order dain, frodo, slow_samurai, vrondiss. Finished games append to
   `out/human-games.jsonl`. The runner's loop is `Runner.Session` (steppable); `Runner.PlayGame` is a Session with no
   external seat. Windows build: CI artifact `mtg-play-ui-windows` (framework-dependent, needs the ASP.NET Core Runtime
   10.0 x64, `START.txt` inside).
-- **Engine pin:** 0.3.32, player surface `PlayerApi` 1.0.0 (`engine/0.3.32/`, from mtg-reviewer
-  `relay/engine-player-0.3.32/`, engine code `22062bd`). `engine/0.3.32/PLAYER_API.md` is the reference for what may be
-  called.
-- **Decks pin:** compiler `cb453d1` (`decks/`, from mtg-reviewer `relay/compiler-decks-cb453d1/`): dain, frodo,
-  slow_samurai, vrondiss. The compiler's 0.3.32 deck files come in a later re-pin.
-- **Agents:** random-1 1.0.1, random-2 1.0.0 (bot v1's yardstick), human (the page; version = play version; from 0.1.5 the
-  page auto-passes when `nothingToDo`, a checkbox turns it off). bot-v1
-  1.0.0 planned (`docs/BOT_V1.md`), not built.
+- **Engine pin:** 0.3.34, player surface `PlayerApi` 1.1.0 (`engine/0.3.34/`, from mtg-reviewer
+  `relay/engine-player-0.3.34/`, a .NET 10 build). `engine/0.3.34/PLAYER_API.md` is the reference; its §4a governs
+  `ManaSourcesRequest` (its §4 sentence "target options already exclude unpayable ones" is stale, engine finding F1).
+- **Decks pin:** compiler `6a51e39` (`decks/`, from mtg-reviewer `relay/compiler-decks-6a51e39/`): dain, frodo (Frodo
+  v2), slow_samurai, vrondiss. Stand-in copies: dain 63, frodo 62, slow_samurai 58, vrondiss 60.
+- **Agents:** random-1 1.0.2, random-2 1.0.1 (both answer `ManaSourcesRequest` with the engine's `Suggested`; no other
+  change), human (the page; version = play version; auto-pass when `nothingToDo`; from 0.1.6 a "Tap mana" prompt with
+  "Tap for me" or clicked sources). bot-v1 1.0.0 planned (`docs/BOT_V1.md`), not built.
 - **User decision (2026-12-05):** bot v1 mulligan keeps 7 with 2-6 lands and a spell while the decks are stand-in heavy.
 - **Record schema:** play-record/2 (`docs/RECORD.md`; summary.json is play-summary/2). Golden:
   `tests/golden/records-seed0-2.jsonl` (random-1) and `records-random2-seed0-2.jsonl`, both at 15 turns per seat.
-  random-1 proof fixture: `tests/golden/random1-0.1.1-seed0-99.jsonl` (0.1.1's records, 60 per seat, 16,000 steps).
+  The random-1 proof fixture (play 0.1.1's records) was retired at 0.1.6: the engine's games changed (CR 103.8c first
+  draw, 601.2g targets), so "equal except engine and logDigest" no longer holds or means anything.
   The page's scripted games (seeds 0-2, first listed option) write `out/human-scripted.jsonl`; CI compares it across
   operating systems (not a golden file).
 - **Caps:** `--max-turns-per-seat` (default 60). Step cap default 10,000 and log cap 20,000 per 60 engine turns (40,000
   and 80,000 at four seats).
-- **Last CI (before .NET 10):** runs 47491070643 (push) and 47491089609 (pull_request) on `9f0025e`: all 4 jobs success on each, Windows
-  suite 35/35, `cross-os` identical for both files, artifact `mtg-play-ui-windows`. Before this slice:
-  run 47468025605 on `7231f95`, all 4 jobs success; long run 47468030512 (1,000 games, identical on both OSes); mixed
-  run 47468033503 (random-2 vs three random-1: 80.0%).
+- **Last CI:** in `reports/2026-12-10-ccfe981.md` (this pull request's head, Windows and Linux).
 - **Toolchain:** .NET 10 SDK, all projects `net10.0` (10.0.115 locally via apt; CI `10.0.x`). The engine binary is
-  net8.0 and loads on the .NET 10 runtime, no packages. CI artifact downloads are blocked from
+  net10.0 (from 0.3.34), no packages. CI artifact downloads are blocked from
   the build workspace.
 
 ## Open items
@@ -48,10 +44,12 @@ Replaced each slice. Read second, after `CLAUDE.md`.
   played game cannot be replayed afterwards to check a complaint. Saving the decision list (or the log) would.
 - **O-15** (playtest 2026-12-10) No way back out of a started cast or activation (misclick): the engine has no cancel.
   A page-only "Cast X? Yes / Back" step is possible; a real cancel is an engine ask.
-- **O-16** (playtest 2026-12-10) Engine 0.3.32 skips the first player's turn-1 draw in a four-player game; CR 103.8c says
-  no player skips it in multiplayer (103.8a is two-player only). Engine fix in its own thread; play needs a re-pin.
-- **O-1** Baselines for the bot v1 ruling: random-1 vs itself wins 90% at 60 per player, 98% past 25 turns. Four
-  random-2: every game won, median 28, p95 42, 68% past 25. One random-2 vs three random-1: random-2 wins 80%.
+- **O-1** Baselines for the bot v1 ruling (0.1.6, engine 0.3.34, decks 6a51e39, 100 games, seed 0): random-1 vs itself
+  wins 88% at 60 per player (median 45, p95 61), 99% past 25 turns. Four random-2: every game won, median 28, p95 39, 69%
+  past 25. One random-2 (seat 0) vs three random-1: random-2 wins 93% (median 23, p95 38). Before (0.1.5): 90% / 98%;
+  won 100%, median 28, p95 42, 68%; 80%.
+- **O-17** Engine finding F3: an untargeted activated ability with a short pool still has to float mana first (the
+  page's "tap mana for me" covers it); `ManaSourcesRequest` only follows an activation that started.
 - **O-3** Ward guard and menace retry are unit-tested only; no card in the pinned decks has ward or menace.
 - **O-6** The menace retry keys on the engine's message text; the engine has no structured rejection reason.
 - **O-8** Engine ask: no mana-ability flag on `AvailableAction`. random-2 takes an `ActivateAbility` only when it needs

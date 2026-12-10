@@ -63,7 +63,7 @@ mismatch. A verify that throws counts as a mismatch. Any `replayOk: false` makes
 
 Tests: `P4 replay: a tampered log fails the replay check (ablation), the untampered one passes` (one combat damage
 event changed by one: the rebuild from that log differs, and the record says `replayOk: false`) · `P5 random-2: 100
-games, …`.
+games, …` · `1.1.0 P4: a random-1 game that meets ManaSourcesRequest replays from its log`.
 
 ## P5 — An illegal answer is the agent's bug, recorded and never hidden.
 The runner submits each answer once. If the engine rejects it, the runner never retries, repairs or hides it: the
@@ -84,7 +84,8 @@ Tests: `P5 runner: an illegal answer ends the game agentError and is counted` ·
 ends the game agentError naming the kind` · `random-1: a request kind it has no rule for fails by name` ·
 `random-1: menace follow-up edges` · `P5 ui: a rejected human answer shows the engine's reason, is counted, and the
 request is asked again` · `P5 random-2: 100 games, every seat 0 rejections, every game replays, no mana
-ability outside a plan; P=1 equals P=4` · `random-1 proof: …`.
+ability outside a plan; P=1 equals P=4` (the random-1 proof against play 0.1.1's records was retired at 0.1.6: the
+engine's games changed, CR 103.8c and 601.2g).
 
 ## P6 — Records are data: byte-stable, versioned, and free of timings.
 `records.jsonl` holds one `play-record/2` object per game, in game-seed order, keys in the fixed order of
