@@ -155,3 +155,4 @@ button.card { border-left: 0; border-right: 0; border-bottom: 0; }
   .you { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.prompt .autopass { margin-left: .75em; font-size: .9em; user-select: none; white-space: nowrap; }

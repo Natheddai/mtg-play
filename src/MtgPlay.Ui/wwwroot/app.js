@@ -12,6 +12,7 @@ let S = null;               // the last /api/state body
 let sel = fresh(-1);        // the selection for the pending request
 let note = null;            // a message from the page itself (a stopped mana plan, a page error)
 let busy = false;
+let autoPass = localStorage.getItem("autoPass") !== "off";  // pass for the user when the engine offers nothing to do
 let chosenDeck = null, chosenSeed = 0;
 
 function fresh(requestId) { return { requestId, picks: [], pairs: [], armed: null }; }
@@ -35,6 +36,18 @@ async function load() {
   const p = prompt_();
   if (!p || p.requestId !== sel.requestId) sel = fresh(p ? p.requestId : -1);
   render();
+  maybeAutoPass();
+}
+// Auto-pass: when the engine offers only Pass, mana abilities, or things it marks unpayable (the server's nothingToDo).
+function maybeAutoPass() {
+  const p = prompt_();
+  if (!autoPass || !p || p.kind !== "PriorityActionRequest" || !p.nothingToDo || (S.game && S.game.end)) return;
+  const pass = p.options.find(o => o.action === "Pass");
+  if (!pass) return;
+  setTimeout(() => {
+    const q = prompt_();
+    if (autoPass && !busy && q && q.requestId === p.requestId) answer([pass.i]);
+  }, 150);
 }
 async function post(path, body) {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
@@ -439,7 +452,11 @@ function promptBar(p) {
       const n = p.options.filter(o => o.action !== "Pass").length;
       hint = n ? "Glowing cards can be played or used. Dim ones are offered but you may lack the mana." : "Nothing to play right now.";
       const pass = p.options.find(o => o.action === "Pass");
+      if (p.nothingToDo && autoPass) hint = "Nothing you can do: passing for you.";
       btns = pass ? [btn(passLabel(), () => answer([pass.i]), "primary")] : [];
+      btns.push(el("label", { class: "autopass" }, el("input", { type: "checkbox", checked: autoPass, on: { change: e => {
+        autoPass = e.target.checked; localStorage.setItem("autoPass", autoPass ? "on" : "off"); render(); maybeAutoPass(); } } }),
+        " Auto-pass when I can’t do anything"));
       break;
     }
     case "TargetSelectionRequest":
@@ -448,6 +465,7 @@ function promptBar(p) {
       const what = p.def ? nameOf(p.def) : p.source ? objName(p.source.oid) : "it";
       ask = p.kind === "ChooseCopyTargetsRequest" ? "Choose new targets for the copy of " + what : "Choose targets for " + what;
       hint = (p.description ? p.description + " " : "") + "Click the highlighted cards or players." + (p.kind === "ChooseCopyTargetsRequest" ? " Choose none to keep the old targets." : "");
+      if (sel.picks.length) hint = "Picked: " + sel.picks.map(i => optionText(p, p.options[i])).join(", ") + ". Press “Confirm targets” to go on, or click a pick again to take it back.";
       btns = [confirmBtn(p, p.kind === "ChooseCopyTargetsRequest" && !sel.picks.length ? "Keep the old targets" : "Confirm targets")].concat(listButtons(p));
       break;
     }
