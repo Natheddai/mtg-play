@@ -62,3 +62,27 @@ public static class AgentRegistry
         _ => throw new ArgumentException($"unknown agent '{name}' (known: {string.Join(", ", Known)})"),
     };
 }
+
+/// <summary>Play's own version: the human seat's agentVersion in its records. Bumped with HANDOFF.md.</summary>
+public static class PlayVersion
+{
+    public const string Current = "0.1.3";
+}
+
+/// <summary>
+/// The human seat (ruling PLAY-2026-12-05-ui-slice1): a person answers through the browser page, so the runner never
+/// asks this agent; <see cref="Runner.Session.Advance"/> stops at its requests instead. Its name and version go into
+/// the record like any agent's (agent "human", agentVersion the Play version, profile null).
+/// </summary>
+public sealed class HumanAgent : IAgent
+{
+    public const string AgentName = "human";
+    public string Name => AgentName;
+    public string Version => PlayVersion.Current;
+    public string? Profile => null;
+
+    public DecisionResponse Decide(DecisionRequest request, AgentContext ctx) =>
+        throw new AgentFailure("the human seat answers through its page, never through the runner");
+
+    public DecisionResponse? FollowUp(DecisionRequest request, DecisionResponse rejected, string reason, int attempt, AgentContext ctx) => null;
+}

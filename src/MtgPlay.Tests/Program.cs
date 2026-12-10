@@ -12,7 +12,7 @@ namespace MtgPlay.Tests;
 /// "RESULT: N passed, M failed" line; exit code 0 only if nothing failed.
 /// `--regen-golden` rewrites tests/golden/records-seed0-2.jsonl (state the reason in the commit message).
 /// </summary>
-public static class Program
+public static partial class Program
 {
     private static int _pass, _fail;
     private static string Root = "";
@@ -61,6 +61,7 @@ public static class Program
         Test("random-1 proof: seeds 0-99 at the slice-2 caps equal play 0.1.1's records except engine and logDigest", Random1Proof);
         Test("P2 source: an agent has no path to GameEngine", AgentHasNoEngine);
         Test("P1/P7 source: no reflection, no packages, no package sources", NoReflectionNoPackages);
+        UiTests();
 
         Console.WriteLine($"RESULT: {_pass} passed, {_fail} failed");
         return _fail == 0 ? 0 : 1;

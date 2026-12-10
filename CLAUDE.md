@@ -1,6 +1,6 @@
 # MTG play — Start
 
-C# / .NET 8 headless game runner and bots that play Commander on a separate rules engine (`MtgEngine.dll`, a binary the reviewer relays to you; never source). This doc is **Start**: read every session, first, before anything else. It carries no state — no version numbers, no commit hashes, no open items — enforced by the `docs-lint` CI job (slice 1 builds it). If a line here would be wrong after the next slice, it belongs in `HANDOFF.md` (State). The full text of every hard rule below, with its tests, lives in `docs/INVARIANTS.md`.
+C# / .NET 8 headless game runner, bots, and a local browser interface for a human seat, that play Commander on a separate rules engine (`MtgEngine.dll`, a binary the reviewer relays to you; never source). This doc is **Start**: read every session, first, before anything else. It carries no state — no version numbers, no commit hashes, no open items — enforced by the `docs-lint` CI job (slice 1 builds it). If a line here would be wrong after the next slice, it belongs in `HANDOFF.md` (State). The full text of every hard rule below, with its tests, lives in `docs/INVARIANTS.md`.
 
 ## Connect-and-verify checklist
 Run this at session start, and again after any resume, before reading anything past this doc:
@@ -26,6 +26,7 @@ Slice 1 creates these; a missing one is a defect of slice 1.
 ```bash
 dotnet run --project src/MtgPlay.Tests | tail -n 5     # the suite (a console runner; no test framework package)
 dotnet run --project src/MtgPlay.Cli -c Release -- run --games 100 --seed 0 --out out/records.jsonl   # the runner (see `--help`)
+dotnet run --project src/MtgPlay.Ui -c Release            # the human seat: serves a page on 127.0.0.1 only and opens the browser (interface slice 1 creates it)
 python3 tools/docs-lint.py                              # docs lint: run it yourself before pushing a Start or Reference edit
 ```
 Redirect every build and test run to a file and show only `tail -n 5` plus `grep -E "FAIL|SKIP|RESULT"`. Never paste a full log into the conversation. CI is the evidence.

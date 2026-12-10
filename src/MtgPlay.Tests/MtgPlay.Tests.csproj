@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../MtgPlay/MtgPlay.csproj" />
+    <ProjectReference Include="../MtgPlay.Ui/MtgPlay.Ui.csproj" />
     <Reference Include="MtgEngine">
       <HintPath>$(MSBuildThisFileDirectory)../../engine/$(EnginePin)/MtgEngine.dll</HintPath>
     </Reference>
