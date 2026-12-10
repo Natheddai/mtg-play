@@ -204,6 +204,7 @@ public sealed class UiServer : IAsyncDisposable
             return Write(w =>
             {
                 w.WriteString("play", PlayVersion.Current);
+                w.WriteString("engine", EngineVersion.Current);   // shown on the page, so the user can tell which build runs
                 w.WriteStartArray("decks");
                 foreach (var d in DeckOrder) w.WriteStringValue(d);
                 w.WriteEndArray();

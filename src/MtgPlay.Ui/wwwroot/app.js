@@ -292,7 +292,7 @@ function render() {
       el("span", { class: "who" }, v.status.isPreGame ? "mulligans" : [el("b", {}, v.activePlayer === me ? "Your" : seatName(v.activePlayer) + "’s"), " turn, ", STEP_NAMES[v.step] || v.step]),
       el("span", { class: "who" }, "Priority: ", el("b", {}, prio)),
       el("span", { class: "spacer" }),
-      el("span", { class: "meta" }, "Game " + S.game.id + ", seed " + S.game.seed),
+      el("span", { class: "meta" }, "Game " + S.game.id + ", seed " + S.game.seed + " · " + buildText()),
       el("button", { class: "btn warn", on: { click: concede } }, "Concede")),
     el("section", { class: "board" },
       el("div", { class: "opps" }, opps.map(s => seatPanel(s))),
@@ -639,6 +639,9 @@ async function concede() {
   try { await post("/api/concede"); await load(); } finally { busy = false; }
 }
 
+// Which build is running (the user's ask, 2026-12-10: a way to see that an update reached the PC).
+function buildText() { return "version " + S.play + " (engine " + S.engine + ")"; }
+
 function renderStart() {
   if (chosenDeck === null) chosenDeck = S.defaultDeck;
   const seedInput = el("input", { type: "number", min: "0", step: "1", value: String(chosenSeed), id: "seed", on: { input: e => { chosenSeed = Math.max(0, Math.floor(Number(e.target.value) || 0)); } } });
@@ -649,7 +652,8 @@ function renderStart() {
       on: { click: () => { chosenDeck = d; renderStart(); } } }, el("strong", {}, DECK_TITLES[d] || d), el("span", {}, d === chosenDeck ? "Your deck" : "")))),
     el("div", { class: "seedrow" }, el("label", { for: "seed" }, "Seed"), seedInput,
       el("button", { class: "btn quiet", on: { click: () => { chosenSeed += 1; renderStart(); } } }, "New seed")),
-    el("button", { class: "btn primary", on: { click: start } }, "Start the game")));
+    el("button", { class: "btn primary", on: { click: start } }, "Start the game"),
+    el("p", { class: "meta build" }, buildText())));
 }
 async function start() {
   if (busy) return;
