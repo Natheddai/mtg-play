@@ -40,6 +40,15 @@ public static class Prompts
         _ => "unsupported",
     };
 
+    /// <summary>
+    /// Auto-pass (play 0.1.5, the user's playtest ask 2026-12-10): true when the only things the engine offers besides
+    /// Pass are mana abilities, or actions the engine itself marks neither payable nor affordable. No rules logic: it
+    /// reads only the engine's own flags. The page passes for the user when this is true and auto-pass is on.
+    /// </summary>
+    public static bool NothingToDo(PriorityActionRequest r) =>
+        r.Available.All(a => a.Type is PriorityActionType.Pass or PriorityActionType.ActivateManaAbility
+                             || !(a.Payable || a.Affordable));
+
     public static void Write(Utf8JsonWriter w, DecisionRequest r, PlayerView v, SortedSet<string> defs)
     {
         string mode = ModeOf(r);
@@ -202,6 +211,7 @@ public static class Prompts
         w.WriteEndArray();
         if (min is int mn) w.WriteNumber("min", mn); else w.WriteNull("min");
         if (max is int mx) w.WriteNumber("max", mx); else w.WriteNull("max");
+        if (r is PriorityActionRequest pa) w.WriteBoolean("nothingToDo", NothingToDo(pa));
 
         // What the request is about, for the prompt line.
         switch (r)

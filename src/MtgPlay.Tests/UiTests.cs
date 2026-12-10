@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -24,6 +25,25 @@ public static partial class Program
         Test("P7 ui: the server listens on 127.0.0.1 only", UiLoopbackOnly);
         Test("P7 ui: the page loads nothing from outside the machine (no http(s) address but 127.0.0.1 in wwwroot)", UiNoExternalUrls);
         Test("P2 source: the page's state files read only a PlayerSeat", UiStateFilesClean);
+        Test("ui 0.1.5: auto-pass flag (nothingToDo) is true only when every non-Pass offer is a mana ability or neither payable nor affordable", UiNothingToDo);
+    }
+
+    private static void UiNothingToDo()
+    {
+        var pass = new AvailableAction(PriorityActionType.Pass, 0, null!, 0);
+        PriorityActionRequest R(params AvailableAction[] a) => new(1, 0, TurnStep.Main1, true, ImmutableArray.Create(a));
+        Assert(Prompts.NothingToDo(R(pass)), "only Pass");
+        Assert(Prompts.NothingToDo(R(pass, new AvailableAction(PriorityActionType.ActivateManaAbility, 5, "plains", 0))), "Pass + a land's mana ability");
+        Assert(Prompts.NothingToDo(R(pass, new AvailableAction(PriorityActionType.CastSpell, 7, "dwarven_mauler", 0) { Payable = false, Affordable = false })),
+            "Pass + a spell the engine marks unaffordable");
+        Assert(!Prompts.NothingToDo(R(pass, new AvailableAction(PriorityActionType.PlayLand, 101, "plains", 0))), "a land to play");
+        Assert(!Prompts.NothingToDo(R(pass, new AvailableAction(PriorityActionType.CastSpell, 7, "dwarven_mauler", 0) { Payable = false, Affordable = true })),
+            "an affordable spell");
+        Assert(!Prompts.NothingToDo(R(pass, new AvailableAction(PriorityActionType.ActivateAbility, 9, "basilisk_collar", 0) { Payable = false, Affordable = true })),
+            "an affordable equip");
+        // The page reads the flag from /api/state; the server writes it on every priority request.
+        var js = File.ReadAllText(Path.Combine(Root, "src", "MtgPlay.Ui", "wwwroot", "app.js"));
+        Assert(js.Contains("p.nothingToDo") && js.Contains("function maybeAutoPass()"), "app.js auto-passes on the server's flag");
     }
 
     // ---------------------------------------------------------------- helpers
