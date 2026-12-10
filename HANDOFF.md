@@ -2,18 +2,17 @@
 
 Replaced each slice. Read second, after `CLAUDE.md`.
 
-- **Version:** play 0.1.4
-- **Code head:** `fe430f5` (move to .NET 10, no ruling: the user's decision 2026-12-05 to leave .NET 8, which is end of
-  life). Branch `claude/project-thread-r0laoh`, stacked on pull request 3 (`claude/project-thread-fb1mrn`, interface
-  slice 1); merge 3 first. This file and `reports/2026-12-05-fe430f5.md` are the commit after it.
-- **Current ruling:** `rulings/PLAY-2026-12-05-ui-slice1.md` (interface UI-1): done, awaiting review and the user's
-  hands-on try. Decision record `rulings/PLAY-2026-12-05-human-seat-interface.md`. Bot v1 step 2
+- **Version:** play 0.1.5
+- **Code head:** `6b26fd2` (auto-pass and a clearer target hint, no ruling: the user's asks after the first human
+  playtest, 2026-12-10). Branch `claude/project-thread-whdy8z`. This file and `reports/2026-12-10-6b26fd2.md` are the
+  commit after it.
+- **Current ruling:** none for this slice. Last ruling `rulings/PLAY-2026-12-05-ui-slice1.md` (interface UI-1, merged).
+  Decision record `rulings/PLAY-2026-12-05-human-seat-interface.md`. Bot v1 step 2
   (`PLAY-2026-12-05-bot-v1-step2.md`, on mtg-reviewer) still waits for the engine's combat preview relayed; it commits
   `PLAY-2026-12-05-bot-v1-review.md` first.
 - **Way of working:** branch + pull request (`CLAUDE.md` from `rulings/play/CLAUDE.start.md`); the user merges.
-- **Emulated branch protection (2026-12-05, infra PR 2):** `.claude/settings.json` denies pushes to `main`, force-pushes,
-  branch deletes and `git reset --hard origin/main`; CI `main-guard` / `merged-via-pr` goes red on a push to `main` that is
-  not a merged pull request. GitHub itself does not protect `main` (free plan).
+  GitHub `protect-main` ruleset on `main` since 2026-12-10 (pull request required, no force-push or delete); the
+  emulated main-guard workflow is gone.
 - **Interface:** `src/MtgPlay.Ui` (`dotnet run --project src/MtgPlay.Ui -c Release`, `--port` default 5170,
   `--no-browser`): one game at a time, seat 0 human (`HumanAgent`, agentVersion = `PlayVersion.Current`), seats 1-3
   random-2, the other decks in the order dain, frodo, slow_samurai, vrondiss. Finished games append to
@@ -25,7 +24,8 @@ Replaced each slice. Read second, after `CLAUDE.md`.
   called.
 - **Decks pin:** compiler `cb453d1` (`decks/`, from mtg-reviewer `relay/compiler-decks-cb453d1/`): dain, frodo,
   slow_samurai, vrondiss. The compiler's 0.3.32 deck files come in a later re-pin.
-- **Agents:** random-1 1.0.1, random-2 1.0.0 (bot v1's yardstick), human (the page; version = play version). bot-v1
+- **Agents:** random-1 1.0.1, random-2 1.0.0 (bot v1's yardstick), human (the page; version = play version; from 0.1.5 the
+  page auto-passes when `nothingToDo`, a checkbox turns it off). bot-v1
   1.0.0 planned (`docs/BOT_V1.md`), not built.
 - **User decision (2026-12-05):** bot v1 mulligan keeps 7 with 2-6 lands and a spell while the decks are stand-in heavy.
 - **Record schema:** play-record/2 (`docs/RECORD.md`; summary.json is play-summary/2). Golden:
@@ -44,6 +44,12 @@ Replaced each slice. Read second, after `CLAUDE.md`.
   the build workspace.
 
 ## Open items
+- **O-14** (playtest 2026-12-10) The saved human game is the record line only (summary), not the decisions, so a
+  played game cannot be replayed afterwards to check a complaint. Saving the decision list (or the log) would.
+- **O-15** (playtest 2026-12-10) No way back out of a started cast or activation (misclick): the engine has no cancel.
+  A page-only "Cast X? Yes / Back" step is possible; a real cancel is an engine ask.
+- **O-16** (playtest 2026-12-10) Engine 0.3.32 skips the first player's turn-1 draw in a four-player game; CR 103.8c says
+  no player skips it in multiplayer (103.8a is two-player only). Engine fix in its own thread; play needs a re-pin.
 - **O-1** Baselines for the bot v1 ruling: random-1 vs itself wins 90% at 60 per player, 98% past 25 turns. Four
   random-2: every game won, median 28, p95 42, 68% past 25. One random-2 vs three random-1: random-2 wins 80%.
 - **O-3** Ward guard and menace retry are unit-tested only; no card in the pinned decks has ward or menace.
