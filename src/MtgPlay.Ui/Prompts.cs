@@ -12,7 +12,9 @@ namespace MtgPlay.Ui;
 /// legality are the engine's (a wrong count is the engine's rejection, shown to the user).
 ///
 /// Modes: "choice" (one option), "select" (several, min..max as the request states them), "order" (every option, in
-/// the chosen order), "attack" and "block" (pairs), "unsupported" (a kind with no form: the page offers Concede).
+/// the chosen order), "attack" and "block" (pairs), "sources" (mana sources to tap while paying, PlayerApi 1.1.0: any
+/// set, at most one option per permanent, or the engine's suggestion), "unsupported" (a kind with no form: the page
+/// offers Concede).
 /// Reads only the request and the seat's own view (P2): the same rule as <see cref="HumanSeatView"/>.
 /// </summary>
 public static class Prompts
@@ -25,7 +27,7 @@ public static class Prompts
         nameof(ManaChoiceRequest), nameof(TriggerOrderRequest), nameof(ReplacementOrderRequest),
         nameof(OrderBlockersRequest), nameof(OptionalEffectRequest), nameof(CommanderZoneChoiceRequest),
         nameof(SearchLibraryRequest), nameof(ArrangeLibraryTopRequest), nameof(AssignFoundCardsRequest),
-        nameof(DeclareAttackersRequest), nameof(DeclareBlockersRequest));
+        nameof(DeclareAttackersRequest), nameof(DeclareBlockersRequest), nameof(ManaSourcesRequest));
 
     public static string ModeOf(DecisionRequest r) => r switch
     {
@@ -37,6 +39,7 @@ public static class Prompts
             or AssignFoundCardsRequest => "order",
         DeclareAttackersRequest => "attack",
         DeclareBlockersRequest => "block",
+        ManaSourcesRequest => "sources",
         _ => "unsupported",
     };
 
@@ -192,6 +195,22 @@ public static class Prompts
                     w.WriteEndObject();
                 }
                 break;
+            case ManaSourcesRequest ms:
+                // PlayerApi 1.1.0 (CR 601.2g, 605.3a; ruling PLAY-2026-12-10-repin-0.3.34 §2): one option per way of
+                // using a source; the page glows each source and toggles it (one option per permanent).
+                for (int i = 0; i < ms.Options.Length; i++)
+                {
+                    var o = ms.Options[i];
+                    w.WriteStartObject();
+                    w.WriteNumber("i", i);
+                    w.WriteNumber("oid", o.ObjectId);
+                    var perm = v.Battlefield.FirstOrDefault(x => x.ObjectId == o.ObjectId);
+                    if (perm != null) { defs.Add(perm.DefinitionId); w.WriteString("def", perm.DefinitionId); }
+                    w.WriteString("makes", PoolText(o.Produced));
+                    HumanSeatView.WritePool(w, "produced", o.Produced);
+                    w.WriteEndObject();
+                }
+                break;
             case DeclareBlockersRequest db:
                 for (int i = 0; i < db.LegalBlockers.Length; i++)
                 {
@@ -242,6 +261,23 @@ public static class Prompts
                 w.WriteString("rule", c.Rule); w.WriteString("description", c.Description); break;
             case SearchLibraryRequest s: w.WriteString("purpose", s.Purpose); w.WriteNumber("libraryOwner", s.LibraryOwner); break;
             case AssignFoundCardsRequest a: HumanSeatView.WriteStrings(w, "slots", a.Slots); break;
+            case ManaSourcesRequest ms:
+                w.WriteString("cost", HumanSeatView.CostText(ms.Cost));
+                HumanSeatView.WritePool(w, "pool", ms.Pool);
+                w.WriteString("poolText", PoolText(ms.Pool));
+                w.WriteStartArray("suggested");
+                foreach (var i in ms.Suggested) w.WriteNumberValue(i);
+                w.WriteEndArray();
+                if (ms.HandCardId is int hc)
+                {
+                    var c = v.Self.Hand.FirstOrDefault(h => h.ObjectId == hc);
+                    if (c != null) { defs.Add(c.DefinitionId); w.WriteString("def", c.DefinitionId); }
+                }
+                if (ms.SourceObjectId is int so)
+                {
+                    w.WriteStartObject("source"); w.WriteNumber("oid", so); w.WriteEndObject();
+                }
+                break;
             case DeclareBlockersRequest db:
                 w.WriteStartArray("attackers");
                 foreach (var a in db.Attackers)
@@ -312,6 +348,15 @@ public static class Prompts
         }
     }
 
+    /// <summary>A mana pool as symbols ({R}{R}{C}), "nothing" when empty. Display only.</summary>
+    internal static string PoolText(ManaPool p)
+    {
+        var sb = new System.Text.StringBuilder();
+        void P(int n, string c) { for (int i = 0; i < n; i++) sb.Append('{').Append(c).Append('}'); }
+        P(p.White, "W"); P(p.Blue, "U"); P(p.Black, "B"); P(p.Red, "R"); P(p.Green, "G"); P(p.Colorless, "C");
+        return sb.Length == 0 ? "nothing" : sb.ToString();
+    }
+
     private static string AllocationText(ManaAllocation a)
     {
         var parts = new List<string>();
@@ -376,6 +421,13 @@ public static class Prompts
                 }
                 return new DeclareAttackersResponse(id, p, list.ToImmutable());
             }
+            case ManaSourcesRequest ms:
+            {
+                // At most one option per permanent is the engine's rule too; checked here only as a page bug guard.
+                var oids = pick.Select(i => ms.Options[i].ObjectId).ToList();
+                if (oids.Distinct().Count() != oids.Count) { error = "one way of tapping per permanent"; return null; }
+                return new ManaSourcesResponse(id, p, pick.ToImmutableArray());
+            }
             case DeclareBlockersRequest db:
             {
                 var list = ImmutableArray.CreateBuilder<BlockAssignment>();
@@ -416,6 +468,7 @@ public static class Prompts
         AssignFoundCardsRequest a => a.Cards.Length,
         DeclareAttackersRequest da => da.LegalAttackers.Length,
         DeclareBlockersRequest db => db.LegalBlockers.Length,
+        ManaSourcesRequest ms => ms.Options.Length,
         _ => 0,
     };
 
@@ -425,7 +478,7 @@ public static class Prompts
     /// <summary>
     /// The scripted clicker's answer (tests, and the P3 cross-OS file): the first listed option of each request.
     /// choice → option 0; select → the first `min` options (1 when no minimum is stated); order → as listed;
-    /// attack and block → none.
+    /// attack and block → none; sources → the engine's suggestion ("Tap for me").
     /// </summary>
     public static (int[] Pick, int[][] Pairs) FirstOption(JsonElement prompt)
     {
@@ -438,6 +491,7 @@ public static class Prompts
             "choice" => (new[] { 0 }, Array.Empty<int[]>()),
             "select" => (Enumerable.Range(0, Math.Min(min, n)).ToArray(), Array.Empty<int[]>()),
             "order" => (Enumerable.Range(0, n).ToArray(), Array.Empty<int[]>()),
+            "sources" => (prompt.GetProperty("suggested").EnumerateArray().Select(e => e.GetInt32()).ToArray(), Array.Empty<int[]>()),
             _ => (Array.Empty<int>(), Array.Empty<int[]>()),
         };
     }

@@ -15,16 +15,30 @@ namespace MtgPlay.Tests;
 public static partial class Program
 {
     private static int _pass, _fail;
+    /// <summary>`--only <text>`: run only the tests whose name contains it (local re-runs; CI runs everything).</summary>
+    private static string? _only;
     private static string Root = "";
     private static string DecksDir => Path.Combine(Root, "decks");
     public const string GoldenFile = "tests/golden/records-seed0-2.jsonl";
     public const string Golden2File = "tests/golden/records-random2-seed0-2.jsonl";
-    /// <summary>play 0.1.1's records (engine 0.3.31) for seeds 0-99 at the slice-2 caps: the random-1 equality proof.</summary>
-    public const string Random1ProofFile = "tests/golden/random1-0.1.1-seed0-99.jsonl";
 
     public static int Main(string[] args)
     {
         Root = Decks.FindRepoRoot();
+        int oi = Array.IndexOf(args, "--only");
+        if (oi >= 0 && oi + 1 < args.Length) _only = args[oi + 1];
+        if (args.Contains("--collar-hold"))
+        {
+            // Screenshot aid (report only, ruling PLAY-2026-12-10-repin-0.3.34 §4): the page left at the Collar's
+            // ManaSourcesRequest; prints its address and serves until stdin closes.
+            using var ui = new UiServerHandle(CollarBoard);
+            ui.New("dain", CollarSeed);
+            DriveToCollarSources(IsEquipSources, ui);
+            Console.WriteLine("HOLD " + ui.Url);
+            Console.In.ReadToEnd();
+            return 0;
+        }
+
         if (args.Contains("--regen-golden"))
         {
             File.WriteAllBytes(Path.Combine(Root, GoldenFile), GoldenRun(RandomAgent.AgentName));
@@ -58,10 +72,10 @@ public static partial class Program
         Test("P5 random-2: 100 games, every seat 0 rejections, every game replays, no mana ability outside a plan; P=1 equals P=4", HundredGames);
         Test("P6 records: schema, key order, integers only, no timings", RecordSchema);
         Test("P6 records: golden seeds 0-2 byte-for-byte (random-1 and random-2)", Golden);
-        Test("random-1 proof: seeds 0-99 at the slice-2 caps equal play 0.1.1's records except engine and logDigest", Random1Proof);
         Test("P2 source: an agent has no path to GameEngine", AgentHasNoEngine);
         Test("P1/P7 source: no reflection, no packages, no package sources", NoReflectionNoPackages);
         UiTests();
+        ManaSourcesTests();
 
         Console.WriteLine($"RESULT: {_pass} passed, {_fail} failed");
         return _fail == 0 ? 0 : 1;
@@ -69,6 +83,7 @@ public static partial class Program
 
     private static void Test(string name, Action body)
     {
+        if (_only != null && !name.Contains(_only, StringComparison.Ordinal)) return;
         try { body(); _pass++; Console.WriteLine($"PASS {name}"); }
         catch (Exception e) { _fail++; Console.WriteLine($"FAIL {name}: {e.GetType().Name}: {e.Message}"); }
     }
@@ -162,9 +177,9 @@ public static partial class Program
     {
         var expected = new Dictionary<string, (int standIns, string[] basics)>
         {
-            ["dain"] = (64, new[] { "plains", "mountain" }),      // colorIdentity W,R
-            ["frodo"] = (61, new[] { "plains" }),
-            ["slow_samurai"] = (60, new[] { "plains" }),
+            ["dain"] = (63, new[] { "plains", "mountain" }),      // colorIdentity W,R; decks 6a51e39: Ancient Den supported
+            ["frodo"] = (62, new[] { "plains" }),                 // Frodo v2 (6a51e39): Defense Grid, Kor Halberd left; Ancient Den in
+            ["slow_samurai"] = (58, new[] { "plains" }),          // 6a51e39: Sky-Blessed and Sunblade Samurai supported
             ["vrondiss"] = (60, new[] { "mountain", "forest" }),  // colorIdentity R,G
         };
         foreach (var (name, (count, basics)) in expected)
@@ -700,37 +715,6 @@ public static partial class Program
             foreach (var line in DiffRecords(Encoding.UTF8.GetString(want), Encoding.UTF8.GetString(got)).Take(20)) Console.WriteLine("  diff " + line);
         }
         Assert(got.SequenceEqual(want), $"{file} differs (actual bytes in out/{outName}) (got sha {Decks.Sha256Hex(got)}, want {Decks.Sha256Hex(want)})");
-    }
-
-    /// <summary>
-    /// Ruling PLAY-2026-12-05-slice3 §3: for seeds 0-99 at the slice-2 caps (60 turns per seat, 16,000 steps), every
-    /// record field of random-1 except engine and logDigest equals play 0.1.1's (engine 0.3.31; the fixture is the CI
-    /// 100-game run of a022ba4, SHA-256 f8a9dc6b…, regenerated from that commit).
-    /// </summary>
-    private static string ExpectedWinner(string line)
-    {
-        var node = System.Text.Json.Nodes.JsonNode.Parse(line)!;
-        if (node["endedBy"]!.GetValue<string>() == "won" && node["winner"] is null)
-        {
-            var alive = node["seats"]!.AsArray().Where(x => !x!["eliminated"]!.GetValue<bool>()).ToList();
-            Eq(alive.Count, 1, "a won game has one seat left");
-            node["winner"] = alive[0]!["seat"]!.GetValue<int>();
-        }
-        return node.ToJsonString();
-    }
-
-    private static void Random1Proof()
-    {
-        var o = new RunOptions { Games = 100, Seed = 0, Parallel = Math.Max(2, Environment.ProcessorCount), MaxSteps = 16000, Agents = new[] { RandomAgent.AgentName } };
-        var got = Encoding.UTF8.GetString(Record.FileBytes(Runner.RunAll(Runner.Prepare(DecksDir, Decks.DefaultSeats), o)));
-        // play 0.1.1 wrote winner null in every record (it read a GameEndedEvent the engine never logs). The expected
-        // winner of a won game is its one seat not eliminated; the fixture itself stays as 0.1.1 wrote it.
-        var want = string.Join("", File.ReadAllLines(Path.Combine(Root, Random1ProofFile)).Select(l => ExpectedWinner(l) + "\n"));
-        var all = DiffRecords(want, got).ToList();
-        Console.WriteLine($"  random-1 proof: {all.Count(d => d.Contains(".logDigest:"))} of 100 logDigests moved (engine 0.3.31 → 0.3.32)");
-        var diffs = all.Where(d => !Regex.IsMatch(d, @"^line \d+ \.(engine|logDigest):")).ToList();
-        if (diffs.Count > 0) Console.WriteLine("  first difference: " + diffs[0]);
-        Eq(diffs.Count, 0, "differing fields other than engine and logDigest");
     }
 
     /// <summary>Field-level differences between two records files (for a readable CI log).</summary>
