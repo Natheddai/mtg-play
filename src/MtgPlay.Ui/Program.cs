@@ -46,7 +46,7 @@ public static class Program
             Console.Error.WriteLine($"could not listen on 127.0.0.1:{port} ({e.Message}). Is it already running? Try --port {port + 1}.");
             return 1;
         }
-        Console.WriteLine($"MTG play {PlayVersion.Current}: open {server.Url} in your browser. Close this window to stop.");
+        Console.WriteLine($"MTG play version {PlayVersion.Current} (engine {MtgEngine.EngineVersion.Current}): open {server.Url} in your browser. Close this window to stop.");
         Console.WriteLine($"Finished games are written to {o.RecordsPath}");
         if (browser && HasDesktop()) OpenBrowser(server.Url);
 

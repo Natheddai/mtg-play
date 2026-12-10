@@ -25,7 +25,20 @@ public static partial class Program
         Test("P7 ui: the server listens on 127.0.0.1 only", UiLoopbackOnly);
         Test("P7 ui: the page loads nothing from outside the machine (no http(s) address but 127.0.0.1 in wwwroot)", UiNoExternalUrls);
         Test("P2 source: the page's state files read only a PlayerSeat", UiStateFilesClean);
+        Test("ui 0.1.7: the page and the START window show which build runs (play and engine version)", UiShowsBuild);
         Test("ui 0.1.5: auto-pass flag (nothingToDo) is true only when every non-Pass offer is a mana ability or neither payable nor affordable", UiNothingToDo);
+    }
+
+    private static void UiShowsBuild()
+    {
+        using var ui = new Ui(UiOpts());
+        using var doc = JsonDocument.Parse(ui.State());
+        Eq(doc.RootElement.GetProperty("play").GetString(), PlayVersion.Current, "state play");
+        Eq(doc.RootElement.GetProperty("engine").GetString(), EngineVersion.Current, "state engine");
+        var js = File.ReadAllText(Path.Combine(Root, "src", "MtgPlay.Ui", "wwwroot", "app.js"));
+        Assert(js.Contains("function buildText()") && js.Split("buildText()").Length - 1 >= 3, "app.js shows the build on the start screen and the game bar");
+        var prog = File.ReadAllText(Path.Combine(Root, "src", "MtgPlay.Ui", "Program.cs"));
+        Assert(prog.Contains("MTG play version {PlayVersion.Current} (engine {MtgEngine.EngineVersion.Current})"), "the START window's first line names the build");
     }
 
     private static void UiNothingToDo()
