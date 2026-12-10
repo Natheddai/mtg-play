@@ -2,9 +2,11 @@
 
 Replaced each slice. Read second, after `CLAUDE.md`.
 
-- **Version:** play 0.1.6
-- **Code head:** `ccfe981` (re-pin to engine 0.3.34 + decks `6a51e39`, `ManaSourcesRequest` answered by the bots and
-  the page). Branch `claude/project-thread-4pi9sz`. This file and `reports/2026-12-10-ccfe981.md` are the commit after it.
+- **Version:** play 0.1.7
+- **Code head:** `41baae0` (the page's start screen and game bar, and the START window's first line, name the play and
+  engine version; no ruling: the user could not tell whether an update reached his PC, 2026-12-10). Branch
+  `claude/project-thread-4pi9sz`. This file and `reports/2026-12-10-41baae0.md` are the commit after it. Before it: 0.1.6
+  (ruling below, mtg-play PR 7, merged `8f54a00`).
 - **Current ruling:** `rulings/PLAY-2026-12-10-repin-0.3.34.md`. Also committed: `PLAY-2026-12-10-autopass-review.md`.
   Bot v1 step 2 (`PLAY-2026-12-05-bot-v1-step2.md`, on mtg-reviewer) still waits for the engine's combat preview
   (`PlayerApi` 1.2.0); it commits `PLAY-2026-12-05-bot-v1-review.md` first.
@@ -34,7 +36,7 @@ Replaced each slice. Read second, after `CLAUDE.md`.
   operating systems (not a golden file).
 - **Caps:** `--max-turns-per-seat` (default 60). Step cap default 10,000 and log cap 20,000 per 60 engine turns (40,000
   and 80,000 at four seats).
-- **Last CI:** in `reports/2026-12-10-ccfe981.md` (this pull request's head, Windows and Linux).
+- **Last CI:** in `reports/2026-12-10-41baae0.md` (this pull request's head, Windows and Linux).
 - **Toolchain:** .NET 10 SDK, all projects `net10.0` (10.0.115 locally via apt; CI `10.0.x`). The engine binary is
   net10.0 (from 0.3.34), no packages. CI artifact downloads are blocked from
   the build workspace.
@@ -48,6 +50,9 @@ Replaced each slice. Read second, after `CLAUDE.md`.
   wins 88% at 60 per player (median 45, p95 61), 99% past 25 turns. Four random-2: every game won, median 28, p95 39, 69%
   past 25. One random-2 (seat 0) vs three random-1: random-2 wins 93% (median 23, p95 38). Before (0.1.5): 90% / 98%;
   won 100%, median 28, p95 42, 68%; 80%.
+- **O-18** The user's PC copy of the page (`C:\\Users\\Nathe\\Downloads\\ai access\\Click here\\Browser screen`) is not the
+  project's shared folder: a build must be copied to the PC itself (folder access), with the game closed (Windows locks
+  the program files while it runs), and checked by reading the files back.
 - **O-17** Engine finding F3: an untargeted activated ability with a short pool still has to float mana first (the
   page's "tap mana for me" covers it); `ManaSourcesRequest` only follows an activation that started.
 - **O-3** Ward guard and menace retry are unit-tested only; no card in the pinned decks has ward or menace.
