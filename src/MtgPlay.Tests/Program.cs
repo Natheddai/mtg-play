@@ -39,6 +39,18 @@ public static partial class Program
             return 0;
         }
 
+        if (args.Contains("--maul-hold"))
+        {
+            // Screenshot aid (report only, ruling PLAY-2026-12-10-deck-refresh-0.3.35 §3): the page left at Maul of the
+            // Skyclaves' target prompt; prints its address and serves until stdin closes.
+            using var ui = new UiServerHandle(MaulBoard);
+            ui.New("dain", MaulSeed);
+            DriveMaul(ui, stopAtMaul: true);
+            Console.WriteLine("HOLD " + ui.Url);
+            Console.In.ReadToEnd();
+            return 0;
+        }
+
         if (args.Contains("--regen-golden"))
         {
             File.WriteAllBytes(Path.Combine(Root, GoldenFile), GoldenRun(RandomAgent.AgentName));
@@ -76,6 +88,7 @@ public static partial class Program
         Test("P1/P7 source: no reflection, no packages, no package sources", NoReflectionNoPackages);
         UiTests();
         ManaSourcesTests();
+        EquipAttachTests();
 
         Console.WriteLine($"RESULT: {_pass} passed, {_fail} failed");
         return _fail == 0 ? 0 : 1;
@@ -177,10 +190,10 @@ public static partial class Program
     {
         var expected = new Dictionary<string, (int standIns, string[] basics)>
         {
-            ["dain"] = (63, new[] { "plains", "mountain" }),      // colorIdentity W,R; decks 6a51e39: Ancient Den supported
-            ["frodo"] = (62, new[] { "plains" }),                 // Frodo v2 (6a51e39): Defense Grid, Kor Halberd left; Ancient Den in
-            ["slow_samurai"] = (58, new[] { "plains" }),          // 6a51e39: Sky-Blessed and Sunblade Samurai supported
-            ["vrondiss"] = (60, new[] { "mountain", "forest" }),  // colorIdentity R,G
+            ["dain"] = (61, new[] { "plains", "mountain" }),      // colorIdentity W,R; decks 2c236a8: Embercleave, Mithril Coat in
+            ["frodo"] = (59, new[] { "plains" }),                 // 2c236a8: Mithril Coat, Forebear's Blade, Maul of the Skyclaves in
+            ["slow_samurai"] = (57, new[] { "plains" }),          // 2c236a8: Mithril Coat in
+            ["vrondiss"] = (58, new[] { "mountain", "forest" }),  // colorIdentity R,G; 2c236a8: Mithril Coat, Withstand Death in
         };
         foreach (var (name, (count, basics)) in expected)
         {

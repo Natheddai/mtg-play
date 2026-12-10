@@ -1,1 +1,0 @@
-engine dist/engine-player-0.3.34/ at deb93ed (the merge of engine PR 9, tree equal to its reviewed head 9907b3c; built from 2f9a9ab; engine 0.3.34, Card DSL 0.24, PlayerApi 1.1.0; a .NET 10 build), copied byte-for-byte; reviewer checked SHA256SUMS (every file, README.md included) and reproduced MtgEngine.dll from 2f9a9ab (SDK 10.0.115, sha256 b3b30739...b8fe85).
