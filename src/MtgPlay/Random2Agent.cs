@@ -29,7 +29,7 @@ public sealed class Random2Agent : RandomTable
 {
     public const string AgentName = "random-2";
     public override string Name => AgentName;
-    public override string Version => "1.0.1";
+    public override string Version => "1.0.2";
 
     // The plan being followed: the remaining priority actions (steps, then the chosen action), the step whose mana
     // choice may come next, and the priority window (turn, step) it belongs to.
