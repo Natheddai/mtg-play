@@ -10,6 +10,6 @@ dotnet run --project src/MtgPlay.Cli -c Release -- run --games 100 --seed 0 --ou
 dotnet run --project src/MtgPlay.Ui -c Release                 # play seat 0 yourself in the browser (127.0.0.1:5170 only)
 ```
 
-On Windows without the SDK: download the `mtg-play-ui-windows` artifact of a green CI run, install Microsoft's ".NET 8
-ASP.NET Core Runtime" (x64) once, and double-click `MtgPlay.Ui.exe` (see its `START.txt`). Finished games are appended
+On Windows without the SDK: download the `mtg-play-ui-windows` artifact of a green CI run, install Microsoft's "ASP.NET Core
+Runtime 10.0" (x64) once, and double-click `MtgPlay.Ui.exe` (see its `START.txt`). Finished games are appended
 to `out/human-games.jsonl` (play-record/2, agent `human`).

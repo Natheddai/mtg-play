@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
       - name: build (Release)
         run: |
           dotnet build src/MtgPlay.Cli -c Release
@@ -55,7 +55,7 @@ jobs:
           dotnet publish src/MtgPlay.Ui -c Release -o out/ui -p:UseAppHost=true
           cp -r decks out/ui/decks
           printf '%s\r\n' \
-            '1. Install Microsoft'"'"'s free ".NET 8 ASP.NET Core Runtime" (x64) once, from https://dotnet.microsoft.com/download/dotnet/8.0' \
+            '1. Install Microsoft'"'"'s free "ASP.NET Core Runtime 10.0" (x64, the Windows "Hosting Bundle" or "x64" installer) once, from https://dotnet.microsoft.com/download/dotnet/10.0' \
             '2. Double-click MtgPlay.Ui.exe: a small black window opens and your browser shows the game (or open http://127.0.0.1:5170).' \
             '3. To stop, close the black window. Finished games are saved in the out folder next to MtgPlay.Ui.exe.' > out/ui/START.txt
           ls out/ui

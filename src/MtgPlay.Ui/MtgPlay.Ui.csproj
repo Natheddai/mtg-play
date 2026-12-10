@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <!-- P7 (ruling PLAY-2026-12-05-human-seat-interface): the Web SDK and its shared framework Microsoft.AspNetCore.App
-       ship inside the .NET 8 SDK; no package is referenced, nuget.config stays cleared. -->
+       ship inside the .NET SDK; no package is referenced, nuget.config stays cleared. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <RootNamespace>MtgPlay.Ui</RootNamespace>
