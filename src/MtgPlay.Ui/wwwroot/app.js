@@ -67,7 +67,7 @@ async function answer(pick, pairs) {
 // ------------------------------------------------------------------ lookups (display only)
 const view = () => S && S.view;
 const prompt_ = () => (S && S.view && S.view.prompt) || null;
-const facts = def => (view() && view().cards[def]) || null;
+const facts = def => (view() && view().cards[def]) || (S && S.log && S.log.cards[def]) || null;
 const nameOf = def => (facts(def) ? facts(def).name : def);
 const seatName = i => (view() && i === view().you.seat ? "you" : deckOf(i) || "Player " + (i + 1));
 const deckOf = i => (S.game.seatDecks[i] ? DECK_TITLES[S.game.seatDecks[i]] || S.game.seatDecks[i] : "");
@@ -214,7 +214,7 @@ function actionLabel(a) {
     case "CastSpell": return "Cast " + n;
     case "CastAdventure": return "Cast " + n + " as an Adventure";
     case "ActivateManaAbility": return "Tap " + n + " for mana";
-    case "ActivateAbility": return "Activate " + n + (a.ability ? " (ability " + (a.ability + 1) + ")" : "");
+    case "ActivateAbility": return (a.fromHand ? "Use " + n + " from your hand" : "Activate " + n) + (a.ability ? " (ability " + (a.ability + 1) + ")" : "");
     default: return a.action + " " + n;
   }
 }
@@ -296,17 +296,57 @@ function render() {
       el("button", { class: "btn warn", on: { click: concede } }, "Concede")),
     el("section", { class: "board" },
       el("div", { class: "opps" }, opps.map(s => seatPanel(s))),
-      el("div", { class: "mine" + (OFF.bySeat.has(me) ? " seat offer" : "") + (sel.picks.some(i => isSeatPick(i, me)) ? " seat picked" : ""),
+      el("div", { class: "mine" + (OFF.bySeat.has(me) ? " seat offer" : "") + (sel.picks.some(i => isSeatPick(i, me)) ? " seat picked" : "") + (v.battlefield.some(q => q.attacking === me) ? " attacked" : ""),
         on: { click: e => { if (e.target === e.currentTarget) onSeatClick(me); } } },
         permanents(me, false))),
     el("aside", { class: "side" },
+      combatPanel(),
       el("div", { class: "panel" }, el("h3", {}, "The stack"), stackList()),
-      exilePanel()),
+      exilePanel(),
+      logPanel()),
     promptBar(p),
     youRow(v),
   ];
   app.replaceChildren(el("div", { class: "table" }, kids));
+  const lg = app.querySelector(".log");
+  if (lg) lg.scrollTop = lg.scrollHeight;   // newest at the bottom, in view
   if (S.game.end) app.append(endOverlay());
+}
+
+// ------------------------------------------------------------------ the game log (§2) and the combat panel (§3)
+const COMBAT_STEPS = new Set(["BeginningOfCombat", "DeclareAttackers", "DeclareBlockers", "FirstStrikeDamage", "CombatDamage", "EndOfCombat"]);
+function cap(t) { return t ? t[0].toUpperCase() + t.slice(1) : t; }
+function logPart(pt, first) {
+  const v = view();
+  if (pt.t !== undefined) return first ? cap(pt.t) : pt.t;
+  if (pt.card !== undefined) return el("button", { class: "linkish cardref", on: { click: () => showCard(pt.card) } }, nameOf(pt.card));
+  const you = pt.seat === v.you.seat;
+  const w = you ? (pt.poss ? "your" : "you") : (deckOf(pt.seat) || "Player " + (pt.seat + 1)) + (pt.poss ? "’s" : "");
+  return el("span", { class: "who" + (you ? " me" : "") }, first ? cap(w) : w);
+}
+function logPanel() {
+  const L = S.log;
+  if (!L) return null;
+  const lines = L.lines.map(l => el("li", { class: "ll " + l.kind }, l.parts.map((pt, k) => logPart(pt, k === 0))));
+  return el("div", { class: "panel logpanel" },
+    el("h3", {}, "Game log"),
+    el("p", { class: "lognote" }, L.note + (L.total > L.lines.length ? " Showing the last " + L.lines.length + " of " + L.total + " lines." : "")),
+    el("ol", { class: "log", "aria-label": "game log" }, lines.length ? lines : el("li", { class: "ll" }, "Nothing yet.")));
+}
+function combatPanel() {
+  const v = view();
+  if (!COMBAT_STEPS.has(v.step)) return null;
+  const attackers = v.battlefield.filter(p => p.attacking !== null);
+  if (!attackers.length) return el("div", { class: "panel combat" }, el("h3", {}, "Combat"), el("p", { class: "list" }, "No attackers."));
+  const blockersOf = oid => v.battlefield.filter(b => b.blocking.some(x => x.oid === oid));
+  return el("div", { class: "panel combat" }, el("h3", {}, "Combat"),
+    el("ul", { class: "list combatlist" }, attackers.map(a => {
+      const bl = blockersOf(a.oid);
+      return el("li", {},
+        el("button", { class: "linkish cardref", on: { click: () => showCard(a.def) } }, nameOf(a.def)),
+        " (" + seatName(a.controller) + ") attacks ", el("b", {}, seatName(a.attacking)),
+        bl.length ? [": blocked by ", bl.map((b, k) => [k ? ", " : "", el("button", { class: "linkish cardref", on: { click: () => showCard(b.def) } }, nameOf(b.def))])] : ": not blocked");
+    })));
 }
 
 function isSeatPick(i, seat) { const p = prompt_(); const o = p && p.options[i]; return o && o.target && o.target.type === "Player" && o.target.seat === seat; }
@@ -319,8 +359,10 @@ function seatPanel(s) {
   const inZone = s.commandZone.length > 0;
   const offered = OFF.bySeat.has(s.seat);
   const picked = sel.picks.some(i => isSeatPick(i, s.seat));
+  const attacked = v.battlefield.some(p => p.attacking === s.seat);
+  const dmgFromMe = s.commanderDamageTaken.filter(d => d.fromSeat === v.you.seat);
   return el("section", {
-      class: "seat" + (out ? " out" : "") + (v.activePlayer === s.seat ? " active" : "") + (offered ? " offer" : "") + (picked ? " picked" : ""),
+      class: "seat" + (out ? " out" : "") + (v.activePlayer === s.seat ? " active" : "") + (offered ? " offer" : "") + (picked ? " picked" : "") + (attacked ? " attacked" : ""),
       "data-seat": s.seat, on: { click: e => { if (!e.target.closest(".card,.linkish")) onSeatClick(s.seat); } },
       "aria-label": deckOf(s.seat) },
     el("div", { class: "seathead" },
@@ -329,9 +371,13 @@ function seatPanel(s) {
     el("div", { class: "facts" },
       el("span", {}, "Hand ", el("b", {}, s.handSize)),
       el("span", {}, "Library ", el("b", {}, s.librarySize)),
-      el("button", { class: "linkish", on: { click: () => showList(deckOf(s.seat) + "’s graveyard", s.graveyard) } }, "Graveyard " + s.graveyard.length),
+      el("button", { class: "linkish", on: { click: () => showList(deckOf(s.seat) + "’s graveyard", s.graveyard, "Owner: " + deckOf(s.seat)) } }, "Graveyard " + s.graveyard.length),
       el("span", {}, "Commander ", el("b", {}, cmdr ? nameOf(cmdr) : "?"), inZone ? " (in command zone)" : ""),
-      el("span", {}, "Commander damage to you ", el("b", {}, dmgToMe))),
+      el("span", {}, "Commander damage to you ", el("b", {}, dmgToMe)),
+      el("span", { class: "dealt" }, "Commander damage from you ", dmgFromMe.length
+        ? dmgFromMe.map((d, k) => [k ? ", " : "", el("b", {}, d.amount), " (" + nameOf(d.def) + ")"])
+        : el("b", {}, 0)),
+      attacked ? el("span", { class: "tag atk" }, "being attacked") : null),
     permanents(s.seat, true));
 }
 
@@ -394,7 +440,7 @@ function permCard(p, small) {
   const clickable = OFF.byOid.has(p.oid);
   const tag = clickable ? "button" : "div";
   return el(tag, {
-    class: cardClasses(p.oid, p.def, p.colors) + (p.tapped ? " tapped" : "") + (small ? " small" : ""),
+    class: cardClasses(p.oid, p.def, p.colors) + (p.tapped ? " tapped" : "") + (small ? " small" : "") + (p.attacking !== null ? " attacker" : "") + (p.blocking.length ? " blocker" : ""),
     tabindex: clickable ? null : "0",
     "aria-label": nameOf(p.def) + (p.tapped ? ", tapped" : ""), "data-oid": p.oid,
     on: { click: e => { e.stopPropagation(); onCardClick(p.oid, e); }, mouseenter: () => showDetail(p.def, p), focus: () => showDetail(p.def, p), mouseleave: hideDetail, blur: hideDetail },
@@ -433,7 +479,9 @@ function stackList() {
 function exilePanel() {
   const ex = view().exile;
   if (!ex.length) return null;
-  return el("div", { class: "panel" }, el("h3", {}, "Exile"), el("ul", { class: "list" }, ex.map(c => el("li", {}, nameOf(c.def)))));
+  return el("div", { class: "panel" }, el("h3", {}, "Exile"),
+    el("p", { class: "lognote" }, "Owner: the engine does not say yet."),
+    el("ul", { class: "list" }, ex.map(c => el("li", {}, el("button", { class: "linkish cardref", on: { click: () => showCard(c.def, "Exiled. The engine does not say who owns it yet.") } }, nameOf(c.def))))));
 }
 
 function youRow(v) {
@@ -446,7 +494,7 @@ function youRow(v) {
       el("div", { class: "facts" }, el("span", {}, "You (" + deckOf(v.you.seat) + ")" + (me.hasLeft ? ", left the game" : me.hasLost ? ", lost" : "")), el("span", {}, "Library ", el("b", {}, v.you.librarySize))),
       el("div", { class: "pool", "aria-label": "mana pool" }, ["W", "U", "B", "R", "G", "C"].map(k => el("span", { class: "pip " + k + (pool[k] ? "" : " zero") }, pool[k]))),
       el("div", { class: "facts" },
-        el("button", { class: "linkish", on: { click: () => showList("Your graveyard", me.graveyard) } }, "Graveyard " + me.graveyard.length),
+        el("button", { class: "linkish", on: { click: () => showList("Your graveyard", me.graveyard, "Owner: you") } }, "Graveyard " + me.graveyard.length),
         el("span", {}, "Command zone: ", me.commandZone.length ? me.commandZone.map(c => nameOf(c.def)).join(", ") : "empty")),
       me.commandZone.map(c => OFF.byOid.has(c.oid) ? el("button", { class: cardClasses(c.oid, c.def) + " small", "data-oid": c.oid, on: { click: e => onCardClick(c.oid, e), mouseenter: () => showDetail(c.def), mouseleave: hideDetail } }, cardBody(c.def)) : null),
       loose.length ? el("div", { class: "btns" }, loose.map(a => el("button", { class: "btn", on: { click: e => openActions([a], e.currentTarget) } }, actionLabel(a)))) : null),
@@ -518,9 +566,9 @@ function promptBar(p) {
       ask = "Move " + objName(p.commander.oid) + " to the command zone?"; hint = p.description || "";
       btns = [btn("Yes, command zone", () => answer([0]), "primary"), btn("No", () => answer([1]))]; break;
     case "SearchLibraryRequest":
-      ask = "Search your library" + (p.purpose ? ": " + p.purpose : "");
-      hint = "Choose " + (p.min === p.max ? p.min : p.min + " to " + p.max) + ". The engine names library cards by number only for now.";
-      btns = [confirmBtn(p, "Take these")].concat(listButtons(p)); break;
+      ask = p.heading;
+      hint = (p.purpose ? p.purpose + ". " : "") + "Cards are labelled by number; the next engine update names them.";
+      btns = [searchBtn(p)].concat(listButtons(p)); break;
     case "DeclareAttackersRequest": {
       ask = "Declare attackers";
       hint = sel.armed !== null ? "Now click the player " + objName(p.options[sel.armed].oid) + " attacks." : "Click a glowing creature, then the player it attacks. Click it again to take it back.";
@@ -571,9 +619,26 @@ function confirmBtn(p, label) {
   return el("button", { class: "btn primary", disabled: (p.min !== null && n < p.min) || (p.max !== null && n > p.max),
     on: { click: () => answer(sel.picks.slice()) } }, label + (p.max > 1 ? " (" + n + ")" : ""));
 }
+// §4b: with nothing picked and none required, the button takes none, after one question.
+function searchBtn(p) {
+  if (!(p.mayTakeNone && sel.picks.length === 0)) {
+    const b = confirmBtn(p, "Take these");
+    b.textContent = "Take these (" + sel.picks.length + ")";
+    return b;
+  }
+  return el("button", { class: "btn primary", on: { click: () => {
+    const over = el("div", { class: "over" }, el("div", { class: "box" },
+      el("h2", {}, "Take no card from this search?"),
+      el("p", {}, el("button", { class: "btn primary", on: { click: () => { over.remove(); answer([]); } } }, "Yes"), " ",
+        el("button", { class: "btn", on: { click: () => over.remove() } }, "Back"))));
+    document.body.append(over);
+    over.querySelector(".btn").focus();
+  } } }, "Take none");
+}
 function optionText(p, o) {
   if (o.target) return targetText(o.target) + (o.ward ? " (ward " + o.ward + ")" : "");
   if (o.def) return nameOf(o.def);
+  if (p.kind === "SearchLibraryRequest" && o.label) return o.label;
   if (o.oid !== undefined) { const f = findObj(o.oid); return f ? nameOf(f.def) : "Card #" + o.oid; }
   return o.label || "Option " + (o.i + 1);
 }
@@ -609,10 +674,30 @@ function showDetail(def, p) {
 }
 function hideDetail() { detail.hidden = true; }
 
-function showList(title, cards) {
+// A list of public cards (a graveyard); each name opens that card's text beside the list (§4).
+function showList(title, cards, owner) {
+  const text = el("div", { class: "cardtext" }, el("p", { class: "lognote" }, cards.length ? "Click a card to read it." : ""));
+  const pick = def => text.replaceChildren(...cardText(def));
   const over = el("div", { class: "over", on: { click: e => { if (e.target === over) over.remove(); } } },
-    el("div", { class: "box" }, el("h2", {}, title),
-      el("div", { class: "listbox" }, cards.length ? el("ol", { class: "list" }, cards.slice().reverse().map(c => el("li", {}, nameOf(c.def)))) : el("p", {}, "Empty.")),
+    el("div", { class: "box wide" }, el("h2", {}, title), owner ? el("p", {}, owner) : null,
+      el("div", { class: "split" },
+        el("div", { class: "listbox" }, cards.length ? el("ol", { class: "list" }, cards.slice().reverse().map(c => el("li", {}, el("button", { class: "linkish cardref", on: { click: () => pick(c.def) } }, nameOf(c.def))))) : el("p", {}, "Empty.")),
+        text),
+      el("p", {}, el("button", { class: "btn", on: { click: () => over.remove() } }, "Close"))));
+  document.body.append(over);
+  over.querySelector(".btn").focus();
+}
+function cardText(def) {
+  const f = facts(def);
+  if (!f) return [el("p", {}, nameOf(def))];
+  return [el("h4", {}, f.name + (f.cost ? "  " + f.cost : "")),
+    el("div", { class: "tl" }, (f.types || []).join(" ") + ((f.subtypes || []).length ? " — " + f.subtypes.join(" ") : "") + (f.power !== null && f.power !== undefined ? "  " + f.power + "/" + f.toughness : "")),
+    el("p", { class: "txt" }, f.text || "")];
+}
+// One card's text, from a name in the log, the combat panel or exile.
+function showCard(def, extra) {
+  const over = el("div", { class: "over", on: { click: e => { if (e.target === over) over.remove(); } } },
+    el("div", { class: "box" }, el("div", { class: "cardtext" }, cardText(def)), extra ? el("p", {}, extra) : null,
       el("p", {}, el("button", { class: "btn", on: { click: () => over.remove() } }, "Close"))));
   document.body.append(over);
   over.querySelector(".btn").focus();

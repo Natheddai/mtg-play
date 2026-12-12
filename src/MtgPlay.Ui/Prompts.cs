@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Collections.Immutable;
 using System.Text.Json;
 using MtgEngine;
@@ -48,6 +49,17 @@ public static class Prompts
     /// Pass are mana abilities, or actions the engine itself marks neither payable nor affordable. No rules logic: it
     /// reads only the engine's own flags. The page passes for the user when this is true and auto-pass is on.
     /// </summary>
+    /// <summary>§4b: the search's heading, from how many cards may be taken.</summary>
+    public static string SearchHeading(int min, int max)
+    {
+        static string Card(int n) => n == 1 ? "card" : "cards";
+        string N(int n) => n.ToString(CultureInfo.InvariantCulture);
+        string take = min == max ? "take " + N(max) + " " + Card(max)
+            : min == 0 ? "take up to " + N(max) + " " + Card(max)
+            : "take " + N(min) + " to " + N(max) + " cards";
+        return "Search your library: " + take + (min == 0 ? ". You may take none." : "");
+    }
+
     public static bool NothingToDo(PriorityActionRequest r) =>
         r.Available.All(a => a.Type is PriorityActionType.Pass or PriorityActionType.ActivateManaAbility
                              || !(a.Payable || a.Affordable));
@@ -88,6 +100,8 @@ public static class Prompts
                         w.WriteNumber("ability", a.AbilityIndex);
                         w.WriteBoolean("payable", a.Payable);
                         w.WriteBoolean("affordable", a.Affordable);
+                        // §4b: an ability used from your own hand (Channel, cycling) is labelled so on the page.
+                        if (a.Type == PriorityActionType.ActivateAbility) w.WriteBoolean("fromHand", v.Self.Hand.Any(c => c.ObjectId == a.CardObjectId));
                         w.WriteStartArray("plan");
                         if (!a.ManaPlan.IsDefault)
                             foreach (var s in a.ManaPlan)
@@ -170,6 +184,7 @@ public static class Prompts
                     w.WriteStartObject();
                     w.WriteNumber("i", i);
                     w.WriteNumber("oid", s.Eligible[i]);
+                    w.WriteString("label", "Matching card " + (i + 1).ToString(CultureInfo.InvariantCulture));   // §4b
                     w.WriteEndObject();
                 }
                 max = Math.Min(s.Max, s.Eligible.Length);
@@ -259,7 +274,11 @@ public static class Prompts
             case CommanderZoneChoiceRequest c:
                 w.WriteStartObject("commander"); w.WriteNumber("oid", c.ObjectId); w.WriteEndObject();
                 w.WriteString("rule", c.Rule); w.WriteString("description", c.Description); break;
-            case SearchLibraryRequest s: w.WriteString("purpose", s.Purpose); w.WriteNumber("libraryOwner", s.LibraryOwner); break;
+            case SearchLibraryRequest s:
+                w.WriteString("purpose", s.Purpose); w.WriteNumber("libraryOwner", s.LibraryOwner);
+                w.WriteString("heading", SearchHeading(min ?? 0, max ?? 0));
+                w.WriteBoolean("mayTakeNone", (min ?? 0) == 0);
+                break;
             case AssignFoundCardsRequest a: HumanSeatView.WriteStrings(w, "slots", a.Slots); break;
             case ManaSourcesRequest ms:
                 w.WriteString("cost", HumanSeatView.CostText(ms.Cost));

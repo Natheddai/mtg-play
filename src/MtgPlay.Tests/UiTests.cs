@@ -397,7 +397,7 @@ public static partial class Program
 
     private static void UiStateFilesClean()
     {
-        foreach (var name in new[] { "HumanSeatView.cs", "Prompts.cs" })
+        foreach (var name in new[] { "HumanSeatView.cs", "Prompts.cs", "GameLog.cs" })
         {
             string src = StripComments(File.ReadAllText(Path.Combine(Root, "src", "MtgPlay.Ui", name)));
             // PlayerView.Status is the seat's own (PLAYER_API.md §2); GameEngine.Status is still caught by "GameEngine".

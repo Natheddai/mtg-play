@@ -87,6 +87,7 @@ public static partial class Program
         Test("P2 source: an agent has no path to GameEngine", AgentHasNoEngine);
         Test("P1/P7 source: no reflection, no packages, no package sources", NoReflectionNoPackages);
         UiTests();
+        Ui2Tests();
         ManaSourcesTests();
         EquipAttachTests();
         TriggerTargetTests();

@@ -12,11 +12,13 @@ public static class Program
         "usage: run --games N --seed S [--seats a,b,c,d] [--agents random-1|random-2,...] [--max-turns-per-seat 60]\n" +
         "           [--max-steps N] [--log-cap N] [--parallel P] [--decks DIR] --out records.jsonl [--summary summary.json]\n" +
         "The turn cap is per player: the game stops once the engine's turn number passes N x seats. --max-steps and --log-cap\n" +
-        "default to 10000 and 20000 scaled by (N x seats) / 60. Game i uses game seed S+i; the engine seed is 7000000+S+i. Exit 0 only if every game replays and no agent erred.";
+        "default to 10000 and 20000 scaled by (N x seats) / 60. Game i uses game seed S+i; the engine seed is 7000000+S+i. Exit 0 only if every game replays and no agent erred.\n" +
+        "       agents: prints the agent names --agents takes, one per line (the workflows check their inputs against it).";
 
     public static int Main(string[] args)
     {
         if (args.Length == 0 || args[0] is "--help" or "-h" or "help") { Console.WriteLine(Usage); return args.Length == 0 ? 2 : 0; }
+        if (args[0] == "agents") { foreach (var n in AgentRegistry.Known) Console.WriteLine(n); return 0; }
         if (args[0] != "run") { Console.Error.WriteLine($"unknown command '{args[0]}'\n{Usage}"); return 2; }
         try { return Run(args.Skip(1).ToArray()); }
         catch (ArgumentException e) { Console.Error.WriteLine($"error: {e.Message}\n{Usage}"); return 2; }
