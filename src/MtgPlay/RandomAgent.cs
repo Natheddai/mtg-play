@@ -212,7 +212,7 @@ public sealed class RandomAgent : RandomTable
 {
     public const string AgentName = "random-1";
     public override string Name => AgentName;
-    public override string Version => "1.0.3";
+    public override string Version => "1.0.4";
 
     protected override DecisionResponse Priority(PriorityActionRequest r, AgentContext ctx)
     {

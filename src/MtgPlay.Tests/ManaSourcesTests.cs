@@ -275,8 +275,8 @@ public static partial class Program
         public DecisionResponse? FollowUp(DecisionRequest r, DecisionResponse x, string why, int n, AgentContext c) => _inner.FollowUp(r, x, why, n, c);
     }
 
-    /// <summary>The first seed (searched from 0 at play 0.1.7, the runner's default setup and caps) where random-1 meets the request; set to -1 to search again.</summary>
-    internal const int SourcesBotSeed = 25;
+    /// <summary>The first seed (searched from 0 at play 0.1.9 (0.1.7: seed 25, which no longer meets it on decks 87975a7), the runner's default setup and caps) where random-1 meets the request; set to -1 to search again.</summary>
+    internal const int SourcesBotSeed = 0;
 
     private static void BotGameMeetsSources()
     {
