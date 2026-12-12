@@ -1,0 +1,15 @@
+# Play review — deck refresh: engine 0.3.35 and decks `2c236a8` (play 0.1.8), PR 9
+
+Date: 2026-12-10 · **Builder model: none** (a review verdict; the next Play slice commits it verbatim first). Reviewer model: Opus. Rulings built: `PLAY-2026-12-10-deck-refresh-0.3.35.md` + `-amend.md`. Roadmap: milestone 4 (play against bots); the re-pin bot v1 step 2 needs.
+
+**In plain terms:** approved and merged. Your games now include Embercleave, Mithril Coat, Forebear's Blade, Maul of the Skyclaves and Withstand Death. When Maul of the Skyclaves enters, the page asks which creature to attach it to. When only one creature is legal (Mithril Coat with Dáin as your only legendary creature), it goes there without asking. The screen in the project folder is version 0.1.8 with engine 0.3.35. The builder says it copied the same files to your PC. Check that the start screen says "version 0.1.8 (engine 0.3.35)".
+
+## Verdict: approved (T1)
+- **PR:** https://github.com/Natheddai/mtg-play/pull/9, head `06da0e9` (code `2abd945`), report `reports/2026-12-10-2abd945.md`. Merged as `c3f5ff0`.
+- **CI on `06da0e9`:** `ci` success on push (48658706122) and pull_request (48658745385): `build-test-run` Windows + Linux, `cross-os`, `docs-lint` on each (8/8 green).
+- **Verbatim and byte checks (reviewer):** the four rulings equal `mtg-reviewer` `main`; `engine/0.3.35/` equals `relay/engine-player-0.3.35/` and `decks/` equals `relay/compiler-decks-2c236a8/`, file by file. `PLAYER_API.md` is unchanged from 0.3.34 (cmp), so `PlayerApi` stays 1.1.0. `origin/main` (0.1.7) was merged in, not rebased.
+- **Stand-ins:** Dain 63 → 61, Frodo 62 → 59, Slow Samurai 58 → 57, Vrondiss 60 → 58, exactly the compiler's deck line.
+- **Tests:** a page game with the pinned decks' own cards: the Maul's trigger offers Dáin and the Mauler and attaches to the one chosen; Mithril Coat with only Dáin legal attaches with no prompt (the engine's single-option rule, 603.3d), replay OK, 0 rejections. The coverage test meets `ManaSourcesRequest` from random-2 for the first time (form since 0.1.6). The P4 bot game moved to seed 25 (stated). Goldens' changes explained (new cards change every draw). Agent bumps as ruled (random-1 1.0.3, random-2 1.0.2).
+- **Baselines, now like for like** (0.1.6 re-run the same way first and reproduced): random-2 vs three random-1, rotated, **all seats 81.8% → 86.0%** (per seat 93/80/97/57 → 98/87/92/67). Four random-2: median 28 → 23 turns, past 25 turns 69% → 37%. Games are faster now that fewer cards are stand-in lands; noted for the bot v1 slow-game line.
+- **Windows screen (reviewer check of the project folder):** `MtgEngine.dll` sha256 `18b6bb01…c93b` equals `engine/0.3.35/`, `MtgPlay.dll` carries "0.1.8", the decks' sums check and equal `decks/`. The copy to the user's PC (O-18) is reported "in the thread", not in the report. **Finding:** the ruling asked for the sizes and sums in the report; carry them into the next Play report. The user can check the build on the start screen.
+- **Model:** built on Opus where Sonnet was ruled (the card-pool thread continued at the coordinator's ask). Recorded; no effect.
