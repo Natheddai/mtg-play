@@ -88,6 +88,7 @@ public static partial class Program
         Test("P1/P7 source: no reflection, no packages, no package sources", NoReflectionNoPackages);
         UiTests();
         Ui2Tests();
+        RepinTests();
         ManaSourcesTests();
         EquipAttachTests();
         TriggerTargetTests();

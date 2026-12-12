@@ -38,7 +38,7 @@ public static class HumanSeatView
         w.WriteNumber("librarySize", v.Self.LibrarySize);
         w.WriteNumber("mulligansTaken", v.Self.MulligansTaken);
         w.WriteBoolean("hasKeptHand", v.Self.HasKeptHand);
-        WritePool(w, "manaPool", v.Self.ManaPool);
+        WritePool(w, "manaPool", v.Self.ManaPool, defs);
         WriteCards(w, "hand", v.Self.Hand, defs);
         w.WriteEndObject();
 
@@ -91,38 +91,7 @@ public static class HumanSeatView
         w.WriteEndArray();
 
         w.WriteStartArray("battlefield");
-        foreach (var p in v.Battlefield)
-        {
-            defs.Add(p.DefinitionId);
-            w.WriteStartObject();
-            w.WriteNumber("oid", p.ObjectId);
-            w.WriteString("def", p.DefinitionId);
-            w.WriteNumber("owner", p.Owner);
-            w.WriteNumber("controller", p.Controller);
-            w.WriteBoolean("tapped", p.Tapped);
-            w.WriteBoolean("summoningSick", p.SummoningSick);
-            w.WriteNumber("damage", p.Damage);
-            w.WriteBoolean("isToken", p.IsToken);
-            w.WriteNumber("plusOne", p.PlusOneCounters);
-            if (p.AttachedToObjectId is int at) { w.WriteStartObject("attachedTo"); w.WriteNumber("oid", at); w.WriteEndObject(); }
-            else w.WriteNull("attachedTo");
-            w.WriteStartArray("attachedHere");
-            foreach (var a in p.AttachedHere) { w.WriteStartObject(); w.WriteNumber("oid", a); w.WriteEndObject(); }
-            w.WriteEndArray();
-            WriteStrings(w, "types", p.Types);
-            WriteStrings(w, "subtypes", p.Subtypes);
-            WriteStrings(w, "colors", p.Colors);
-            if (p.Power is int pw) w.WriteNumber("power", pw); else w.WriteNull("power");
-            if (p.Toughness is int tg) w.WriteNumber("toughness", tg); else w.WriteNull("toughness");
-            WriteStrings(w, "keywords", p.Keywords);
-            if (p.WardCost is ManaCost wc) w.WriteString("ward", CostText(wc)); else w.WriteNull("ward");
-            w.WriteBoolean("isCommander", p.CommanderKey != null);
-            if (p.AttackingPlayer is int ap) w.WriteNumber("attacking", ap); else w.WriteNull("attacking");
-            w.WriteStartArray("blocking");
-            foreach (var b in p.BlockingAttackers) { w.WriteStartObject(); w.WriteNumber("oid", b); w.WriteEndObject(); }
-            w.WriteEndArray();
-            w.WriteEndObject();
-        }
+        foreach (var p in v.Battlefield) WritePermanent(w, p, defs);
         w.WriteEndArray();
 
         w.WriteStartArray("stack");
@@ -152,7 +121,7 @@ public static class HumanSeatView
         // The prompt before the card facts: it names definitions too.
         w.WritePropertyName("prompt");
         if (req == null) w.WriteNullValue();
-        else Prompts.Write(w, req, v, defs);
+        else Prompts.Write(w, req, v, defs, d => seat.CardFacts(d)?.Name);
 
         w.WriteStartObject("cards");
         foreach (var d in defs)
@@ -166,7 +135,44 @@ public static class HumanSeatView
     }
 
     /// <summary>One definition's card facts, as an object value (the page's card text).</summary>
-    internal static void WriteFacts(Utf8JsonWriter w, CardFactsView f)
+    /// <summary>One permanent on the battlefield, as the page reads it (public facts only).</summary>
+    public static void WritePermanent(Utf8JsonWriter w, PermanentView p, SortedSet<string> defs)
+    {
+        defs.Add(p.DefinitionId);
+        w.WriteStartObject();
+        w.WriteNumber("oid", p.ObjectId);
+        w.WriteString("def", p.DefinitionId);
+        w.WriteNumber("owner", p.Owner);
+        w.WriteNumber("controller", p.Controller);
+        w.WriteBoolean("tapped", p.Tapped);
+        w.WriteBoolean("summoningSick", p.SummoningSick);
+        w.WriteNumber("damage", p.Damage);
+        w.WriteBoolean("isToken", p.IsToken);
+        w.WriteNumber("plusOne", p.PlusOneCounters);
+        if (p.AttachedToObjectId is int at) { w.WriteStartObject("attachedTo"); w.WriteNumber("oid", at); w.WriteEndObject(); }
+        else w.WriteNull("attachedTo");
+        w.WriteStartArray("attachedHere");
+        foreach (var a in p.AttachedHere) { w.WriteStartObject(); w.WriteNumber("oid", a); w.WriteEndObject(); }
+        w.WriteEndArray();
+        WriteStrings(w, "types", p.Types);
+        WriteStrings(w, "subtypes", p.Subtypes);
+        WriteStrings(w, "colors", p.Colors);
+        if (p.Power is int pw) w.WriteNumber("power", pw); else w.WriteNull("power");
+        if (p.Toughness is int tg) w.WriteNumber("toughness", tg); else w.WriteNull("toughness");
+        WriteStrings(w, "keywords", p.Keywords);
+        // PlayerApi 1.2.0: the type or colour chosen as it entered (614.12a), and a back face up (712.8).
+        if (p.Chosen != null) w.WriteString("chosen", p.Chosen); else w.WriteNull("chosen");
+        w.WriteBoolean("transformed", p.Transformed);
+        if (p.WardCost is ManaCost wc) w.WriteString("ward", CostText(wc)); else w.WriteNull("ward");
+        w.WriteBoolean("isCommander", p.CommanderKey != null);
+        if (p.AttackingPlayer is int ap) w.WriteNumber("attacking", ap); else w.WriteNull("attacking");
+        w.WriteStartArray("blocking");
+        foreach (var b in p.BlockingAttackers) { w.WriteStartObject(); w.WriteNumber("oid", b); w.WriteEndObject(); }
+        w.WriteEndArray();
+        w.WriteEndObject();
+    }
+
+    public static void WriteFacts(Utf8JsonWriter w, CardFactsView f)
     {
         w.WriteStartObject();
         w.WriteString("name", f.Name);
@@ -220,7 +226,7 @@ public static class HumanSeatView
         w.WriteEndObject();
     }
 
-    internal static void WritePool(Utf8JsonWriter w, string name, ManaPool p)
+    public static void WritePool(Utf8JsonWriter w, string name, ManaPool p, SortedSet<string>? defs = null)
     {
         w.WriteStartObject(name);
         w.WriteNumber("W", p.White);
@@ -229,14 +235,33 @@ public static class HumanSeatView
         w.WriteNumber("R", p.Red);
         w.WriteNumber("G", p.Green);
         w.WriteNumber("C", p.Colorless);
+        // PlayerApi 1.2.0: tagged mana (ManaPool.Tagged), each pile with its mana and the definition it came from. A pool
+        // that holds only piles is not shown as empty.
+        w.WriteStartArray("piles");
+        if (!p.Tagged.IsDefaultOrEmpty)
+            foreach (var pile in p.Tagged)
+            {
+                defs?.Add(pile.SourceDefinitionId);
+                w.WriteStartObject();
+                w.WriteString("mana", string.Concat(Enumerable.Repeat("{" + Prompts.Letter(pile.Color) + "}", pile.Count)));
+                w.WriteString("color", Prompts.Letter(pile.Color));
+                w.WriteNumber("count", pile.Count);
+                w.WriteString("def", pile.SourceDefinitionId);
+                w.WriteBoolean("restricted", pile.Restricted);
+                w.WriteEndObject();
+            }
+        w.WriteEndArray();
         w.WriteEndObject();
     }
 
-    /// <summary>A mana cost in the usual braces: {2}{W}{W}. Display only.</summary>
-    internal static string CostText(ManaCost c)
+    /// <summary>A mana cost in the usual braces: {2}{R/W}{W}{W}. PlayerApi 1.2.0: hybrid symbols are shown, never dropped. Display only.</summary>
+    public static string CostText(ManaCost c)
     {
         var sb = new System.Text.StringBuilder();
-        if (c.Generic > 0 || c.Total == 0) sb.Append('{').Append(c.Generic.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append('}');
+        var hybrid = string.IsNullOrEmpty(c.Hybrid) ? null : c.HybridSymbols;
+        bool any = c.Generic > 0 || c.White + c.Blue + c.Black + c.Red + c.Green + c.Colorless > 0 || (hybrid != null && hybrid.Count > 0);
+        if (c.Generic > 0 || !any) sb.Append('{').Append(c.Generic.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append('}');
+        if (hybrid != null) foreach (var h in hybrid) sb.Append(Prompts.Braced(h.Item1));
         for (int i = 0; i < c.White; i++) sb.Append("{W}");
         for (int i = 0; i < c.Blue; i++) sb.Append("{U}");
         for (int i = 0; i < c.Black; i++) sb.Append("{B}");

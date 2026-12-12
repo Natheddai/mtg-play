@@ -26,7 +26,7 @@ public static partial class Program
         Test("P7 ui: the page loads nothing from outside the machine (no http(s) address but 127.0.0.1 in wwwroot)", UiNoExternalUrls);
         Test("P2 source: the page's state files read only a PlayerSeat", UiStateFilesClean);
         Test("ui 0.1.7: the page and the START window show which build runs (play and engine version)", UiShowsBuild);
-        Test("ui 0.1.5: auto-pass flag (nothingToDo) is true only when every non-Pass offer is a mana ability or neither payable nor affordable", UiNothingToDo);
+        Test("ui 0.1.5/0.1.11: auto-pass flag (nothingToDo) is true only when every non-Pass offer is a mana ability (Sol Ring's \"{T}: Add\" included) or neither payable nor affordable", UiNothingToDo);
     }
 
     private static void UiShowsBuild()
@@ -57,6 +57,23 @@ public static partial class Program
         // The page reads the flag from /api/state; the server writes it on every priority request.
         var js = File.ReadAllText(Path.Combine(Root, "src", "MtgPlay.Ui", "wwwroot", "app.js"));
         Assert(js.Contains("p.nothingToDo") && js.Contains("function maybeAutoPass()"), "app.js auto-passes on the server's flag");
+        // 0.1.11 (the user's playtest, 2026-12-12): Sol Ring and other "{T}: Add" abilities are mana, not something to do.
+        AvailableAction Ab(int oid, string def, int idx, string? sentence, bool payable = true, bool affordable = true) =>
+            new(PriorityActionType.ActivateAbility, oid, def, idx) { Sentence = sentence, Payable = payable, Affordable = affordable };
+        var solRing = Ab(20, "sol_ring", 0, "{T}: Add {C}{C}.");
+        var signet = Ab(21, "arcane_signet", 0, "{T}: Add one mana of any color in your commander's color identity.");
+        var treasure = Ab(22, "gold_pan::token::0", 0, "{T}, Sacrifice Treasure: Add one mana of any color.");
+        var dimCast = new AvailableAction(PriorityActionType.CastSpell, 7, "dwarven_mauler", 0) { Payable = false, Affordable = false };
+        Assert(Prompts.NothingToDo(R(pass, solRing, signet, new AvailableAction(PriorityActionType.ActivateManaAbility, 5, "plains", 0))),
+            "Pass + Sol Ring + Arcane Signet + a land: nothing to do");
+        Assert(Prompts.NothingToDo(R(pass, solRing, dimCast)), "Sol Ring + a cast it can't pay for: nothing to do");
+        Assert(Prompts.NothingToDo(R(pass, treasure)), "a Treasure alone: nothing to do");
+        Assert(!Prompts.NothingToDo(R(pass, treasure, dimCast)), "a Treasure + a dimmed cast: stop (the Treasure might pay it)");
+        Assert(!Prompts.NothingToDo(R(pass, Ab(23, "commander_s_sphere", 1, "Sacrifice Commander's Sphere: Draw a card."))),
+            "a free non-mana activation (draw a card) still stops");
+        Assert(!Prompts.NothingToDo(R(pass, Ab(24, "skyship_stalker", 0, "{R}: Skyship Stalker gets +1/+0 until end of turn.", false, true))),
+            "an affordable pump still stops");
+        Assert(!Prompts.NothingToDo(R(pass, Ab(20, "sol_ring", 0, null))), "no sentence (read back from a log): counted as before");
     }
 
     // ---------------------------------------------------------------- helpers
@@ -317,6 +334,7 @@ public static partial class Program
     {
         private readonly Random2Agent _inner = new();
         private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _modes;
+        public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Forms = new();
         public KindProbe(System.Collections.Concurrent.ConcurrentDictionary<string, string> modes) { _modes = modes; }
         public string Name => Random2Agent.AgentName;
         public string Version => _inner.Version;
@@ -324,6 +342,16 @@ public static partial class Program
         public DecisionResponse Decide(DecisionRequest r, AgentContext c)
         {
             string kind = r.GetType().Name;
+            // 0.1.11 (ruling PLAY-2026-12-12-repin-0.3.39 §3): which of §2's new forms the pinned decks reach.
+            if (r is EntryChoiceRequest) Forms.TryAdd("entry choice", kind);
+            if (r is ManaChoiceRequest mc && Prompts.IsCombinations(mc)) Forms.TryAdd("mana combinations", kind);
+            if (r is AbilityManaPaymentRequest am && am.Options.Any(o => o.ByRule || !o.HybridAs.IsDefaultOrEmpty)) Forms.TryAdd("ByRule or HybridAs allocation", kind);
+            if (r is ManaPaymentRequest mp && !string.IsNullOrEmpty(mp.Cost.Hybrid)) Forms.TryAdd("hybrid cost", kind);
+            if (r is SearchLibraryRequest sl && sl.Sentence != null && !sl.CardDefinitions.IsDefaultOrEmpty) Forms.TryAdd("named search", kind);
+            var me = c.Me.View();
+            if (!me.Self.ManaPool.Tagged.IsDefaultOrEmpty) Forms.TryAdd("tagged mana piles", kind);
+            if (me.Battlefield.Any(x => x.Chosen != null)) Forms.TryAdd("chosen type or colour", kind);
+            if (me.Battlefield.Any(x => x.Transformed)) Forms.TryAdd("back face up", kind);
             if (!_modes.ContainsKey(kind))
             {
                 // The page's own state writer, on this seat's handle (P2), as the page would receive it.
@@ -352,6 +380,8 @@ public static partial class Program
         });
         var list = modes.OrderBy(k => k.Key, StringComparer.Ordinal).ToList();
         Console.WriteLine("  request kinds met: " + string.Join(", ", list.Select(k => $"{k.Key}={k.Value}")));
+        string[] forms = { "entry choice", "mana combinations", "ByRule or HybridAs allocation", "hybrid cost", "tagged mana piles", "chosen type or colour", "back face up", "named search" };
+        Console.WriteLine("  §2 forms met: " + string.Join(", ", forms.Where(KindProbe.Forms.ContainsKey)) + "; never met: " + string.Join(", ", forms.Where(f => !KindProbe.Forms.ContainsKey(f))));
         foreach (var (kind, mode) in list)
         {
             Assert(mode != "unsupported", $"{kind} has no page form");

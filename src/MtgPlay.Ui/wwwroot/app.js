@@ -193,7 +193,7 @@ function toggleSource(i) {
 // The pool after the chosen sources (display only: the engine judges the answer).
 function poolAfter(p) {
   const t = Object.assign({}, p.pool);
-  for (const i of sel.picks) for (const c of Object.keys(t)) t[c] += p.options[i].produced[c];
+  for (const i of sel.picks) for (const c of ["W", "U", "B", "R", "G", "C"]) t[c] += p.options[i].produced[c];  // colours only: the pool also lists its piles (1.2.0)
   const s = ["W", "U", "B", "R", "G", "C"].map(c => ("{" + c + "}").repeat(t[c])).join("");
   return s || "nothing";
 }
@@ -209,6 +209,12 @@ function toggle(i) {
 // ------------------------------------------------------------------ priority actions and the engine's mana plan
 function actionLabel(a) {
   const n = nameOf(a.def);
+  // PlayerApi 1.3.0 (§7): the engine's sentence is the menu line; "(ability n)" only where two lines would read the same.
+  if (a.sentence) {
+    const p = prompt_();
+    const twin = p && p.options && p.options.some(o => o !== a && o.i !== a.i && o.sentence === a.sentence && o.def === a.def);
+    return a.sentence + (twin ? " (ability " + (a.ability + 1) + ")" : "");
+  }
   switch (a.action) {
     case "PlayLand": return "Play " + n;
     case "CastSpell": return "Cast " + n;
@@ -224,11 +230,24 @@ function openActions(list, anchor) {
     if (a.payable) items.push({ label: actionLabel(a), run: () => answer([a.i]) });
     else {
       if (a.affordable && a.plan.length) items.push({ label: actionLabel(a) + ": tap mana for me", run: () => runPlan(a) });
-      items.push({ label: actionLabel(a) + (a.affordable ? " with mana already in your pool" : " (not enough mana: the engine decides)"), dim: true, run: () => answer([a.i]) });
+      items.push({ label: actionLabel(a) + (a.affordable ? " with mana already in your pool" : " (not enough mana: the engine decides)"), dim: true,
+        run: a.affordable ? () => answer([a.i]) : () => askStartAnyway(a) });
     }
   }
   if (items.length === 1 && !items[0].dim) return items[0].run();
   showMenu(items, anchor);
+}
+// §12 (until part B): an action the engine says you can neither pay for now nor afford asks first. Back sends nothing.
+function startAnywayText(a) {
+  return "You may not be able to pay for " + nameOf(a.def) + " right now. If you have a Treasure or another sacrifice-for-mana card, use it for mana first, then cast. Start anyway?";
+}
+function askStartAnyway(a) {
+  const over = el("div", { class: "over", "data-ask": "start-anyway" }, el("div", { class: "box" },
+    el("p", {}, startAnywayText(a)),
+    el("p", {}, el("button", { class: "btn primary", on: { click: () => { over.remove(); answer([a.i]); } } }, "Start anyway"), " ",
+      el("button", { class: "btn", on: { click: () => over.remove() } }, "Back"))));
+  document.body.append(over);
+  over.querySelector(".btn").focus();
 }
 function showMenu(items, anchor) {
   menu.replaceChildren(...items.map(it => el("button", { class: it.dim ? "dim" : null, on: { click: () => { hideMenu(); it.run(); } } }, it.label)));
@@ -408,6 +427,8 @@ function cardBody(def, p) {
     if (p.attachedTo) tags.push(el("span", { class: "tag" }, "on " + objName(p.attachedTo.oid)));
     if (p.attachedHere.length) tags.push(el("span", { class: "tag" }, "with " + p.attachedHere.map(a => objName(a.oid)).join(", ")));
     if (p.ward) tags.push(el("span", { class: "tag" }, "ward " + p.ward));
+    if (p.chosen) tags.push(el("span", { class: "tag" }, "Chosen: " + p.chosen));
+    if (p.transformed) tags.push(el("span", { class: "tag" }, "back face up"));
   }
   return [
     f.cost ? el("span", { class: "cost" }, f.cost) : null,
@@ -484,6 +505,8 @@ function exilePanel() {
     el("ul", { class: "list" }, ex.map(c => el("li", {}, el("button", { class: "linkish cardref", on: { click: () => showCard(c.def, "Exiled. The engine does not say who owns it yet.") } }, nameOf(c.def))))));
 }
 
+// §5 (PlayerApi 1.2.0): a tagged pile of mana, with the card it came from.
+function pileText(pl) { return pl.mana + " from " + nameOf(pl.def) + (pl.restricted ? ", restricted" : ""); }
 function youRow(v) {
   const me = v.seats[v.you.seat];
   const pool = v.you.manaPool;
@@ -493,6 +516,7 @@ function youRow(v) {
       el("div", { class: "life" + (me.life <= 10 ? " low" : "") }, me.life),
       el("div", { class: "facts" }, el("span", {}, "You (" + deckOf(v.you.seat) + ")" + (me.hasLeft ? ", left the game" : me.hasLost ? ", lost" : "")), el("span", {}, "Library ", el("b", {}, v.you.librarySize))),
       el("div", { class: "pool", "aria-label": "mana pool" }, ["W", "U", "B", "R", "G", "C"].map(k => el("span", { class: "pip " + k + (pool[k] ? "" : " zero") }, pool[k]))),
+      (pool.piles || []).length ? el("div", { class: "facts piles", "aria-label": "tagged mana" }, pool.piles.map(pileText).map(t => el("span", {}, t))) : null,
       el("div", { class: "facts" },
         el("button", { class: "linkish", on: { click: () => showList("Your graveyard", me.graveyard, "Owner: you") } }, "Graveyard " + me.graveyard.length),
         el("span", {}, "Command zone: ", me.commandZone.length ? me.commandZone.map(c => nameOf(c.def)).join(", ") : "empty")),
@@ -535,7 +559,8 @@ function promptBar(p) {
     case "ChooseCopyTargetsRequest": {
       const what = p.def ? nameOf(p.def) : p.source ? objName(p.source.oid) : "it";
       ask = p.kind === "ChooseCopyTargetsRequest" ? "Choose new targets for the copy of " + what : "Choose targets for " + what;
-      hint = (p.description ? p.description + " " : "") + "Click the highlighted cards or players." + (p.kind === "ChooseCopyTargetsRequest" ? " Choose none to keep the old targets." : "");
+      if (p.sentence) ask = p.sentence;   // §8 (1.3.0): the engine's sentence heads the prompt
+      hint = (p.description && !p.sentence ? p.description + " " : "") + "Click the highlighted cards or players." + (p.kind === "ChooseCopyTargetsRequest" ? " Choose none to keep the old targets." : "");
       if (sel.picks.length) hint = "Picked: " + sel.picks.map(i => optionText(p, p.options[i])).join(", ") + ". Press “Confirm targets” to go on, or click a pick again to take it back.";
       btns = [confirmBtn(p, p.kind === "ChooseCopyTargetsRequest" && !sel.picks.length ? "Keep the old targets" : "Confirm targets")].concat(listButtons(p));
       break;
@@ -559,7 +584,12 @@ function promptBar(p) {
     case "AbilityManaPaymentRequest":
       ask = "Pay " + p.cost + " for " + objName(p.source.oid); btns = p.options.map(o => btn(o.label, () => answer([o.i]))); break;
     case "ManaChoiceRequest":
-      ask = "Choose the colour of mana " + objName(p.source.oid) + " makes"; btns = p.options.map(o => btn(o.label, () => answer([o.i]))); break;
+      ask = p.combinations ? "Choose the mana " + objName(p.source.oid) + " makes" : "Choose the colour of mana " + objName(p.source.oid) + " makes";
+      btns = p.options.map(o => btn(o.label, () => answer([o.i]))); break;
+    case "EntryChoiceRequest":
+      // §1 (PlayerApi 1.2.0, 614.12a): headed by the entering card; a reveal or copy option names its card and shows its text.
+      ask = "As " + nameOf(p.def) + " enters"; hint = p.description || "";
+      btns = p.options.map(o => cardBtn(o.def, optionText(p, o), () => answer([o.i]))); break;
     case "OptionalEffectRequest":
       ask = p.description || "Use this optional effect?"; btns = [btn("Yes", () => answer([0]), "primary"), btn("No", () => answer([1]))]; break;
     case "CommanderZoneChoiceRequest":
@@ -567,7 +597,7 @@ function promptBar(p) {
       btns = [btn("Yes, command zone", () => answer([0]), "primary"), btn("No", () => answer([1]))]; break;
     case "SearchLibraryRequest":
       ask = p.heading;
-      hint = (p.purpose ? p.purpose + ". " : "") + "Cards are labelled by number; the next engine update names them.";
+      hint = p.purpose ? cap(p.purpose) + "." : "";
       btns = [searchBtn(p)].concat(listButtons(p)); break;
     case "DeclareAttackersRequest": {
       ask = "Declare attackers";
@@ -645,17 +675,23 @@ function optionText(p, o) {
 // Every option also as a button, for options with no place on the board (and for keyboard use).
 function listButtons(p) {
   return p.options.filter(o => !(o.target && o.target.type === "Player") && !(o.target && o.target.oid !== undefined && findObj(o.target.oid)) && !(o.oid !== undefined && findObj(o.oid)) && !(o.target && o.target.type === "StackItem"))
-    .map(o => el("button", { class: "btn" + (sel.picks.includes(o.i) ? " picked" : ""), on: { click: () => toggle(o.i) } }, optionText(p, o)));
+    .map(o => cardBtn(o.def, optionText(p, o), () => toggle(o.i), sel.picks.includes(o.i) ? "picked" : ""));
+}
+// A button for an option; one that names a card (§10: a searched card, §1: a revealed card) shows its text on hover or focus.
+function cardBtn(def, label, f, cls) {
+  const on = { click: f };
+  if (def) Object.assign(on, { mouseenter: () => showDetail(def), focus: () => showDetail(def), mouseleave: hideDetail, blur: hideDetail });
+  return el("button", { class: "btn" + (cls ? " " + cls : ""), on }, label);
 }
 function orderButtons(p) {
   const out = [];
   for (const o of p.options) {
     const at = sel.picks.indexOf(o.i);
-    out.push(el("button", { class: "btn" + (at >= 0 ? " picked" : ""), on: { click: () => {
+    out.push(cardBtn(o.def, (at >= 0 ? (at + 1) + ". " : "") + optionText(p, o), () => {
       if (at >= 0) sel.picks.splice(at, 1); else sel.picks.push(o.i);
       if (sel.picks.length === p.options.length) return answer(sel.picks.slice());
       render();
-    } } }, (at >= 0 ? (at + 1) + ". " : "") + optionText(p, o)));
+    }, at >= 0 ? "picked" : ""));
   }
   out.push(el("button", { class: "btn primary", on: { click: () => answer(p.options.map(o => o.i)) } }, "Keep this order"));
   return out;

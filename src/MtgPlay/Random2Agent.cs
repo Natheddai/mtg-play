@@ -24,12 +24,15 @@ namespace MtgPlay;
 /// (answering the step's ManaChoiceRequest with the step's Choice), then the action: no other choice and no draws in
 /// between. The plan is dropped when any other request comes, or a priority request of another turn or step. A step or
 /// action the engine rejects is a P5 rejection like any other (no follow-up).
+/// 1.1.0 (ruling PLAY-2026-12-12-repin-0.3.39 §2): a ManaChoiceRequest that lists Combinations (PlayerApi 1.2.0) is not
+/// answered from a plan step's colour: the table draws once over the combinations, as random-1; the rest of the plan is
+/// kept. An EntryChoiceRequest is answered by the table (one draw over Options, plus "none" when AllowNone).
 /// </summary>
 public sealed class Random2Agent : RandomTable
 {
     public const string AgentName = "random-2";
     public override string Name => AgentName;
-    public override string Version => "1.0.3";
+    public override string Version => "1.1.0";
 
     // The plan being followed: the remaining priority actions (steps, then the chosen action), the step whose mana
     // choice may come next, and the priority window (turn, step) it belongs to.
@@ -54,6 +57,13 @@ public sealed class Random2Agent : RandomTable
         if (request is ManaChoiceRequest mc && _choicePending)
         {
             _choicePending = false;
+            if (mc.Options.IsDefaultOrEmpty && mc.Combinations is { IsDefault: false })
+            {
+                // PlayerApi 1.2.0: a set of combinations. A plan step names one colour, never a combination, so the
+                // table draws (as random-1); the rest of the plan is kept.
+                _pendingChoice = null;
+                return null;
+            }
             if (_pendingChoice is not ManaColor c)
                 throw new AgentFailure($"random-2: mana choice asked for plan step {mc.SourceObjectId}/{mc.AbilityIndex}, which names no colour");
             int idx = mc.Options.IndexOf(c);
