@@ -116,7 +116,7 @@ public static partial class Program
         foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(cost, @"\{(\w+)\}"))
             if (int.TryParse(m.Groups[1].Value, out int n)) generic += n; else need[m.Groups[1].Value]++;
         var have = new Dictionary<string, int>();
-        foreach (var p in prompt.GetProperty("pool").EnumerateObject()) have[p.Name] = p.Value.GetInt32();
+        foreach (var p in prompt.GetProperty("pool").EnumerateObject()) if (p.Value.ValueKind == JsonValueKind.Number) have[p.Name] = p.Value.GetInt32();   // 0.1.11: the pool also lists its piles
         bool Pays() => need.All(k => have[k.Key] >= k.Value) && have.Values.Sum() - need.Values.Sum() >= generic;
         var opts = prompt.GetProperty("options").EnumerateArray().Reverse().ToList();
         var pick = new List<int>();
@@ -128,7 +128,7 @@ public static partial class Program
                 if (Pays()) break;
                 int oid = o.GetProperty("oid").GetInt32();
                 if (used.Contains(oid)) continue;
-                var made = o.GetProperty("produced").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetInt32());
+                var made = o.GetProperty("produced").EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.Number).ToDictionary(p => p.Name, p => p.Value.GetInt32());
                 if (colouredOnly && !made.Any(m => m.Value > 0 && need[m.Key] > have[m.Key])) continue;
                 used.Add(oid); pick.Add(o.GetProperty("i").GetInt32());
                 foreach (var m in made) have[m.Key] += m.Value;

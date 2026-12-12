@@ -193,7 +193,7 @@ function toggleSource(i) {
 // The pool after the chosen sources (display only: the engine judges the answer).
 function poolAfter(p) {
   const t = Object.assign({}, p.pool);
-  for (const i of sel.picks) for (const c of Object.keys(t)) t[c] += p.options[i].produced[c];
+  for (const i of sel.picks) for (const c of ["W", "U", "B", "R", "G", "C"]) t[c] += p.options[i].produced[c];  // colours only: the pool also lists its piles (1.2.0)
   const s = ["W", "U", "B", "R", "G", "C"].map(c => ("{" + c + "}").repeat(t[c])).join("");
   return s || "nothing";
 }
