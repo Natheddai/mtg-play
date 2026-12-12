@@ -24,7 +24,7 @@ public static partial class Program
         Test("§6 log: which kinds of line the pinned decks reach in the scripted games", UiLogReached);
         Test("§3 ui: the combat panel's data (an attack and a block) and a graveyard card's text reach the page", UiCombatAndGraveyard);
         Test("§4 ui: commander damage your commander dealt shows on that opponent's panel (a game where it attacks)", UiCommanderDamageDealt);
-        Test("§4b ui: the search heading, Take none, the matching-card labels and the hand label", UiSearchWording);
+        Test("§4b ui: the search heading, Take none, the read-back card labels and the hand label", UiSearchWording);
     }
 
     // ---------------------------------------------------------------- §1 request checks
@@ -459,7 +459,7 @@ public static partial class Program
             var p = doc.RootElement.GetProperty("p");
             Eq(p.GetProperty("heading").GetString(), "Search your library: take up to 1 card. You may take none.", "search heading in state");
             Assert(p.GetProperty("mayTakeNone").GetBoolean(), "mayTakeNone");
-            Eq(p.GetProperty("options")[1].GetProperty("label").GetString(), "Matching card 2", "label");
+            Eq(p.GetProperty("options")[1].GetProperty("label").GetString(), "Card 2", "label with no card names (a request read back from a log; 0.1.11)");
             Eq(p.GetProperty("purpose").GetString(), "a basic land", "purpose kept");
         }
         var act = new AvailableAction(PriorityActionType.ActivateAbility, hand.ObjectId, hand.DefinitionId, 1) { Payable = true, Affordable = true };
@@ -475,6 +475,6 @@ public static partial class Program
         Assert(js.Contains("\"Use \" + n + \" from your hand\"") && js.Contains("(ability \" + (a.ability + 1)"), "app.js: Use <name> from your hand, keeping (ability n)");
         Assert(js.Contains("\"Take none\"") && js.Contains("\"Take no card from this search?\"") && js.Contains("\"Back\"") && js.Contains("\"Take these (\""),
             "app.js: Take none, its question with Yes / Back, and Take these (n) once a card is picked");
-        Assert(js.Contains("ask = p.heading") && js.Contains("the next engine update names them"), "app.js: heading and the labels' hint");
+        Assert(js.Contains("ask = p.heading") && !js.Contains("the next engine update names them"), "app.js: heading; the numbered-labels hint is gone (0.1.11 names the cards)");
     }
 }

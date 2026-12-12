@@ -28,12 +28,14 @@ public static class Prompts
         nameof(ManaChoiceRequest), nameof(TriggerOrderRequest), nameof(ReplacementOrderRequest),
         nameof(OrderBlockersRequest), nameof(OptionalEffectRequest), nameof(CommanderZoneChoiceRequest),
         nameof(SearchLibraryRequest), nameof(ArrangeLibraryTopRequest), nameof(AssignFoundCardsRequest),
-        nameof(DeclareAttackersRequest), nameof(DeclareBlockersRequest), nameof(ManaSourcesRequest));
+        nameof(DeclareAttackersRequest), nameof(DeclareBlockersRequest), nameof(ManaSourcesRequest),
+        nameof(EntryChoiceRequest));
 
     public static string ModeOf(DecisionRequest r) => r switch
     {
         MulliganRequest or PriorityActionRequest or ManaPaymentRequest or AbilityCostChoiceRequest
-            or AbilityManaPaymentRequest or ManaChoiceRequest or OptionalEffectRequest or CommanderZoneChoiceRequest => "choice",
+            or AbilityManaPaymentRequest or ManaChoiceRequest or OptionalEffectRequest or CommanderZoneChoiceRequest
+            or EntryChoiceRequest => "choice",
         BottomCardsRequest or DiscardRequest or TargetSelectionRequest or AbilityTargetsRequest
             or ChooseCopyTargetsRequest or SearchLibraryRequest => "select",
         TriggerOrderRequest or ReplacementOrderRequest or OrderBlockersRequest or ArrangeLibraryTopRequest
@@ -64,7 +66,7 @@ public static class Prompts
         r.Available.All(a => a.Type is PriorityActionType.Pass or PriorityActionType.ActivateManaAbility
                              || !(a.Payable || a.Affordable));
 
-    public static void Write(Utf8JsonWriter w, DecisionRequest r, PlayerView v, SortedSet<string> defs)
+    public static void Write(Utf8JsonWriter w, DecisionRequest r, PlayerView v, SortedSet<string> defs, Func<string, string?>? nameOf = null)
     {
         string mode = ModeOf(r);
         w.WriteStartObject();
@@ -100,6 +102,8 @@ public static class Prompts
                         w.WriteNumber("ability", a.AbilityIndex);
                         w.WriteBoolean("payable", a.Payable);
                         w.WriteBoolean("affordable", a.Affordable);
+                        // PlayerApi 1.3.0: the engine's sentence for an ability (never serialized; null when read back).
+                        if (a.Sentence != null) w.WriteString("sentence", a.Sentence);
                         // §4b: an ability used from your own hand (Channel, cycling) is labelled so on the page.
                         if (a.Type == PriorityActionType.ActivateAbility) w.WriteBoolean("fromHand", v.Self.Hand.Any(c => c.ObjectId == a.CardObjectId));
                         w.WriteStartArray("plan");
@@ -148,7 +152,17 @@ public static class Prompts
                 for (int i = 0; i < a.Options.Length; i++)
                 {
                     var o = a.Options[i];
-                    Opt(w, i, AllocationText(o));
+                    Opt(w, i, AllocationText(o, a.Cost));
+                }
+                break;
+            case ManaChoiceRequest m when IsCombinations(m):
+                // PlayerApi 1.2.0: mana in set combinations; OptionIndex picks one combination.
+                for (int i = 0; i < m.Combinations!.Value.Length; i++)
+                {
+                    w.WriteStartObject();
+                    w.WriteNumber("i", i);
+                    w.WriteString("label", ColorsText(m.Combinations.Value[i]));
+                    w.WriteEndObject();
                 }
                 break;
             case ManaChoiceRequest m:
@@ -160,6 +174,29 @@ public static class Prompts
                     w.WriteString("color", m.Options[i].ToString());
                     w.WriteEndObject();
                 }
+                break;
+            case EntryChoiceRequest e:
+                // PlayerApi 1.2.0 (614.12a): a reveal names a hand card of yours, a copy a permanent, a type or a colour
+                // a word. "None" last when AllowNone.
+                defs.Add(e.DefinitionId);
+                for (int i = 0; i < e.Options.Length; i++)
+                {
+                    w.WriteStartObject();
+                    w.WriteNumber("i", i);
+                    string opt = e.Options[i];
+                    string? def = null;
+                    if (e.EntryKind is "reveal" or "copy" && int.TryParse(opt, NumberStyles.Integer, CultureInfo.InvariantCulture, out int oid))
+                    {
+                        w.WriteNumber("oid", oid);
+                        def = e.EntryKind == "reveal"
+                            ? v.Self.Hand.FirstOrDefault(h => h.ObjectId == oid)?.DefinitionId
+                            : v.Battlefield.FirstOrDefault(b => b.ObjectId == oid)?.DefinitionId;
+                    }
+                    if (def != null) { defs.Add(def); w.WriteString("def", def); }
+                    else w.WriteString("label", opt);
+                    w.WriteEndObject();
+                }
+                if (e.AllowNone) Opt(w, e.Options.Length, "None");
                 break;
             case TriggerOrderRequest t:
                 for (int i = 0; i < t.TriggerIds.Length; i++) Opt(w, i, $"Trigger {i + 1}");
@@ -179,22 +216,26 @@ public static class Prompts
                 Opt(w, 1, "Leave it where it is going");
                 break;
             case SearchLibraryRequest s:
+                // PlayerApi 1.3.0: each eligible card's definition from CardDefinitions (same order as Cards). P2: these
+                // names reach only this seat's pending prompt (and the card facts the prompt names), never the log.
                 for (int i = 0; i < s.Eligible.Length; i++)
                 {
                     w.WriteStartObject();
                     w.WriteNumber("i", i);
                     w.WriteNumber("oid", s.Eligible[i]);
-                    w.WriteString("label", "Matching card " + (i + 1).ToString(CultureInfo.InvariantCulture));   // §4b
+                    string? def = DefOf(s.Cards, s.CardDefinitions, s.Eligible[i]);
+                    if (def != null) { defs.Add(def); w.WriteString("def", def); }
+                    else w.WriteString("label", "Card " + (i + 1).ToString(CultureInfo.InvariantCulture));   // read back from a log
                     w.WriteEndObject();
                 }
                 max = Math.Min(s.Max, s.Eligible.Length);
                 min = Math.Min(Math.Max(s.Min, 0), max.Value);
                 break;
             case ArrangeLibraryTopRequest a:
-                for (int i = 0; i < a.Cards.Length; i++) { w.WriteStartObject(); w.WriteNumber("i", i); w.WriteNumber("oid", a.Cards[i]); w.WriteEndObject(); }
+                FoundCards(w, a.Cards, a.CardDefinitions, defs);
                 break;
             case AssignFoundCardsRequest a:
-                for (int i = 0; i < a.Cards.Length; i++) { w.WriteStartObject(); w.WriteNumber("i", i); w.WriteNumber("oid", a.Cards[i]); w.WriteEndObject(); }
+                FoundCards(w, a.Cards, a.CardDefinitions, defs);
                 break;
             case DeclareAttackersRequest da:
                 for (int i = 0; i < da.LegalAttackers.Length; i++)
@@ -221,7 +262,7 @@ public static class Prompts
                     w.WriteNumber("oid", o.ObjectId);
                     var perm = v.Battlefield.FirstOrDefault(x => x.ObjectId == o.ObjectId);
                     if (perm != null) { defs.Add(perm.DefinitionId); w.WriteString("def", perm.DefinitionId); }
-                    w.WriteString("makes", PoolText(o.Produced));
+                    w.WriteString("makes", PoolText(o.Produced, nameOf));
                     HumanSeatView.WritePool(w, "produced", o.Produced);
                     w.WriteEndObject();
                 }
@@ -254,7 +295,9 @@ public static class Prompts
             case TargetSelectionRequest t: w.WriteString("def", t.DefinitionId); w.WriteString("targetType", t.TargetType); break;
             case AbilityTargetsRequest t:
                 w.WriteStartObject("source"); w.WriteNumber("oid", t.SourceObjectId); w.WriteEndObject();
-                w.WriteString("description", t.Description); break;
+                w.WriteString("description", t.Description);
+                if (t.Sentence != null) w.WriteString("sentence", t.Sentence);   // 1.3.0: heads the prompt
+                break;
             case ChooseCopyTargetsRequest t: w.WriteString("def", t.CopiedDefinitionId); break;
             case ManaPaymentRequest m: w.WriteString("def", m.DefinitionId); w.WriteString("cost", HumanSeatView.CostText(m.Cost)); break;
             case AbilityCostChoiceRequest c:
@@ -265,7 +308,14 @@ public static class Prompts
                 w.WriteString("cost", HumanSeatView.CostText(a.Cost)); break;
             case ManaChoiceRequest m:
                 w.WriteStartObject("source"); w.WriteNumber("oid", m.SourceObjectId); w.WriteEndObject();
-                w.WriteNumber("amount", m.Amount); break;
+                w.WriteNumber("amount", m.Amount);
+                w.WriteBoolean("combinations", IsCombinations(m)); break;
+            case EntryChoiceRequest e:
+                w.WriteNumber("entering", e.EntryObjectId);
+                w.WriteString("def", e.DefinitionId);
+                w.WriteString("entryKind", e.EntryKind);
+                w.WriteString("description", e.Description);
+                break;
             case TriggerOrderRequest t: w.WriteString("description", t.Description); break;
             case ReplacementOrderRequest rr: w.WriteString("description", rr.Description); break;
             case OrderBlockersRequest ob:
@@ -276,14 +326,15 @@ public static class Prompts
                 w.WriteString("rule", c.Rule); w.WriteString("description", c.Description); break;
             case SearchLibraryRequest s:
                 w.WriteString("purpose", s.Purpose); w.WriteNumber("libraryOwner", s.LibraryOwner);
-                w.WriteString("heading", SearchHeading(min ?? 0, max ?? 0));
+                w.WriteString("heading", SearchSentenceHeading(s.Sentence, min ?? 0, max ?? 0));
                 w.WriteBoolean("mayTakeNone", (min ?? 0) == 0);
+                w.WriteBoolean("named", s.Sentence != null);
                 break;
             case AssignFoundCardsRequest a: HumanSeatView.WriteStrings(w, "slots", a.Slots); break;
             case ManaSourcesRequest ms:
                 w.WriteString("cost", HumanSeatView.CostText(ms.Cost));
-                HumanSeatView.WritePool(w, "pool", ms.Pool);
-                w.WriteString("poolText", PoolText(ms.Pool));
+                HumanSeatView.WritePool(w, "pool", ms.Pool, defs);
+                w.WriteString("poolText", PoolText(ms.Pool, nameOf));
                 w.WriteStartArray("suggested");
                 foreach (var i in ms.Suggested) w.WriteNumberValue(i);
                 w.WriteEndArray();
@@ -367,21 +418,103 @@ public static class Prompts
         }
     }
 
-    /// <summary>A mana pool as symbols ({R}{R}{C}), "nothing" when empty. Display only.</summary>
-    internal static string PoolText(ManaPool p)
+    /// <summary>
+    /// A mana pool as symbols ({R}{R}{C}), "nothing" when empty; PlayerApi 1.2.0 tagged piles follow, each with where it
+    /// came from (<paramref name="nameOf"/> names the source's definition; null leaves the definition id). Display only.
+    /// </summary>
+    public static string PoolText(ManaPool p, Func<string, string?>? nameOf = null)
     {
         var sb = new System.Text.StringBuilder();
         void P(int n, string c) { for (int i = 0; i < n; i++) sb.Append('{').Append(c).Append('}'); }
         P(p.White, "W"); P(p.Blue, "U"); P(p.Black, "B"); P(p.Red, "R"); P(p.Green, "G"); P(p.Colorless, "C");
-        return sb.Length == 0 ? "nothing" : sb.ToString();
+        var piles = new List<string>();
+        if (!p.Tagged.IsDefaultOrEmpty)
+            foreach (var pile in p.Tagged) piles.Add(PileText(pile, nameOf));
+        if (sb.Length == 0 && piles.Count == 0) return "nothing";
+        if (piles.Count == 0) return sb.ToString();
+        return (sb.Length == 0 ? "" : sb + ", ") + string.Join(", ", piles);
     }
 
-    private static string AllocationText(ManaAllocation a)
+    /// <summary>One tagged pile: "{R}{R} from Fíli and Kíli, restricted".</summary>
+    public static string PileText(ManaPile pile, Func<string, string?>? nameOf)
     {
+        string mana = string.Concat(Enumerable.Repeat("{" + Letter(pile.Color) + "}", pile.Count));
+        string from = nameOf?.Invoke(pile.SourceDefinitionId) ?? pile.SourceDefinitionId;
+        return mana + " from " + from + (pile.Restricted ? ", restricted" : "");
+    }
+
+    public static string Letter(ManaColor c) => c switch
+    {
+        ManaColor.White => "W", ManaColor.Blue => "U", ManaColor.Black => "B", ManaColor.Red => "R", ManaColor.Green => "G", _ => "C",
+    };
+
+    /// <summary>A combination of mana as symbols, in the engine's order: "{R}{W}".</summary>
+    public static string ColorsText(ImmutableArray<ManaColor> cs) =>
+        cs.IsDefaultOrEmpty ? "nothing" : string.Concat(cs.Select(c => "{" + Letter(c) + "}"));
+
+    /// <summary>PlayerApi 1.2.0: a mana choice that lists combinations instead of colours.</summary>
+    public static bool IsCombinations(ManaChoiceRequest m) =>
+        m.Options.IsDefaultOrEmpty && m.Combinations is { IsDefault: false };
+
+    /// <summary>
+    /// An allocation's button. PlayerApi 1.2.0: ByRule (the engine pays by its default rule; all counts zero) is "Pay
+    /// automatically", not "Pay nothing"; HybridAs names the half that pays each hybrid symbol of <paramref name="cost"/>,
+    /// in the cost's order: "{R/W} paid with {R}".
+    /// </summary>
+    public static string AllocationText(ManaAllocation a, ManaCost? cost = null)
+    {
+        if (a.ByRule) return "Pay automatically";
         var parts = new List<string>();
         void P(int n, string c) { if (n > 0) parts.Add(string.Concat(Enumerable.Repeat("{" + c + "}", n))); }
         P(a.White, "W"); P(a.Blue, "U"); P(a.Black, "B"); P(a.Red, "R"); P(a.Green, "G"); P(a.Colorless, "C");
-        return parts.Count == 0 ? "Pay nothing" : "Pay with " + string.Concat(parts);
+        string text = parts.Count == 0 ? "Pay nothing" : "Pay with " + string.Concat(parts);
+        if (!a.HybridAs.IsDefaultOrEmpty)
+        {
+            var syms = cost?.HybridSymbols;
+            var halves = new List<string>();
+            for (int i = 0; i < a.HybridAs.Length; i++)
+            {
+                string half = Braced(a.HybridAs[i]);
+                halves.Add(syms != null && i < syms.Count ? Braced(syms[i].Item1) + " paid with " + half : "hybrid paid with " + half);
+            }
+            text = (parts.Count == 0 ? "Pay" : text) + " (" + string.Join(", ", halves) + ")";
+        }
+        return text;
+    }
+
+    /// <summary>A symbol in braces, whether or not the engine wrote them: "R/W" and "{R/W}" both give "{R/W}".</summary>
+    internal static string Braced(string sym) => sym.StartsWith('{') ? sym : "{" + sym + "}";
+
+    /// <summary>
+    /// The search prompt's heading (PlayerApi 1.3.0): the engine's sentence when it has one, followed by "You may take
+    /// none." when none is required and the sentence does not already say "up to"; else §4b's own heading.
+    /// </summary>
+    public static string SearchSentenceHeading(string? sentence, int min, int max)
+    {
+        if (string.IsNullOrEmpty(sentence)) return SearchHeading(min, max);
+        bool saysIt = sentence.Contains("up to", StringComparison.OrdinalIgnoreCase) || sentence.Contains("you may", StringComparison.OrdinalIgnoreCase);
+        return min == 0 && !saysIt ? sentence.TrimEnd() + " You may take none." : sentence;
+    }
+
+    private static string? DefOf(ImmutableArray<int> cards, ImmutableArray<string> defs, int oid)
+    {
+        if (defs.IsDefaultOrEmpty || cards.IsDefault) return null;
+        int k = cards.IndexOf(oid);
+        return k >= 0 && k < defs.Length ? defs[k] : null;
+    }
+
+    /// <summary>Arrange and assign (1.3.0): each found card with its definition when the request names it.</summary>
+    private static void FoundCards(Utf8JsonWriter w, ImmutableArray<int> cards, ImmutableArray<string> cardDefs, SortedSet<string> defs)
+    {
+        for (int i = 0; i < cards.Length; i++)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("i", i);
+            w.WriteNumber("oid", cards[i]);
+            string? def = !cardDefs.IsDefaultOrEmpty && i < cardDefs.Length ? cardDefs[i] : null;
+            if (def != null) { defs.Add(def); w.WriteString("def", def); }
+            w.WriteEndObject();
+        }
     }
 
     // ------------------------------------------------------------------ answers
@@ -420,6 +553,7 @@ public static class Prompts
             case AbilityCostChoiceRequest: return new AbilityCostChoiceResponse(id, p, pick[0]);
             case AbilityManaPaymentRequest: return new AbilityManaPaymentResponse(id, p, pick[0]);
             case ManaChoiceRequest: return new ManaChoiceResponse(id, p, pick[0]);
+            case EntryChoiceRequest e: return new EntryChoiceResponse(id, p, pick[0] < e.Options.Length ? e.Options[pick[0]] : RandomTable.NoneChoice);
             case TriggerOrderRequest t: return new TriggerOrderResponse(id, p, pick.Select(i => t.TriggerIds[i]).ToImmutableArray());
             case ReplacementOrderRequest rr: return new ReplacementOrderResponse(id, p, pick.Select(i => rr.CandidateReplacementIds[i]).ToImmutableArray());
             case OrderBlockersRequest ob: return new OrderBlockersResponse(id, p, pick.Select(i => ob.BlockerIds[i]).ToImmutableArray());
@@ -476,7 +610,8 @@ public static class Prompts
         ManaPaymentRequest => 1,
         AbilityCostChoiceRequest c => c.Options.Length,
         AbilityManaPaymentRequest a => a.Options.Length,
-        ManaChoiceRequest m => m.Options.Length,
+        ManaChoiceRequest m => RandomTable.ChoiceCount(m),
+        EntryChoiceRequest e => e.Options.Length + (e.AllowNone ? 1 : 0),
         TriggerOrderRequest t => t.TriggerIds.Length,
         ReplacementOrderRequest rr => rr.CandidateReplacementIds.Length,
         OrderBlockersRequest ob => ob.BlockerIds.Length,

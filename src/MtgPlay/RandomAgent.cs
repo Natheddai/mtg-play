@@ -73,7 +73,16 @@ public abstract class RandomTable : IAgent
                 return new AbilityManaPaymentResponse(id, p, rng.NextInt(r.Options.Length));
 
             case ManaChoiceRequest r:
-                return new ManaChoiceResponse(id, p, rng.NextInt(r.Options.Length));
+                // Draws: one NextInt over the listed options, or, for a set of combinations (PlayerApi 1.2.0: Options
+                // empty, OptionIndex picks one combination), one NextInt over Combinations.
+                return new ManaChoiceResponse(id, p, rng.NextInt(ChoiceCount(r)));
+
+            case EntryChoiceRequest r:
+            {
+                // PlayerApi 1.2.0 (614.12a): draws: one NextInt over Options, plus one slot for "none" when AllowNone.
+                int k = rng.NextInt(r.Options.Length + (r.AllowNone ? 1 : 0));
+                return new EntryChoiceResponse(id, p, k < r.Options.Length ? r.Options[k] : NoneChoice);
+            }
 
             case TriggerOrderRequest r:
                 // Draws: Permutation (n-1 draws).
@@ -154,6 +163,13 @@ public abstract class RandomTable : IAgent
         }
     }
 
+    /// <summary>The answer to an <see cref="EntryChoiceRequest"/> that chooses nothing (its AllowNone slot).</summary>
+    public const string NoneChoice = "none";
+
+    /// <summary>How many answers a mana choice lists: its colours, or its combinations when it lists no colour.</summary>
+    public static int ChoiceCount(ManaChoiceRequest r) =>
+        r.Options.IsDefaultOrEmpty && r.Combinations is { IsDefault: false } c ? c.Length : r.Options.Length;
+
     private static Target PickTarget(ImmutableArray<TargetOption> options, SplitMix64 rng)
     {
         var o = options[rng.NextInt(options.Length)];
@@ -212,7 +228,7 @@ public sealed class RandomAgent : RandomTable
 {
     public const string AgentName = "random-1";
     public override string Name => AgentName;
-    public override string Version => "1.0.4";
+    public override string Version => "1.1.0";
 
     protected override DecisionResponse Priority(PriorityActionRequest r, AgentContext ctx)
     {

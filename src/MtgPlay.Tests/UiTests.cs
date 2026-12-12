@@ -317,6 +317,7 @@ public static partial class Program
     {
         private readonly Random2Agent _inner = new();
         private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _modes;
+        public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Forms = new();
         public KindProbe(System.Collections.Concurrent.ConcurrentDictionary<string, string> modes) { _modes = modes; }
         public string Name => Random2Agent.AgentName;
         public string Version => _inner.Version;
@@ -324,6 +325,16 @@ public static partial class Program
         public DecisionResponse Decide(DecisionRequest r, AgentContext c)
         {
             string kind = r.GetType().Name;
+            // 0.1.11 (ruling PLAY-2026-12-12-repin-0.3.39 §3): which of §2's new forms the pinned decks reach.
+            if (r is EntryChoiceRequest) Forms.TryAdd("entry choice", kind);
+            if (r is ManaChoiceRequest mc && Prompts.IsCombinations(mc)) Forms.TryAdd("mana combinations", kind);
+            if (r is AbilityManaPaymentRequest am && am.Options.Any(o => o.ByRule || !o.HybridAs.IsDefaultOrEmpty)) Forms.TryAdd("ByRule or HybridAs allocation", kind);
+            if (r is ManaPaymentRequest mp && !string.IsNullOrEmpty(mp.Cost.Hybrid)) Forms.TryAdd("hybrid cost", kind);
+            if (r is SearchLibraryRequest sl && sl.Sentence != null && !sl.CardDefinitions.IsDefaultOrEmpty) Forms.TryAdd("named search", kind);
+            var me = c.Me.View();
+            if (!me.Self.ManaPool.Tagged.IsDefaultOrEmpty) Forms.TryAdd("tagged mana piles", kind);
+            if (me.Battlefield.Any(x => x.Chosen != null)) Forms.TryAdd("chosen type or colour", kind);
+            if (me.Battlefield.Any(x => x.Transformed)) Forms.TryAdd("back face up", kind);
             if (!_modes.ContainsKey(kind))
             {
                 // The page's own state writer, on this seat's handle (P2), as the page would receive it.
@@ -352,6 +363,8 @@ public static partial class Program
         });
         var list = modes.OrderBy(k => k.Key, StringComparer.Ordinal).ToList();
         Console.WriteLine("  request kinds met: " + string.Join(", ", list.Select(k => $"{k.Key}={k.Value}")));
+        string[] forms = { "entry choice", "mana combinations", "ByRule or HybridAs allocation", "hybrid cost", "tagged mana piles", "chosen type or colour", "back face up", "named search" };
+        Console.WriteLine("  §2 forms met: " + string.Join(", ", forms.Where(KindProbe.Forms.ContainsKey)) + "; never met: " + string.Join(", ", forms.Where(f => !KindProbe.Forms.ContainsKey(f))));
         foreach (var (kind, mode) in list)
         {
             Assert(mode != "unsupported", $"{kind} has no page form");
