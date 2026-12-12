@@ -52,7 +52,8 @@ public abstract class RandomTable : IAgent
                 return Priority(r, ctx);
 
             case TargetSelectionRequest r:
-                // Draws: one NextInt(options).
+                // Draws: one NextInt over the options, or over those without a ward cost when the request lists both
+                // (1.2.0, ruling PLAY-2026-12-12-repin-0.3.39 §6 item 4).
                 return new TargetSelectionResponse(id, p, ImmutableArray.Create(PickTarget(r.Options, rng)));
 
             case AbilityTargetsRequest r:
@@ -172,8 +173,72 @@ public abstract class RandomTable : IAgent
 
     private static Target PickTarget(ImmutableArray<TargetOption> options, SplitMix64 rng)
     {
-        var o = options[rng.NextInt(options.Length)];
+        var pool = Preferred(options);
+        var o = pool[rng.NextInt(pool.Count)];
         return new Target(o.Type, o.Id);
+    }
+
+    /// <summary>
+    /// 1.2.0 (§6 item 4): the options without a ward cost (TargetOption.WardCost null) when the request lists both kinds,
+    /// else every option. A ward cost the agent may not pay is how a target gets refused, so it tries the others first.
+    /// With no warded option (no card in the pinned decks has ward) this is the whole list and the draws are 1.1.0's.
+    /// </summary>
+    private static List<TargetOption> Preferred(ImmutableArray<TargetOption> options)
+    {
+        var free = options.Where(o => o.WardCost == null).ToList();
+        return free.Count > 0 && free.Count < options.Length ? free : options.ToList();
+    }
+
+    // The refused-target follow-up (1.2.0): the request it belongs to and the option indices still to try, in order.
+    private int _retryRequest = -1;
+    private readonly Queue<int> _retryOrder = new();
+
+    private static ImmutableArray<TargetOption> TargetOptions(DecisionRequest r) => r switch
+    {
+        TargetSelectionRequest t => t.Options,
+        AbilityTargetsRequest a => a.Options,
+        _ => default,
+    };
+
+    private static Target? FirstTarget(DecisionResponse x) => x switch
+    {
+        TargetSelectionResponse t when !t.Targets.IsDefaultOrEmpty => t.Targets[0],
+        AbilityTargetsResponse a when !a.Targets.IsDefaultOrEmpty => a.Targets[0],
+        _ => null,
+    };
+
+    /// <summary>
+    /// 1.2.0 (ruling PLAY-2026-12-12-repin-0.3.39 §6 item 4, engine 0.3.40 refuses a target that makes the cast
+    /// unpayable): after a refused target answer, the other options are tried in random order (draws, on the first
+    /// refusal only: Permutation over the other options, then those without a ward cost moved first, order kept); once
+    /// every option is refused, a cancelable request gets a CancelResponse (PlayerApi 1.4.0, 734.1) and any other one
+    /// no follow-up (P5: agentError).
+    /// </summary>
+    private DecisionResponse? TargetFollowUp(DecisionRequest r, DecisionResponse rejected, int attempt, SplitMix64 rng)
+    {
+        var options = TargetOptions(r);
+        if (options.IsDefaultOrEmpty) return null;
+        if (attempt == 1 || _retryRequest != r.RequestId)
+        {
+            _retryRequest = r.RequestId;
+            _retryOrder.Clear();
+            var refused = FirstTarget(rejected);
+            var others = Enumerable.Range(0, options.Length)
+                .Where(i => refused is not Target t || options[i].Type != t.Type || options[i].Id != t.Id).ToList();
+            var order = rng.Permutation(others);
+            foreach (var i in order.Where(i => options[i].WardCost == null)) _retryOrder.Enqueue(i);
+            foreach (var i in order.Where(i => options[i].WardCost != null)) _retryOrder.Enqueue(i);
+        }
+        if (_retryOrder.Count == 0)
+        {
+            _retryRequest = -1;
+            return r.Cancelable ? new CancelResponse(r.RequestId, r.PlayerIndex) : null;
+        }
+        var o = options[_retryOrder.Dequeue()];
+        var pick = ImmutableArray.Create(new Target(o.Type, o.Id));
+        return r is TargetSelectionRequest
+            ? new TargetSelectionResponse(r.RequestId, r.PlayerIndex, pick)
+            : new AbilityTargetsResponse(r.RequestId, r.PlayerIndex, pick);
     }
 
     /// <summary>
@@ -197,7 +262,10 @@ public abstract class RandomTable : IAgent
 
     public DecisionResponse? FollowUp(DecisionRequest request, DecisionResponse rejected, string reason, int attempt, AgentContext ctx)
     {
-        // Only the menace rule of DeclareBlockers has a follow-up. Attempts 1..5: add one more blocker to a
+        if (request is TargetSelectionRequest or AbilityTargetsRequest
+            && rejected is TargetSelectionResponse or AbilityTargetsResponse)
+            return TargetFollowUp(request, rejected, attempt, ctx.Rng);
+        // The menace rule of DeclareBlockers (and, 1.2.0, the refused target above). Attempts 1..5: add one more blocker to a
         // lone-blocked menace attacker (draws: NextInt(such attackers), then NextInt(free blockers that can block
         // it)); if none can be added, or after 5 attempts, submit no blocks.
         if (request is not DeclareBlockersRequest r || rejected is not DeclareBlockersResponse prev) return null;
@@ -228,7 +296,7 @@ public sealed class RandomAgent : RandomTable
 {
     public const string AgentName = "random-1";
     public override string Name => AgentName;
-    public override string Version => "1.1.0";
+    public override string Version => "1.2.0";
 
     protected override DecisionResponse Priority(PriorityActionRequest r, AgentContext ctx)
     {

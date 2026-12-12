@@ -27,12 +27,15 @@ namespace MtgPlay;
 /// 1.1.0 (ruling PLAY-2026-12-12-repin-0.3.39 §2): a ManaChoiceRequest that lists Combinations (PlayerApi 1.2.0) is not
 /// answered from a plan step's colour: the table draws once over the combinations, as random-1; the rest of the plan is
 /// kept. An EntryChoiceRequest is answered by the table (one draw over Options, plus "none" when AllowNone).
+/// 1.2.0 (ruling PLAY-2026-12-12-repin-0.3.39 §6 item 4): as random-1 1.2.0, a refused target is followed by the other
+/// options in random order, then a CancelResponse; a target without a ward cost is preferred. A plan can now include a
+/// Treasure (PlayerApi 1.4.0: ManaStep.Sacrifices), followed like any other step.
 /// </summary>
 public sealed class Random2Agent : RandomTable
 {
     public const string AgentName = "random-2";
     public override string Name => AgentName;
-    public override string Version => "1.1.0";
+    public override string Version => "1.2.0";
 
     // The plan being followed: the remaining priority actions (steps, then the chosen action), the step whose mana
     // choice may come next, and the priority window (turn, step) it belongs to.

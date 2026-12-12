@@ -52,6 +52,7 @@ jobs:
             out/golden-got.jsonl
             out/golden2-got.jsonl
             out/human-scripted.jsonl
+            out/treasure-page.jsonl
       - name: publish the human seat's page (Windows)
         if: runner.os == 'Windows'
         run: |
@@ -84,4 +85,9 @@ jobs:
         run: |
           sha256sum runs/run-Linux/human-scripted.jsonl runs/run-Windows/human-scripted.jsonl
           cmp runs/run-Linux/human-scripted.jsonl runs/run-Windows/human-scripted.jsonl
+          echo "identical"
+      - name: treasure-page.jsonl byte-identical on Windows and Linux (P3, the Treasure acceptance game)
+        run: |
+          sha256sum runs/run-Linux/treasure-page.jsonl runs/run-Windows/treasure-page.jsonl
+          cmp runs/run-Linux/treasure-page.jsonl runs/run-Windows/treasure-page.jsonl
           echo "identical"

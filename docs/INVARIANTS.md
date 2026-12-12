@@ -70,7 +70,11 @@ The runner submits each answer once. If the engine rejects it, the runner never 
 seat's `rejections` counter goes up, the record's `agentError` keeps the seat and the first rejection reason, and the
 game ends `endedBy: "agentError"`. The one exception is a follow-up the agent's own written decision rule defines
 (random-1's menace rule on blocks: up to 5 added blockers, then no blocks), which is part of that one decision and
-lives in the agent (`IAgent.FollowUp`), not the runner. A request kind an agent has no rule for ends the game
+lives in the agent (`IAgent.FollowUp`), not the runner. Since play 0.1.12 (ruling PLAY-2026-12-12-repin-0.3.39 §6
+item 4, engine 0.3.40) random-1 and random-2 have a second one: when the engine refuses a target, the agent tries the
+request's other targets in random order (no-ward targets first), and when none is left it backs out with a
+`CancelResponse` if the request is cancelable; otherwise there is no follow-up and P5 holds as written. The runner
+counts these per seat (`targetRetries`, `cancels` in `summary.json`), never as rejections or in the record. A request kind an agent has no rule for ends the game
 `agentError` with the kind's name; agents never guess. Any `agentError` makes the run exit non-zero.
 
 **The human seat** (ruling PLAY-2026-12-05-human-seat-interface): a person's illegal click is not an agent bug. If the
@@ -82,7 +86,9 @@ written above.
 
 Tests: `P5 runner: an illegal answer ends the game agentError and is counted` · `P5 runner: an unknown request kind
 ends the game agentError naming the kind` · `random-1: a request kind it has no rule for fails by name` ·
-`random-1: menace follow-up edges` · `P5 ui: a rejected human answer shows the engine's reason, is counted, and the
+`random-1: menace follow-up edges` · `§6.4 refused target: random-1 and random-2 try the other targets in random order
+(no-ward first), then cancel; not cancelable: no follow-up (P5); ward preferred on the first pick` · `§6.4 refused
+target, runner: retries and cancels are counted per seat for the run summary, never as rejections or in the record` · `P5 ui: a rejected human answer shows the engine's reason, is counted, and the
 request is asked again` · `P5 random-2: 100 games, every seat 0 rejections, every game replays, no mana
 ability outside a plan; P=1 equals P=4` (the random-1 proof against play 0.1.1's records was retired at 0.1.6: the
 engine's games changed, CR 103.8c and 601.2g).

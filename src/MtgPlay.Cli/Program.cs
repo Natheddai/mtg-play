@@ -79,6 +79,15 @@ public static class Program
         foreach (var r in results)
             for (int s = 0; s < r.SeatAgents.Length; s++)
                 rejByAgent[r.SeatAgents[s]] = (rejByAgent.TryGetValue(r.SeatAgents[s], out var c) ? c : 0) + r.Rejections[s];
+        // play-summary/3 (0.1.12, §6 item 4): refused targets followed by another target, and cancels, per agent.
+        var retryByAgent = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        var cancelByAgent = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        foreach (var r in results)
+            for (int s = 0; s < r.SeatAgents.Length; s++)
+            {
+                retryByAgent[r.SeatAgents[s]] = (retryByAgent.TryGetValue(r.SeatAgents[s], out var c) ? c : 0) + (s < r.TargetRetries.Length ? r.TargetRetries[s] : 0);
+                cancelByAgent[r.SeatAgents[s]] = (cancelByAgent.TryGetValue(r.SeatAgents[s], out var k) ? k : 0) + (s < r.Cancels.Length ? r.Cancels[s] : 0);
+            }
 
         // Game length in turns per player: the record's `turns` divided by the seats, rounded up. Nearest-rank
         // percentiles (integers, no interpolation) over every game, capped ones included.
@@ -90,6 +99,7 @@ public static class Program
         Console.WriteLine($"games {results.Length}  endedBy {string.Join(" ", ended.Select(x => $"{x.Key}={x.Value}"))}");
         Console.WriteLine($"game length (turns per player) median {median}  p95 {p95}  past {SlowLine}: {slow} of {results.Length}");
         Console.WriteLine($"replay failures {replayFailures}  rejections {string.Join(" ", rejByAgent.Select(x => $"{x.Key}={x.Value}"))}");
+        Console.WriteLine($"refused targets retried {string.Join(" ", retryByAgent.Select(x => $"{x.Key}={x.Value}"))}  cancels {string.Join(" ", cancelByAgent.Select(x => $"{x.Key}={x.Value}"))}");
         foreach (var r in results.Where(r => r.AgentError != null).Take(10)) Console.WriteLine($"agentError seed {r.Seed}: {r.AgentError}");
         foreach (var r in results.Where(r => !r.ReplayOk).Take(10)) Console.WriteLine($"replay mismatch seed {r.Seed}: {r.ReplayDifference}");
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
@@ -102,7 +112,7 @@ public static class Program
             using (var w = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true }))
             {
                 w.WriteStartObject();
-                w.WriteString("schema", "play-summary/2");
+                w.WriteString("schema", "play-summary/3");
                 w.WriteNumber("games", results.Length);
                 w.WriteNumber("seed", o.Seed);
                 w.WriteString("seats", string.Join(",", o.Seats));
@@ -122,6 +132,12 @@ public static class Program
                 w.WriteNumber("agentErrors", ended["agentError"]);
                 w.WriteStartObject("rejections");
                 foreach (var x in rejByAgent) w.WriteNumber(x.Key, x.Value);
+                w.WriteEndObject();
+                w.WriteStartObject("targetRetries");
+                foreach (var x in retryByAgent) w.WriteNumber(x.Key, x.Value);
+                w.WriteEndObject();
+                w.WriteStartObject("cancels");
+                foreach (var x in cancelByAgent) w.WriteNumber(x.Key, x.Value);
                 w.WriteEndObject();
                 w.WriteString("recordsSha256", sha);
                 w.WriteNumber("wallSeconds", Math.Round(secs, 3));

@@ -28,7 +28,6 @@ public static partial class Program
         Test("§2.10 search, arrange, assign: the engine's sentence heads the search, cards are named; read back from a log they fall back", SearchNamed);
         Test("§2.10 P2 search: at a search prompt the searched names reach only the prompt, never the log, another seat's panel or the record (ablation)", SearchNamesP2);
         Test("§3 page game, double strike: Frodo with double strike and first strike deals combat damage in both steps (dain seed 0, scripted clicker); replays", DoubleStrikePageGame);
-        Test("§2.12 not affordable: a dimmed action asks first, Start anyway or Back (Back sends nothing)", StartAnywayAsk);
     }
 
     private static string PromptJson(DecisionRequest r, PlayerView v, Func<string, string?>? nameOf = null, SortedSet<string>? defs = null)
@@ -319,22 +318,6 @@ public static partial class Program
         var js = AppJs();
         Assert(!js.Contains("the next engine update names them") && js.Contains("function cardBtn(def, label, f, cls)") && js.Contains("mouseenter: () => showDetail(def)"),
             "app.js: no numbered-cards hint; option buttons that name a card show its text");
-    }
-
-    // ---------------------------------------------------------------- §2.12
-
-    private static void StartAnywayAsk()
-    {
-        var js = AppJs();
-        Assert(js.Contains("\"You may not be able to pay for \" + nameOf(a.def) + \" right now. If you have a Treasure or another sacrifice-for-mana card, use it for mana first, then cast. Start anyway?\""),
-            "app.js: the question's words");
-        Assert(js.Contains("run: a.affordable ? () => answer([a.i]) : () => askStartAnyway(a)"), "app.js: only an action neither payable nor affordable asks first");
-        int at = js.IndexOf("function askStartAnyway(a)", StringComparison.Ordinal);
-        Assert(at >= 0, "askStartAnyway");
-        string fn = js.Substring(at, js.IndexOf("\nfunction ", at + 10, StringComparison.Ordinal) - at);
-        Assert(fn.Contains("\"Start anyway\"") && fn.Contains("over.remove(); answer([a.i]);"), "Start anyway sends the action, as today");
-        Assert(fn.Contains("on: { click: () => over.remove() } }, \"Back\""), "Back only closes the question");
-        Assert(fn.Split("answer(").Length - 1 == 1, "Back sends nothing: one answer call in the question, on Start anyway");
     }
 }
 

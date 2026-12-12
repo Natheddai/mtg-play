@@ -38,6 +38,12 @@ public sealed class GameResult
     public required int Seats { get; init; }
     public required bool ReplayOk { get; init; }
     public required int[] Rejections { get; init; }
+    /// <summary>
+    /// Per seat (play 0.1.12, ruling PLAY-2026-12-12-repin-0.3.39 §6 item 4): refused target answers an agent followed
+    /// with another target, and cancels it sent once every target was refused. Run summary only, never the record.
+    /// </summary>
+    public int[] TargetRetries { get; init; } = Array.Empty<int>();
+    public int[] Cancels { get; init; } = Array.Empty<int>();
     public required string[] SeatAgents { get; init; }
     public string? AgentError { get; init; }
     public string? ReplayDifference { get; init; }
@@ -124,6 +130,8 @@ public static class Runner
         private readonly AgentContext[] _ctxs;
         private readonly int _n, _turnLimit, _stepCap, _eventCap;
         private readonly int[] _rejections;
+        private readonly int[] _targetRetries;
+        private readonly int[] _cancels;
         private string? _endedBy;
         private int? _errorSeat;
         private string? _errorReason;
@@ -163,6 +171,8 @@ public static class Runner
             _stepCap = o.StepCap(_n);
             _eventCap = o.EventCap(_n);
             _rejections = new int[_n];
+            _targetRetries = new int[_n];
+            _cancels = new int[_n];
         }
 
         public bool IsExternal(int seat) => _agents[seat] is HumanAgent;
@@ -216,6 +226,12 @@ public static class Runner
                         _endedBy = "agentError"; _errorSeat = seat; _errorReason = $"rejected {req.Kind}: {reason}";
                         break;
                     }
+                    // §6 item 4: a refused target the agent's own rule follows up is counted for the run summary.
+                    if (resp is TargetSelectionResponse or AbilityTargetsResponse)
+                    {
+                        if (next is CancelResponse) _cancels[seat]++;
+                        else if (next is TargetSelectionResponse or AbilityTargetsResponse) _targetRetries[seat]++;
+                    }
                     resp = next;
                     result = _ctxs[seat].Me.Submit(resp);
                 }
@@ -267,6 +283,7 @@ public static class Runner
             return new GameResult
             {
                 Seed = GameSeed, RecordLine = line, EndedBy = _endedBy, ReplayOk = replayOk, Rejections = _rejections.ToArray(),
+                TargetRetries = _targetRetries.ToArray(), Cancels = _cancels.ToArray(),
                 Turns = stats.Turns, Seats = _n, ReplayDifference = replay.FirstDifference,
                 SeatAgents = _agents.Select(a => a.Name).ToArray(),
                 AgentError = _errorReason == null ? null : $"seat {_errorSeat}: {_errorReason}",
