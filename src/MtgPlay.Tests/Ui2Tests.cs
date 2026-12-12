@@ -22,6 +22,7 @@ public static partial class Program
         Test("§2 log: each kind of line, from two views of the same seat, with its exact text", UiLogKinds);
         Test("§6 P2 log: the log is byte-identical when seat 1's library order differs, through turn 4, and names no object id (ablation)", UiLogNonInterference);
         Test("§6 log: which kinds of line the pinned decks reach in the scripted games", UiLogReached);
+        Test("§3 ui: the combat panel's data (an attack and a block) and a graveyard card's text reach the page", UiCombatAndGraveyard);
         Test("§4 ui: commander damage your commander dealt shows on that opponent's panel (a game where it attacks)", UiCommanderDamageDealt);
         Test("§4b ui: the search heading, Take none, the matching-card labels and the hand label", UiSearchWording);
     }
@@ -368,6 +369,48 @@ public static partial class Program
             Console.WriteLine(reached.TryGetValue(t, out var ex) ? $"  reached {t}: {ex}" : $"  not reached {t}");
         foreach (var t in new[] { "turn", "step", "stack-put", "stack-leave", "draw", "draw-own", "life", "attack", "game-over" })
             Assert(reached.ContainsKey(t), $"the scripted games reach '{t}'");
+    }
+
+    // ---------------------------------------------------------------- §3 combat panel and graveyard text
+
+    private static void UiCombatAndGraveyard()
+    {
+        // Frodo, seed 0, the scripted clicker: seats 1-3 attack and block each other (found by the log reach test).
+        string[] combat = { "BeginningOfCombat", "DeclareAttackers", "DeclareBlockers", "FirstStrikeDamage", "CombatDamage", "EndOfCombat" };
+        string? seen = null;
+        using var ui = new Ui(UiOpts());
+        var (final, rejected) = PlayWith(ui, "frodo", 0, (prompt, view) =>
+        {
+            if (seen == null && combat.Contains(view.GetProperty("step").GetString()))
+            {
+                var bf = view.GetProperty("battlefield").EnumerateArray().ToList();
+                var cards = view.GetProperty("cards");
+                foreach (var b in bf)
+                    foreach (var x in b.GetProperty("blocking").EnumerateArray())
+                    {
+                        var a = bf.FirstOrDefault(p => p.GetProperty("oid").GetInt32() == x.GetProperty("oid").GetInt32());
+                        if (a.ValueKind != JsonValueKind.Object || a.GetProperty("attacking").ValueKind != JsonValueKind.Number) continue;
+                        string Name(JsonElement p) => cards.GetProperty(p.GetProperty("def").GetString()!).GetProperty("name").GetString()!;
+                        seen = $"{Name(a)} attacks seat {a.GetProperty("attacking").GetInt32() + 1}: blocked by {Name(b)}";
+                    }
+            }
+            return Prompts.FirstOption(prompt);
+        });
+        Assert(seen != null, "a combat step with an attacker and its blocker reaches the page's view");
+        Console.WriteLine("  combat panel data, frodo seed 0: " + seen);
+        var v = final.GetProperty("view");
+        var facts = v.GetProperty("cards");
+        var grave = v.GetProperty("seats").EnumerateArray().SelectMany(s => s.GetProperty("graveyard").EnumerateArray())
+            .Select(c => c.GetProperty("def").GetString()!).Distinct().ToList();
+        Assert(grave.Count > 0, "the game ends with cards in a graveyard");
+        Assert(grave.All(d => facts.TryGetProperty(d, out var f) && f.GetProperty("name").GetString()!.Length > 0), "every graveyard card has its facts on the page");
+        var withText = grave.FirstOrDefault(d => facts.GetProperty(d).GetProperty("text").GetString() is string t && t.Length > 0);
+        Assert(withText != null, "a graveyard card with rules text");
+        Console.WriteLine($"  graveyard card text, frodo seed 0: {facts.GetProperty(withText!).GetProperty("name").GetString()}: {facts.GetProperty(withText!).GetProperty("text").GetString()!.Split('\n')[0]}");
+        Assert(rejected == 0 && final.GetProperty("game").GetProperty("end").GetProperty("replayOk").GetBoolean(), "the game replays from its log (P4), 0 rejections");
+        var js = File.ReadAllText(Path.Combine(Root, "src", "MtgPlay.Ui", "wwwroot", "app.js"));
+        Assert(js.Contains("\": blocked by \"") && js.Contains("\": not blocked\"") && js.Contains("\"Click a card to read it.\"") && js.Contains("showList(deckOf(s.seat)"),
+            "app.js: the combat panel's blocked / not blocked lines and the clickable graveyard list");
     }
 
     // ---------------------------------------------------------------- §4 commander damage dealt
