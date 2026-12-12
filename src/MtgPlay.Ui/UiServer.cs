@@ -12,7 +12,7 @@ using MtgEngine;
 
 namespace MtgPlay.Ui;
 
-public sealed class UiOptions
+public sealed record UiOptions
 {
     /// <summary>0 = any free port (tests).</summary>
     public int Port { get; init; } = 5170;
@@ -23,7 +23,15 @@ public sealed class UiOptions
     public Func<Runner.Setup, Runner.Setup>? SetupTransform { get; init; }
     /// <summary>Test only, runner side: a value added to /api/state under "debug" (the ablation of the P2 test).</summary>
     public Func<Runner.Session, object?>? DebugExtra { get; init; }
+    /// <summary>Test only, runner side: a line added to the game log whenever its value changes (the ablation of the log's P2 test).</summary>
+    public Func<Runner.Session, string?>? DebugLogLine { get; init; }
+    /// <summary>Test only: switches one request check off (the ablations of the cross-site tests). Never set by the program.</summary>
+    public RequestCheck SkipCheck { get; init; } = RequestCheck.None;
 }
+
+/// <summary>The three request checks (ruling PLAY-2026-12-12-ui-slice2 §1, UI-1 review finding 1).</summary>
+[Flags]
+public enum RequestCheck { None = 0, Host = 1, Origin = 2, ContentType = 4 }
 
 /// <summary>
 /// The human seat's host (ruling PLAY-2026-12-05-ui-slice1 §1-2). Owns one game at a time: a <see cref="Runner.Session"/>
@@ -42,6 +50,7 @@ public sealed class UiServer : IAsyncDisposable
     private readonly object _lock = new();
     private WebApplication? _app;
     private Runner.Session? _game;
+    private GameLog? _log;
     private string _deck = DefaultDeck;
     private int _gameId;
     private string? _lastRejection;
@@ -66,6 +75,20 @@ public sealed class UiServer : IAsyncDisposable
         builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, _o.Port));
         var app = builder.Build();
 
+        // Cross-site gap (UI-1 review finding 1): only this page, at this address, may talk to the server.
+        app.Use(async (ctx, next) =>
+        {
+            var (status, why) = Check(ctx.Request);
+            if (status != 0)
+            {
+                ctx.Response.StatusCode = status;
+                ctx.Response.ContentType = "text/plain; charset=utf-8";
+                await ctx.Response.WriteAsync(why);
+                return;
+            }
+            await next(ctx);
+        });
+
         app.MapGet("/", () => Asset("index.html", "text/html; charset=utf-8"));
         app.MapGet("/app.css", () => Asset("app.css", "text/css; charset=utf-8"));
         app.MapGet("/app.js", () => Asset("app.js", "text/javascript; charset=utf-8"));
@@ -77,6 +100,41 @@ public sealed class UiServer : IAsyncDisposable
         await app.StartAsync();
         _app = app;
         Addresses = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.ToList();
+        _port = new Uri(Addresses[0]).Port;
+    }
+
+    private int _port = -1;
+
+    /// <summary>
+    /// 0 = allowed; else the status and a short plain-text reason. A request is refused when its Host is not
+    /// 127.0.0.1:port or localhost:port (DNS rebinding), and a POST when its Origin, if sent, is not one of those two
+    /// (another site's page) or its body is not declared application/json (a "simple" cross-site POST is text/plain).
+    /// </summary>
+    private (int Status, string Why) Check(HttpRequest rq)
+    {
+        if (_port < 0) return (503, "the server is starting");
+        string a = "127.0.0.1:" + _port.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        string b = "localhost:" + _port.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if ((_o.SkipCheck & RequestCheck.Host) == 0)
+        {
+            string host = rq.Host.Value ?? "";
+            if (!string.Equals(host, a, StringComparison.OrdinalIgnoreCase) && !string.Equals(host, b, StringComparison.OrdinalIgnoreCase))
+                return (403, "refused: this server answers only its own page at " + a);
+        }
+        if (!HttpMethods.IsPost(rq.Method)) return (0, "");
+        if ((_o.SkipCheck & RequestCheck.Origin) == 0 && rq.Headers.TryGetValue("Origin", out var origins))
+        {
+            string origin = origins.ToString();
+            if (!string.Equals(origin, "http://" + a, StringComparison.OrdinalIgnoreCase) && !string.Equals(origin, "http://" + b, StringComparison.OrdinalIgnoreCase))
+                return (403, "refused: a request from another site");
+        }
+        if ((_o.SkipCheck & RequestCheck.ContentType) == 0)
+        {
+            string type = (rq.ContentType ?? "").Split(';')[0].Trim();
+            if (!string.Equals(type, "application/json", StringComparison.OrdinalIgnoreCase))
+                return (415, "refused: the body must be application/json");
+        }
+        return (0, "");
     }
 
     public Task WaitForShutdownAsync() => _app!.WaitForShutdownAsync();
@@ -119,6 +177,10 @@ public sealed class UiServer : IAsyncDisposable
             if (_o.SetupTransform != null) setup = _o.SetupTransform(setup);
             var agents = new IAgent[] { new HumanAgent() }.Concat(Enumerable.Range(1, 3).Select(_ => AgentRegistry.Create(OpponentAgent))).ToArray();
             _game = new Runner.Session(setup, agents, seed, new RunOptions());
+            _log = new GameLog();
+            var game = _game; var log = _log;
+            _game.AfterStep = () => Observe(game, log);
+            Observe(game, log);
             _deck = deck;
             _gameId++;
             _lastRejection = null;
@@ -151,6 +213,7 @@ public sealed class UiServer : IAsyncDisposable
                 return Rejected(_lastRejection);
             }
             _lastRejection = null;
+            Observe(_game, _log!);
             Advance();
             return Ok();
         }
@@ -162,10 +225,18 @@ public sealed class UiServer : IAsyncDisposable
         {
             if (_game == null || _game.EndedBy != null) return Error("no game in progress");
             _game.Leave(HumanSeat);   // 104.3a
+            Observe(_game, _log!);
             _lastRejection = null;
             Advance();
             return Ok();
         }
+    }
+
+    /// <summary>The game log reads the human seat's view after every engine step (§2; P2: that seat's handle only).</summary>
+    private void Observe(Runner.Session game, GameLog log)
+    {
+        log.Observe(game.SeatHandle(HumanSeat));
+        if (_o.DebugLogLine?.Invoke(game) is string raw) log.AddRaw(raw);
     }
 
     /// <summary>Bots answer until seat 0 is asked something or the game ends; at the end, P4 and the record.</summary>
@@ -194,6 +265,8 @@ public sealed class UiServer : IAsyncDisposable
 
     /// <summary>The game's finished record line (tests).</summary>
     public string? LastRecordLine { get { lock (_lock) return _result?.RecordLine; } }
+    /// <summary>The game log (tests).</summary>
+    public GameLog? Log { get { lock (_lock) return _log; } }
     /// <summary>The running game (tests, runner side).</summary>
     public Runner.Session? Game { get { lock (_lock) return _game; } }
 
@@ -236,6 +309,7 @@ public sealed class UiServer : IAsyncDisposable
                 w.WriteStartObject("view");
                 HumanSeatView.Write(w, _game.SeatHandle(HumanSeat));
                 w.WriteEndObject();
+                _log!.Write(w);
                 if (_o.DebugExtra != null)
                 {
                     w.WritePropertyName("debug");

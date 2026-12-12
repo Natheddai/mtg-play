@@ -167,6 +167,12 @@ public static class Runner
 
         public bool IsExternal(int seat) => _agents[seat] is HumanAgent;
 
+        /// <summary>
+        /// Called after each agent's accepted answer inside <see cref="Advance"/> (play 0.1.10: the page's game log reads
+        /// the human seat's view there). It must only read: nothing it does reaches a decision, the record or the log.
+        /// </summary>
+        public Action? AfterStep { get; set; }
+
         /// <summary>The seat's own handle (P2): what an external seat's front end may read and answer through.</summary>
         public PlayerSeat SeatHandle(int seat) => _ctxs[seat].Me;
 
@@ -215,6 +221,7 @@ public static class Runner
                 }
                 if (_endedBy != null) break;
                 _steps++;
+                AfterStep?.Invoke();
             }
             return null;
         }

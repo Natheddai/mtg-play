@@ -159,20 +159,27 @@ public static class HumanSeatView
         {
             var f = seat.CardFacts(d);
             if (f == null) continue;
-            w.WriteStartObject(d);
-            w.WriteString("name", f.Name);
-            w.WriteString("cost", f.ManaCost is ManaCost mc ? CostText(mc) : null);
-            w.WriteNumber("manaValue", f.ManaValue);
-            WriteStrings(w, "types", f.Types);
-            WriteStrings(w, "subtypes", f.Subtypes);
-            WriteStrings(w, "colors", f.Colors);
-            if (f.Power is int pw) w.WriteNumber("power", pw); else w.WriteNull("power");
-            if (f.Toughness is int tg) w.WriteNumber("toughness", tg); else w.WriteNull("toughness");
-            WriteStrings(w, "keywords", f.Keywords);
-            w.WriteString("adventure", f.AdventureId);
-            w.WriteString("text", f.Text);
-            w.WriteEndObject();
+            w.WritePropertyName(d);
+            WriteFacts(w, f);
         }
+        w.WriteEndObject();
+    }
+
+    /// <summary>One definition's card facts, as an object value (the page's card text).</summary>
+    internal static void WriteFacts(Utf8JsonWriter w, CardFactsView f)
+    {
+        w.WriteStartObject();
+        w.WriteString("name", f.Name);
+        w.WriteString("cost", f.ManaCost is ManaCost mc ? CostText(mc) : null);
+        w.WriteNumber("manaValue", f.ManaValue);
+        WriteStrings(w, "types", f.Types);
+        WriteStrings(w, "subtypes", f.Subtypes);
+        WriteStrings(w, "colors", f.Colors);
+        if (f.Power is int pw) w.WriteNumber("power", pw); else w.WriteNull("power");
+        if (f.Toughness is int tg) w.WriteNumber("toughness", tg); else w.WriteNull("toughness");
+        WriteStrings(w, "keywords", f.Keywords);
+        w.WriteString("adventure", f.AdventureId);
+        w.WriteString("text", f.Text);
         w.WriteEndObject();
     }
 

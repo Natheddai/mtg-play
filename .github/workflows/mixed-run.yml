@@ -12,14 +12,21 @@ on:
         default: "random-1"
       games:
         description: games per rotation (four rotations)
-        default: "250"
+        type: number
+        default: 250
       seed:
         description: first game seed
-        default: "0"
+        type: number
+        default: 0
       parallel:
         description: threads
-        default: "4"
+        type: number
+        default: 4
 
+permissions:
+  contents: read
+
+# Inputs reach the shell only through env and quoted variables, never as ${{ }} inside run (ruling PLAY-2026-12-12-ui-slice2 §1b).
 jobs:
   rotation:
     strategy:
@@ -28,24 +35,45 @@ jobs:
         seat: [0, 1, 2, 3]
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    env:
+      CHALLENGER: ${{ inputs.challenger }}
+      FIELD: ${{ inputs.field }}
+      GAMES: ${{ inputs.games }}
+      SEED: ${{ inputs.seed }}
+      PARALLEL: ${{ inputs.parallel }}
+      SEAT: ${{ matrix.seat }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - name: check inputs (numbers)
+        run: |
+          for v in "$GAMES" "$SEED" "$PARALLEL"; do
+            if ! [[ "$v" =~ ^[0-9]+$ ]]; then echo "not a plain non-negative integer: '$v'"; exit 1; fi
+          done
+          if ! [[ "$SEAT" =~ ^[0-3]$ ]]; then echo "bad seat: '$SEAT'"; exit 1; fi
+          echo "games $GAMES, seed $SEED, parallel $PARALLEL, seat $SEAT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: 10.0.x
       - run: dotnet build src/MtgPlay.Cli -c Release
+      - name: check inputs (agents, against the runner's own list)
+        run: |
+          known="$(dotnet run --project src/MtgPlay.Cli -c Release --no-build -- agents)"
+          for a in "$CHALLENGER" "$FIELD"; do
+            if ! grep -qxF -- "$a" <<< "$known"; then echo "unknown agent: '$a' (known: $(echo $known))"; exit 1; fi
+          done
+          echo "challenger $CHALLENGER, field $FIELD"
       - name: run
         run: |
           agents=""
           for s in 0 1 2 3; do
-            if [ "$s" = "${{ matrix.seat }}" ]; then a="${{ inputs.challenger }}"; else a="${{ inputs.field }}"; fi
+            if [ "$s" = "$SEAT" ]; then a="$CHALLENGER"; else a="$FIELD"; fi
             agents="${agents:+$agents,}$a"
           done
           echo "agents: $agents"
-          dotnet run --project src/MtgPlay.Cli -c Release --no-build -- run --games ${{ inputs.games }} --seed ${{ inputs.seed }} --parallel ${{ inputs.parallel }} --agents "$agents" --out out/records-seat${{ matrix.seat }}.jsonl --summary out/summary-seat${{ matrix.seat }}.json
-          cat out/summary-seat${{ matrix.seat }}.json
-          python3 tools/winrates.py out/records-seat${{ matrix.seat }}.jsonl
-      - uses: actions/upload-artifact@v4
+          dotnet run --project src/MtgPlay.Cli -c Release --no-build -- run --games "$GAMES" --seed "$SEED" --parallel "$PARALLEL" --agents "$agents" --out "out/records-seat$SEAT.jsonl" --summary "out/summary-seat$SEAT.json"
+          cat "out/summary-seat$SEAT.json"
+          python3 tools/winrates.py "out/records-seat$SEAT.jsonl"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: mixed-seat${{ matrix.seat }}
@@ -55,8 +83,8 @@ jobs:
     needs: rotation
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: runs
       - name: win rates over all rotations
