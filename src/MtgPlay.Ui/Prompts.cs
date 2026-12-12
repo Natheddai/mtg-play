@@ -62,9 +62,34 @@ public static class Prompts
         return "Search your library: " + take + (min == 0 ? ". You may take none." : "");
     }
 
-    public static bool NothingToDo(PriorityActionRequest r) =>
-        r.Available.All(a => a.Type is PriorityActionType.Pass or PriorityActionType.ActivateManaAbility
-                             || !(a.Payable || a.Affordable));
+    // Auto-pass (0.1.11, the user's playtest of 2026-12-12; not in the re-pin ruling, flagged for the reviewer): an
+    // ActivateAbility whose engine sentence reads "<cost>: Add …" is a mana ability (Sol Ring, Arcane Signet, a
+    // Treasure), and mana alone is nothing to do. The surface has no mana-ability flag (HANDOFF O-8), so this reads
+    // the 1.3.0 sentence; with no sentence (read back from a log) the ability counts as something to do, as before.
+    // A dimmed cast or activation still stops the page while a sacrifice-for-mana ability is offered, because the
+    // engine's Affordable leaves such sources out (D68) and the sacrifice might pay it (the Treasure bug, until 0.3.40).
+    public static bool NothingToDo(PriorityActionRequest r)
+    {
+        var real = r.Available.Where(a => a.Type != PriorityActionType.Pass && !IsManaAbility(a)).ToList();
+        if (real.Any(a => a.Payable || a.Affordable)) return false;
+        return real.Count == 0 || !r.Available.Any(SacrificesForMana);
+    }
+
+    public static bool IsManaAbility(AvailableAction a) =>
+        a.Type == PriorityActionType.ActivateManaAbility
+        || (a.Type == PriorityActionType.ActivateAbility && EffectOf(a.Sentence) is { } e
+            && e.StartsWith("Add ", StringComparison.Ordinal) && !e.Contains("target", StringComparison.Ordinal));
+
+    private static bool SacrificesForMana(AvailableAction a) =>
+        a.Type == PriorityActionType.ActivateAbility && IsManaAbility(a)
+        && a.Sentence!.Substring(0, a.Sentence!.IndexOf(": ", StringComparison.Ordinal)).Contains("Sacrifice", StringComparison.Ordinal);
+
+    private static string? EffectOf(string? sentence)
+    {
+        if (sentence == null) return null;
+        int i = sentence.IndexOf(": ", StringComparison.Ordinal);
+        return i < 0 ? null : sentence.Substring(i + 2);
+    }
 
     public static void Write(Utf8JsonWriter w, DecisionRequest r, PlayerView v, SortedSet<string> defs, Func<string, string?>? nameOf = null)
     {
