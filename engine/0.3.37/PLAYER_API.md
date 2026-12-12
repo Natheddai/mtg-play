@@ -1,9 +1,12 @@
-# Player surface (`PlayerApi` 1.1.0)
+# Player surface (`PlayerApi` 1.1.1)
 
 Status: **built in engine 0.3.32** (rulings f6a4b8c and f6653ff; DECISIONS D64). This file is the surface's documentation
 and ships in `dist/engine-player-<engine version>/`. Step 1 (the walkthrough, `f6653ff`) was approved with the additions of
 ruling f6653ff, written in below; the surface stays 1.0.0 because nothing had shipped. **1.1.0 (engine 0.3.34, ruling 84d2701,
-D68):** mana abilities while paying, `ManaSourcesRequest`/`ManaSourcesResponse` (§4a); additive.
+D68):** mana abilities while paying, `ManaSourcesRequest`/`ManaSourcesResponse` (§4a); additive. **1.1.1 (engine 0.3.37, ruling
+6233943 §9 Q3, D70):** an untargeted activation may tap mana sources while paying (F3, 601.2g; engine 0.3.36), and a triggered
+ability's `AbilityTargetsRequest` may offer a player or a permanent of any controller; a warded option carries its `WardCost`,
+paid from the pool as the trigger is put on the stack (an unaffordable one is not offered); additive.
 
 **Who it is for:** a *player program* (a bot in `mtg-play`, or later a UI) that plays one seat, and the *runner* that
 hosts a game and hands each seat its handle. The engine cannot stop code in the same process from using reflection, so
@@ -215,15 +218,16 @@ sources:
   `Affordable = true` and a `ManaPlan`. An untargeted one qualifies when a plan pays its total; a targeted one when a plan
   pays the total for at least one legal target, and its plan is the one for the first such target in option order. The
   plan never uses the ability's own source if the ability taps, untaps or sacrifices it. One that no plan pays is not
-  offered. Submitting one before its plan is paid is rejected for mana (`Insufficient mana …`, or `no legal target that
-  you could pay for`), as with a cast.
+  offered. One submitted before its plan is paid is paid while paying (§4a): the engine asks a `ManaSourcesRequest` after
+  its targets (0.3.36: untargeted activations too, finding F3); it is rejected for mana (`Insufficient mana …`, or `no legal
+  target that you could pay for`) only when no choice of those sources pays.
 
 What none of this promises:
 - **A plan staying valid after another action changes the board** (a step can trigger something, a land can leave).
 - **Ward and other target-dependent costs on casts.** A payable or affordable *targeted* cast can still meet a ward cost
   after its targets are chosen (702.21a); if the pool cannot pay the new total, the engine rejects the payment. That is
   the program's risk; the information to judge it is on the view (`PermanentView.WardCost`) and on the target request
-  (`TargetOption.WardCost`). An activation's target options already exclude unpayable ones.
+  (`TargetOption.WardCost`). An activation's target options are those the pool plus the seat's sources pay for (§4a).
 - Non-mana costs and timing are already conditions of being offered.
 
 ## 4a. Mana abilities while paying (1.1.0: `ManaSourcesRequest`, CR 601.2c, 601.2g, 605.3a)

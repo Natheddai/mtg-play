@@ -89,6 +89,7 @@ public static partial class Program
         UiTests();
         ManaSourcesTests();
         EquipAttachTests();
+        TriggerTargetTests();
 
         Console.WriteLine($"RESULT: {_pass} passed, {_fail} failed");
         return _fail == 0 ? 0 : 1;
@@ -190,10 +191,10 @@ public static partial class Program
     {
         var expected = new Dictionary<string, (int standIns, string[] basics)>
         {
-            ["dain"] = (61, new[] { "plains", "mountain" }),      // colorIdentity W,R; decks 2c236a8: Embercleave, Mithril Coat in
-            ["frodo"] = (59, new[] { "plains" }),                 // 2c236a8: Mithril Coat, Forebear's Blade, Maul of the Skyclaves in
-            ["slow_samurai"] = (57, new[] { "plains" }),          // 2c236a8: Mithril Coat in
-            ["vrondiss"] = (58, new[] { "mountain", "forest" }),  // colorIdentity R,G; 2c236a8: Mithril Coat, Withstand Death in
+            ["dain"] = (47, new[] { "plains", "mountain" }),      // colorIdentity W,R; decks 87975a7 (card batches 1-2): 14 more in
+            ["frodo"] = (44, new[] { "plains" }),                 // 87975a7: 15 more in
+            ["slow_samurai"] = (48, new[] { "plains" }),          // 87975a7: 9 more in
+            ["vrondiss"] = (51, new[] { "mountain", "forest" }),  // colorIdentity R,G; 87975a7: 7 more in
         };
         foreach (var (name, (count, basics)) in expected)
         {

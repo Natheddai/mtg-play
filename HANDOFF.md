@@ -2,13 +2,12 @@
 
 Replaced each slice. Read second, after `CLAUDE.md`.
 
-- **Version:** play 0.1.8
-- **Code head:** `2abd945` (re-pin to engine 0.3.35 + decks `2c236a8`: Embercleave, Mithril Coat, Maul of the Skyclaves,
-  Forebear's Blade, Withstand Death in; on top of 0.1.7, merged from `main` `f201109`). Branch
-  `claude/project-thread-64xqye`. This file and `reports/2026-12-10-2abd945.md` are the commit after it. Before it:
-  0.1.7 (show the build, mtg-play PR 8, merged `f201109`).
-- **Current ruling:** `rulings/PLAY-2026-12-10-deck-refresh-0.3.35.md` with `-amend.md` (version 0.1.8, base on 0.1.7,
-  copy the screen to the user's PC). Also committed: `PLAY-2026-12-10-repin-review.md`, `PLAY-2026-12-10-build-version-review.md`.
+- **Version:** play 0.1.9
+- **Code head:** `ae9ea9a` (re-pin to engine 0.3.37, `PlayerApi` 1.1.1, + decks `87975a7`, card batches 1 and 2; on
+  top of 0.1.8, `main` `c3f5ff0`). Branch `claude/project-thread-gcnt7z`, mtg-play PR 10. This file and
+  `reports/2026-12-12-ae9ea9a.md` are the commit after it. Before it: 0.1.8 (re-pin 0.3.35, PR 9).
+- **Current ruling:** `rulings/PLAY-2026-12-12-repin-0.3.37.md`. Also committed: `PLAY-2026-12-10-deck-refresh-review.md`,
+  `PLAY-2026-12-05-net10-review.md`. Next slice: UI-2 (`PLAY-2026-12-12-ui-slice2.md`, on mtg-reviewer).
   Bot v1 step 2 (`PLAY-2026-12-05-bot-v1-step2.md`, on mtg-reviewer) still waits for the engine's combat preview
   (`PlayerApi` 1.2.0); it commits `PLAY-2026-12-05-bot-v1-review.md` first.
 - **Way of working:** branch + pull request (`CLAUDE.md` from `rulings/play/CLAUDE.start.md`); the review thread
@@ -20,13 +19,14 @@ Replaced each slice. Read second, after `CLAUDE.md`.
   `out/human-games.jsonl`. The runner's loop is `Runner.Session` (steppable); `Runner.PlayGame` is a Session with no
   external seat. Windows build: CI artifact `mtg-play-ui-windows` (framework-dependent, needs the ASP.NET Core Runtime
   10.0 x64, `START.txt` inside).
-- **Engine pin:** 0.3.35, player surface `PlayerApi` 1.1.0 (`engine/0.3.35/`, from mtg-reviewer
-  `relay/engine-player-0.3.35/`, a .NET 10 build; `PLAYER_API.md` byte-identical to 0.3.34's). `engine/0.3.35/PLAYER_API.md` is the reference; its §4a governs
-  `ManaSourcesRequest` (its §4 sentence "target options already exclude unpayable ones" is stale, engine finding F1).
-- **Decks pin:** compiler `2c236a8` (`decks/`, from mtg-reviewer `relay/compiler-decks-2c236a8/`): dain, frodo (Frodo
-  v2), slow_samurai, vrondiss. Stand-in copies: dain 61, frodo 59, slow_samurai 57, vrondiss 58.
-- **Agents:** random-1 1.0.3, random-2 1.0.2 (0.1.8: version bump only, engine and decks changed; both answer `ManaSourcesRequest` with the engine's `Suggested`; no other
-  change), human (the page; version = play version; auto-pass when `nothingToDo`; from 0.1.6 a "Tap mana" prompt with
+- **Engine pin:** 0.3.37, player surface `PlayerApi` 1.1.1 (`engine/0.3.37/`, from mtg-reviewer
+  `relay/engine-player-0.3.37/`, a .NET 10 build). `engine/0.3.37/PLAYER_API.md` is the reference; its §4a governs
+  `ManaSourcesRequest`, which from 1.1.1 also follows an untargeted activation sent with a short pool (F3 fixed). From
+  1.1.1 a triggered ability's `AbilityTargetsRequest` may offer players and any controller's permanents.
+- **Decks pin:** compiler `87975a7` (`decks/`, from mtg-reviewer `relay/compiler-decks-87975a7/`): dain, frodo (Frodo
+  v2), slow_samurai, vrondiss. Stand-in copies: dain 47, frodo 44, slow_samurai 48, vrondiss 51.
+- **Agents:** random-1 1.0.4, random-2 1.0.3 (0.1.9: version bump only, engine and decks changed; both answer
+  `ManaSourcesRequest` with the engine's `Suggested`; no other change), human (the page; version = play version; auto-pass when `nothingToDo`; from 0.1.6 a "Tap mana" prompt with
   "Tap for me" or clicked sources). bot-v1 1.0.0 planned (`docs/BOT_V1.md`), not built.
 - **User decision (2026-12-05):** bot v1 mulligan keeps 7 with 2-6 lands and a spell while the decks are stand-in heavy.
 - **Record schema:** play-record/2 (`docs/RECORD.md`; summary.json is play-summary/2). Golden:
@@ -37,8 +37,8 @@ Replaced each slice. Read second, after `CLAUDE.md`.
   operating systems (not a golden file).
 - **Caps:** `--max-turns-per-seat` (default 60). Step cap default 10,000 and log cap 20,000 per 60 engine turns (40,000
   and 80,000 at four seats).
-- **Last CI:** in `reports/2026-12-10-41baae0.md` (this pull request's head, Windows and Linux).
-- **Toolchain:** .NET 10 SDK, all projects `net10.0` (10.0.115 locally via apt; CI `10.0.x`). The engine binary is
+- **Last CI:** in `reports/2026-12-12-ae9ea9a.md` (code head `ae9ea9a`, Windows and Linux, every job success).
+- **Toolchain:** .NET 10 SDK, all projects `net10.0` (10.0.116 locally via apt; CI `10.0.x`). The engine binary is
   net10.0 (from 0.3.34), no packages. CI artifact downloads are blocked from
   the build workspace.
 
@@ -47,16 +47,18 @@ Replaced each slice. Read second, after `CLAUDE.md`.
   played game cannot be replayed afterwards to check a complaint. Saving the decision list (or the log) would.
 - **O-15** (playtest 2026-12-10) No way back out of a started cast or activation (misclick): the engine has no cancel.
   A page-only "Cast X? Yes / Back" step is possible; a real cancel is an engine ask.
-- **O-1** Baselines for the bot v1 ruling (0.1.8, engine 0.3.35, decks 2c236a8, 100 games per run, seed 0; 0.1.6 re-run
-  the same way in brackets): random-1 ×4 wins 95% at 60 per player [88%] (median 41 [45], p95 58 [61]), 98% past 25
-  turns [99%]. random-2 ×4: every game won [same], median 23 [28], p95 35 [39], 37% past 25 [69%]. random-2 vs three
-  random-1, random-2 rotated through every seat: seat 0 98% [93%], seat 1 87% [80%], seat 2 92% [97%], seat 3 67% [57%];
-  **all seats 86.0% [81.8%]**. Compare bot v1 with the all-seat number only.
+- **O-1** Baselines for the bot v1 ruling (0.1.9, engine 0.3.37, decks 87975a7, 100 games per run, seed 0; 0.1.8 in
+  brackets): random-1 ×4 wins 96% at 60 per player [95%] (median 35 [41], p95 54 [58]), 89% past 25 turns [98%].
+  random-2 ×4: 99% won [100%], median 20 [23], p95 39 [35], 21% past 25 [37%]. random-2 vs three random-1, random-2
+  rotated through every seat: seat 0 88% [98%], seat 1 87% [87%], seat 2 90% [92%], seat 3 86% [67%];
+  **all seats 87.8% [86.0%]**. Compare bot v1 with the all-seat number only.
 - **O-18** The user's PC copy of the page (`C:\Users\Nathe\Downloads\ai access\Click here\Browser screen`) is not the
   project's shared folder: a build must be copied to the PC itself (folder access), with the game closed (Windows locks
-  the program files while it runs), and checked by reading the files back.
-- **O-17** Engine finding F3: an untargeted activated ability with a short pool still has to float mana first (the
-  page's "tap mana for me" covers it); `ManaSourcesRequest` only follows an activation that started.
+  the program files while it runs), and checked by reading the files back. 0.1.9: no tool reached the PC, so not
+  copied; the shared folder `click-here/Browser screen/` was missing in this project and was recreated with the 0.1.9
+  build (new `START.bat`, `READ ME.txt`).
+- **O-19** No screenshot of the page could be taken in the build workspace (no headless browser; the Playwright
+  download is blocked). The ruling's `reports/ui-repin-0.3.37/` was not made.
 - **O-3** Ward guard and menace retry are unit-tested only; no card in the pinned decks has ward or menace.
 - **O-6** The menace retry keys on the engine's message text; the engine has no structured rejection reason.
 - **O-8** Engine ask: no mana-ability flag on `AvailableAction`. random-2 takes an `ActivateAbility` only when it needs
