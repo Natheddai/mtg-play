@@ -13,7 +13,7 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
   **Decks pin:** compiler `cfe9a2f` (`decks/`): dain, frodo, slow_samurai, vrondiss.
 - **Agents:** random-1 1.2.0, random-2 1.2.0, human (version = play version), **bot-v1 1.1.0** with profile
   `default@1.1.0` (combat through the engine's previews; `docs/BOT_V1.md` §10-§12).
-- **Seeds:** practice 2000-2999 (free); judging 5000-5999 used up (this PR's open re-runs it once as a repeat check);
+- **Seeds:** practice 2000-2999 (free); judging 5000-5999 used up (this PR's open re-ran it: 784 again, same per deck);
   old 0-999. CI runs the finish line only on `workflow_dispatch` (names its first seed) or a PR's `opened`. Every ruling
   that changes the bot names a fresh judging range and sets it as the PR default in that change.
 - **User decision (2026-12-05):** bot v1 mulligan keeps 7 with 2-6 lands and a spell while the decks are stand-in heavy.
