@@ -4,19 +4,18 @@
 Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/handoff-archive.md` (history; read a block only when a line here points at it).
 
 ## State <!-- budget 2000 -->
-- **Version:** play 0.2.0. **Code head:** `3e3aa2a` on `claude/project-thread-m5msp8` (mtg-play PR 13: part B of
-  `PLAY-2026-12-12-repin-0.3.39.md` plus bot v1 step 2a, one review); `main` `18001a7` = play 0.1.11.
-- **Current ruling:** `rulings/PLAY-2026-12-17-bot-v1-step2a.md` (done; stop for review), with the design review
-  `PLAY-2026-12-05-bot-v1-review.md` and the state rules `PLAY-2026-12-17-credit-rules.md`. No Windows zip of 0.1.12 or
-  0.2.0 (user, 2026-12-17: wait for a larger update).
-- **Engine pin:** 0.3.40, `PlayerApi` 1.4.0 (`engine/0.3.40/`; reference `engine/0.3.40/PLAYER_API.md`).
-  **Decks pin:** compiler `87975a7` (`decks/`): dain, frodo, slow_samurai, vrondiss.
-- **Agents:** random-1 1.2.0, random-2 1.2.0, human (version = play version), **bot-v1 0.9.0** with profile
-  `default@1.0.0` (`profiles/default.json`, hash pinned by a test; `docs/BOT_V1.md` §10 lists what step 2a settled).
-  Its combat is a stand-in (all but the commander attack, no blocks) until step 2b.
+- **Version:** play 0.2.1. **Code head:** `e4758de` on `claude/project-thread-m5msp8` (bot v1 step 2b, the open PR from this branch); `main`
+  `5efc6ed` = play 0.2.0.
+- **Current ruling:** `rulings/PLAY-2026-12-17-bot-v1-step2b.md` (done; stop for review; ends milestone 2), with
+  `PLAY-2026-12-05-bot-v1-step2.md` and the state rules `PLAY-2026-12-17-credit-rules.md`. No Windows zip since 0.1.11
+  (user, 2026-12-17: wait for a larger update).
+- **Engine pin:** 0.3.41, `PlayerApi` 1.5.0 (combat preview; `engine/0.3.41/PLAYER_API.md`).
+  **Decks pin:** compiler `cfe9a2f` (`decks/`): dain, frodo, slow_samurai, vrondiss.
+- **Agents:** random-1 1.2.0, random-2 1.2.0, human (version = play version), **bot-v1 1.0.0** with profile
+  `default@1.0.1` (combat through the engine's previews; `docs/BOT_V1.md` §10-§11).
 - **User decision (2026-12-05):** bot v1 mulligan keeps 7 with 2-6 lands and a spell while the decks are stand-in heavy.
-- **Record schema:** play-record/2, summary play-summary/3 (`docs/RECORD.md`); goldens in `tests/golden/`.
-- **Last CI:** in `reports/2026-12-17-3e3aa2a.md`.
+- **Record schema:** play-record/2, summary play-summary/4, join play-join/1 (`docs/RECORD.md`); goldens in `tests/golden/`.
+- **Last CI:** in `reports/2026-12-17-e4758de.md`.
 - Interface, way of working, caps, workflows and toolchain notes: archive block "2026-12-17, from 5860fb9".
 
 ## Open items <!-- budget 5500 -->
@@ -25,12 +24,11 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
 - **O-21** (0.1.11) A search that finds nothing gets no log line ("The search found no matching card.", ruling §2.11):
   `GameLog` compares views after each engine step and can't tell a search's shuffle from any other shuffle. Needs a
   search event on the surface (O-12a) or a cheaper signal.
-- **O-1** Baselines for the bot v1 ruling (0.1.12, engine 0.3.40, agents 1.2.0, decks 87975a7, 100 games per run, seed
-  0; 0.1.11 in brackets): random-1 ×4 wins 96% at 60 per player [96%] (median 35 [35], p95 51 [51]), 89% past 25 turns
-  [89%]. random-2 ×4: 99% won [99%], median 19 [19], p95 36 [39], 21% past 25 [20%]. random-2 vs three random-1,
-  random-2 rotated through every seat: seat 0 91% [88%], seat 1 87% [87%], seat 2 90% [90%], seat 3 85% [85%];
-  **all seats 88.25% [87.5%]**. Compare bot v1 with the all-seat number only. bot-v1 0.9.0 (step 2a, combat stand-in)
-  in seat 0 vs three random-2, seed 0: 41 of 100 (95% 32-51%).
+- **O-1** Baselines (0.1.12, engine 0.3.40, decks 87975a7, 100 games, seed 0): random-1 ×4 96% won at 60 per player;
+  random-2 ×4 99%; random-2 vs three random-1, rotated, **all seats 88.25%**. bot-v1 0.9.0 (combat stand-in) seat 0 vs
+  three random-2: 41 of 100. **bot-v1 1.0.0 finish line** (0.2.1, engine 0.3.41, decks cfe9a2f, 1,000 games, rotated,
+  60 per player): **698 of 1000 = 69.8% (95% 66.9-72.6%), two games short of the
+  70% bar**; dain 74.8%, frodo 88.4%, slow_samurai 70.0%, vrondiss 46.0%; random-2 10.1%. No capped games.
 - **O-20** (UI-2) The log can't show who caused a change, the order inside one engine step, hidden reasons, prevented
   damage, tapping, or an exiled card's owner (engine: exile `CardView` has no owner). Waits on O-12a and that owner
   field. Log kinds not reached by the pinned decks: exiled from the battlefield, battlefield to command zone, exile
@@ -40,15 +38,12 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
   screenshot, and the user's Windows try as the visual check.
 - **O-3** Ward guard and menace retry are unit-tested only; no card in the pinned decks has ward or menace.
 - **O-6** The menace retry keys on the engine's message text; the engine has no structured rejection reason.
-- **O-8** Engine ask: no mana-ability flag on `AvailableAction` (0.1.11's auto-pass reads the 1.3.0 sentence instead). random-2 takes an `ActivateAbility` only when it needs
-  a plan, so it skips free non-mana activations (fetch lands, Commander's Sphere's sacrifice). With the flag: the next
-  random-2 minor.
-- **O-9** Engine ask: no target count on the surface. The ward guard leaves out every cast while ward is out (wider than
-  "targeted casts"); ChooseCopyTargets counts the copied spell's targets on the stack. Ruled (slice 3 review): random-1
-  stays 1.0.1 until a deck with ward or a target count arrives.
-- **O-10** Bot v1 step 2b (attacks, blocks, tests 10-15, 1,000 games) waits on engine ask 3 (combat preview, planned
-  as PlayerApi 1.5.0) plus 3b (legal blockers per attacker; previews of other seats' attacks). New asks from the walkthrough: 4 confirmed (no "enters tapped" fact), 5 (no description of what an
-  activated ability does; bushido absent from `Keywords`). See `docs/BOT_V1.md` §8.
+- **O-8** The engine's mana-ability flag (PlayerApi 1.5.0) now drives the page's auto-pass and bot-v1's role table.
+  random-2 still takes an `ActivateAbility` only when it needs a plan, so it skips free non-mana activations (fetch
+  lands, Commander's Sphere's sacrifice): the next random-2 minor, when ruled.
+- **O-9** `TargetsRequired` (PlayerApi 1.5.0) is used by bot-v1's removal ward guard. random-1's ward guard still leaves
+  out every cast while ward is out; ChooseCopyTargets counts the copied spell's targets on the stack. Ruled (slice 3
+  review): random-1 stays 1.0.1 until a deck with ward or a target count arrives (the count has now arrived).
 - **O-12** Interface engine asks (from UI-1): (a) what the other players did between your decisions (seat-filtered
   events, `PLAYER_API.md` §3); (c) a target count on target requests (O-9; the page lets you pick 1..all and the
   engine judges); (e) per-id sentences for trigger and replacement ordering (A-4). (b) card ids in searches and (d)
@@ -65,12 +60,15 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
 - **O-23** (0.2.0) Engine, seed 10 of the bot run: with all lands tapped, Tarrian's Soulcleaver's equip was offered as
   payable again and again, and Dáin (the commander, untapped) was never among its targets. bot-v1 equips each
   Equipment once a turn now; the engine side is for the user to relay.
-- **O-24** (0.2.0) bot-v1 as Frodo won 0 of 12 in a smoke run: the tall style equips the commander, which the combat
-  stand-in keeps home. Check again in step 2b.
-- **O-11** Pinned decks are 85-90 lands in 99 (stand-ins). Mulligan dial `keep7MaxLands` 6 until the decks change.
+- **O-25** (0.2.1) Decks cfe9a2f add Path of Mettle // Metzali's back-face abilities; with no description of what an
+  activated ability does (O-10's ask 5, `docs/BOT_V1.md` §8), profile `default@1.0.1` sets both to never. bot-v1 as
+  Vrondiss wins least (115 of 250, 46.0%); the role table has no reason yet.
+- **O-26** (0.2.1) BOT_V1 asks still open from O-10 (closed): 3b's other-seat attack previews are not used; ask 4 (no
+  "enters tapped" fact) and ask 5 (no ability description; bushido absent from `Keywords`).
+- **O-11** Decks cfe9a2f play 68-78 lands of 99 (stand-ins included; 87975a7: 85-90). Mulligan dial `keep7MaxLands` 6
+  stays until the user rules on it.
 
 ## Next <!-- budget 1200 -->
-- Review of PR 13 (part B + bot v1 step 2a); no new work on this branch until it is merged.
-- Bot v1 step 2b (`PLAY-2026-12-05-bot-v1-step2.md` §1, §3 and combat): a fresh branch from `main` after the engine's
-  combat preview; re-pin, tests 10-15, 1,000 games.
-- UI-3 (O-14) when ruled.
+- Review of this PR (bot v1 step 2b; finish line 69.8%, two games short of 70%: for the reviewer to rule on). It
+  ends milestone 2: no new work until the user says go.
+- After that, as ruled: UI-3 (O-14), the random-2 minor (O-8), Windows zip with the next larger update.

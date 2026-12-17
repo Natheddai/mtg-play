@@ -351,3 +351,25 @@ Ruling `PLAY-2026-12-17-bot-v1-step2a.md`: everything above except attacking and
 - **Adventure halves (test 17):** when the Adventure would sweep enough, the creature side scores 0 that turn, to be
   cast from exile later (CR 715.4).
 - **"You may" rows:** Frodo (ETB, attacks), Vrondiss (dealt damage), Indebted Samurai (dies, watcher): all yes.
+
+## 11. Step 2b as built (play 0.2.1, `bot-v1` 1.0.0, profile `default@1.0.1`)
+Ruling `PLAY-2026-12-17-bot-v1-step2b.md`, engine 0.3.41 (`PlayerApi` 1.5.0, §4c). The stand-in is gone; §5 runs through
+`PlayerSeat.PreviewCombat` and `PreviewBlocks` (`src/MtgPlay/BotV1Combat.cs`). Bot v1 counts no damage or life itself.
+- **Unknown previews:** not legal, not `Complete`, or flagged `Unexpected` or `Budget`. Attacking, the creature stays
+  home; blocking, bot v1 blocks as if it would lose (chump step). A single block the engine calls illegal (and
+  `Complete`) is skipped as a block the defender can't make. `HiddenZoneTouched`, `LeftOutHidden`, `TurnsAdvanced` and
+  `NoOtherActions` are counted, not feared.
+- **Single blocks only** (§5's simplification): an attacker the engine says needs 2 or more blockers (`MinimumBlockers`)
+  meets no single block when attacking, and gets no block when blocking (menace, 702.111b; the engine enforces it).
+- **Budget:** `maxPreviewsPerDecision` 128 per decision; attacking keeps one preview per attacker plus one for the
+  keep-home check. Past the cap: remaining attackers stay home; keep-home keeps every candidate home; block search stops.
+- **Defender:** per attacker, the first opponent in the §5 order (most power, then life, then turn order) that it can
+  attack. **Keep home:** the threat is the first opponent in that order; all its creatures (no `defender`) attack bot v1.
+- **Mana abilities** (O-8 closed): `AvailableAction.IsManaAbility` is never a choice and needs no role (score 0, not
+  counted for role coverage); the page's auto-pass reads the same flag instead of the sentence. `TargetsRequired`: a
+  removal activation with no targets skips the ward guard.
+- **Profile 1.0.1:** Metzali, Tower of Triumph (`path_of_mettle::back#1`, `#2`, new in decks cfe9a2f) keyed `never`.
+- **Trace:** `BotV1Core.LastCombat` records each combat decision (worst gain per attacker, kept home, lethal, chumps,
+  value blocks, minimum blockers, previews); tests and the in-game checks read it.
+- **Runs:** `--rotate-agents` turns the agent list by game seed (seat s gets agent `(s − seed mod n) mod n`), so seed
+  ranges join into one run; `join` puts shard records back in seed order (`docs/RECORD.md`).

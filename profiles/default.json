@@ -1,6 +1,6 @@
 {
   "name": "default",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "mulligan": {
     "keep7MinLands": 2, "keep7MaxLands": 6, "keep7MinSpells": 1,
     "keep6MinLands": 2, "keep6MaxLands": 5,
@@ -39,6 +39,8 @@
     "hedron_archive#1": "never",
     "mithril_coat#trigger": "protect",
     "mossfire_valley#0": "never",
+    "path_of_mettle::back#1": "never",
+    "path_of_mettle::back#2": "never",
     "rampant_growth": "ramp",
     "seven_tail_mentor#trigger": "protect",
     "skyship_stalker#0": "pumpSelf",

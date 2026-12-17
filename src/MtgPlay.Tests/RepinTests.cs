@@ -521,6 +521,9 @@ public static partial class Program
         // (turn, defending seat) -> life by step, read from the page's own view while an unblocked double striker with
         // first strike attacks.
         var life = new SortedDictionary<(int, int), SortedDictionary<string, int>>();
+        // The page's log lines by their index (decks cfe9a2f: seed 0's double strike is lethal, so the defender is never
+        // asked in the regular damage step and only the log shows that step's damage).
+        var log = new SortedDictionary<int, (int Turn, string Kind, string Text, int? Seat)>();
         var who = new Dictionary<(int, int), string>();
         JsonElement final = default;
         for (int n = 0; n < 50000; n++)
@@ -528,6 +531,15 @@ public static partial class Program
             using var doc = JsonDocument.Parse(ui.State());
             var root = doc.RootElement;
             var view = root.GetProperty("view");
+            var lg = root.GetProperty("log");
+            var lines = lg.GetProperty("lines").EnumerateArray().ToList();
+            for (int i = 0; i < lines.Count; i++)
+            {
+                var parts = lines[i].GetProperty("parts").EnumerateArray().ToList();
+                int? seatPart = parts.Where(x => x.TryGetProperty("seat", out _)).Select(x => (int?)x.GetProperty("seat").GetInt32()).FirstOrDefault();
+                log[lg.GetProperty("total").GetInt32() - lines.Count + i] = (lines[i].GetProperty("turn").GetInt32(), lines[i].GetProperty("kind").GetString()!,
+                    string.Concat(parts.Where(x => x.TryGetProperty("t", out _)).Select(x => x.GetProperty("t").GetString())), seatPart);
+            }
             if (root.GetProperty("game").GetProperty("end").ValueKind != JsonValueKind.Null) { final = root.Clone(); break; }
             string step = view.GetProperty("step").GetString()!;
             if (step is "DeclareBlockers" or "FirstStrikeDamage" or "CombatDamage")
@@ -551,8 +563,25 @@ public static partial class Program
             ClickFirst(ui, view.GetProperty("prompt"));
         }
         Assert(final.ValueKind == JsonValueKind.Object, "the game ends");
-        var both = life.Where(k => k.Value.TryGetValue("DeclareBlockers", out var a) && k.Value.TryGetValue("FirstStrikeDamage", out var f)
-                                   && k.Value.TryGetValue("CombatDamage", out var c) && f < a && c < f).ToList();
+        // Both steps hurt the defender: by its life in each step on the page, or (when the regular damage kills it) by
+        // the log's lines for that turn: a life loss after "first-strike damage" and another after "combat damage".
+        bool LogShowsBoth((int Turn, int Seat) k)
+        {
+            string? step = null;
+            bool first = false, regular = false;
+            foreach (var l in log.Values.Where(x => x.Turn == k.Turn))
+            {
+                if (l.Kind == "step") step = l.Text;
+                else if (l.Kind == "event" && l.Seat == k.Seat && l.Text.Contains(" lost ") && l.Text.Contains(" life ("))
+                {
+                    if (step == "first-strike damage") first = true;
+                    if (step == "combat damage" && first) regular = true;
+                }
+            }
+            return regular;
+        }
+        var both = life.Where(k => k.Value.TryGetValue("DeclareBlockers", out var a) && k.Value.TryGetValue("FirstStrikeDamage", out var f) && f < a
+                                   && ((k.Value.TryGetValue("CombatDamage", out var c) && c < f) || LogShowsBoth(k.Key))).ToList();
         foreach (var (k, v) in life)
             Console.WriteLine($"  turn {k.Item1}, {who[k]} attacks seat {k.Item2 + 1}: life " + string.Join(" -> ", new[] { "DeclareBlockers", "FirstStrikeDamage", "CombatDamage" }
                 .Where(v.ContainsKey).Select(x => $"{v[x]} ({x})")));

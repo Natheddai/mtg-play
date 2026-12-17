@@ -6,7 +6,7 @@ Date: 2026-12-17 · **Builder model: Sonnet** · Reviewer model: Sonnet · Roadm
 
 ## 1. `CLAUDE.md` (Start)
 No version numbers or hashes enter it; docs-lint stays green.
-Commit `rulings/play/CLAUDE.start.md` from `mtg-reviewer` `main` verbatim as `CLAUDE.md`. Against today's it adds three bullets: the model line, the state-size line, and the re-pin line ("Re-pins come only through a ruling: when Play needs the new engine now or the user asks for a build to play, otherwise at most once per two card batches, riding along with a feature slice.").
+Commit `rulings/play/CLAUDE.start.md` from `mtg-reviewer` `main` verbatim as `CLAUDE.md`. Against today's it adds four bullets: the model line, the state-size line, the re-pin line, and the skills line (added 2026-12-17, user: "Add those four") ("Re-pins come only through a ruling: when Play needs the new engine now or the user asks for a build to play, otherwise at most once per two card batches, riding along with a feature slice.").
 ## 2. `HANDOFF.md` into a budgeted layout (its own commit, no decisions)
 - Line 1 gets `<!-- budget total=10000 preamble=400 -->`; each `## ` heading gets `<!-- budget N -->` with the budgets below. The total stays at most 10000 bytes.
   - `## State` 2000 (version, head, pins, current ruling; today's preamble text moves here) · `## Open items` 5500 · `## Next` 1200. Today the file is about 9.6 KB with one heading, so the work is mostly splitting it into these sections and moving closed items.

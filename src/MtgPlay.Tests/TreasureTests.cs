@@ -363,7 +363,7 @@ public static partial class Program
         Assert(res.ReplayOk, "replays");
         Assert(!res.RecordLine.Contains("etries", StringComparison.Ordinal) && !res.RecordLine.Contains("ancel", StringComparison.Ordinal), "the record is unchanged (play-record/2)");
         var cli = File.ReadAllText(Path.Combine(Root, "src", "MtgPlay.Cli", "Program.cs"));
-        Assert(cli.Contains("\"play-summary/3\"") && cli.Contains("w.WriteStartObject(\"targetRetries\")") && cli.Contains("w.WriteStartObject(\"cancels\")"),
+        Assert(cli.Contains("\"play-summary/4\"") && cli.Contains("w.WriteStartObject(\"targetRetries\")") && cli.Contains("w.WriteStartObject(\"cancels\")"),
             "the run summary carries both counts (play-summary/3)");
     }
 

@@ -46,11 +46,6 @@ public static class Prompts
         _ => "unsupported",
     };
 
-    /// <summary>
-    /// Auto-pass (play 0.1.5, the user's playtest ask 2026-12-10): true when the only things the engine offers besides
-    /// Pass are mana abilities, or actions the engine itself marks neither payable nor affordable. No rules logic: it
-    /// reads only the engine's own flags. The page passes for the user when this is true and auto-pass is on.
-    /// </summary>
     /// <summary>§4b: the search's heading, from how many cards may be taken.</summary>
     public static string SearchHeading(int min, int max)
     {
@@ -62,27 +57,20 @@ public static class Prompts
         return "Search your library: " + take + (min == 0 ? ". You may take none." : "");
     }
 
-    // Auto-pass (0.1.11, the user's playtest of 2026-12-12; not in the re-pin ruling, flagged for the reviewer): an
-    // ActivateAbility whose engine sentence reads "<cost>: Add …" is a mana ability (Sol Ring, Arcane Signet, a
-    // Treasure), and mana alone is nothing to do. The surface has no mana-ability flag (HANDOFF O-8), so this reads
-    // the 1.3.0 sentence; with no sentence (read back from a log) the ability counts as something to do, as before.
-    // 0.1.12 (engine 0.3.40, PlayerApi 1.4.0; review a1ce72f "For Play part B" item 4): Affordable now counts a
-    // Treasure, so 0.1.11's exception (stop while a sacrifice-for-mana ability is offered) is dropped. Known limit
-    // (engine O-50): a spell a target could make cheaper may read not affordable and is then passed over.
+    /// <summary>
+    /// Auto-pass (play 0.1.5, the user's playtest ask 2026-12-10): true when the only things the engine offers besides
+    /// Pass are mana abilities, or actions the engine itself marks neither payable nor affordable. No rules logic: it
+    /// reads only the engine's own flags. The page passes for the user when this is true and auto-pass is on.
+    /// 0.1.12 (engine 0.3.40): Affordable counts a Treasure. Known limit (engine O-50): a spell a target could make
+    /// cheaper may read not affordable and is then passed over.
+    /// </summary>
     public static bool NothingToDo(PriorityActionRequest r) =>
         !r.Available.Any(a => a.Type != PriorityActionType.Pass && !IsManaAbility(a) && (a.Payable || a.Affordable));
 
+    /// <summary>0.2.1 (PlayerApi 1.5.0, HANDOFF O-8 closed): a mana ability by the engine's own test (605.1a,
+    /// <c>AvailableAction.IsManaAbility</c>), replacing 0.1.11's reading of the sentence ("&lt;cost&gt;: Add …").</summary>
     public static bool IsManaAbility(AvailableAction a) =>
-        a.Type == PriorityActionType.ActivateManaAbility
-        || (a.Type == PriorityActionType.ActivateAbility && EffectOf(a.Sentence) is { } e
-            && e.StartsWith("Add ", StringComparison.Ordinal) && !e.Contains("target", StringComparison.Ordinal));
-
-    private static string? EffectOf(string? sentence)
-    {
-        if (sentence == null) return null;
-        int i = sentence.IndexOf(": ", StringComparison.Ordinal);
-        return i < 0 ? null : sentence.Substring(i + 2);
-    }
+        a.Type == PriorityActionType.ActivateManaAbility || a.IsManaAbility;
 
     public static void Write(Utf8JsonWriter w, DecisionRequest r, PlayerView v, SortedSet<string> defs, Func<string, string?>? nameOf = null)
     {
