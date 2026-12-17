@@ -1,67 +1,24 @@
+<!-- budget total=10000 preamble=400 -->
 # HANDOFF (State)
 
-Replaced each slice. Read second, after `CLAUDE.md`.
+Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/handoff-archive.md` (history; read a block only when a line here points at it).
 
-- **Version:** play 0.1.12
-- **Code head:** `f0c4224` (re-pin to engine 0.3.40, part B of `PLAY-2026-12-12-repin-0.3.39.md`, on `main` `18001a7` =
-  play 0.1.11). Branch `claude/project-thread-m5msp8`, mtg-play PR (link in the report). This file and the report are
-  the commit after it. Before it: 0.1.11 (part A, PR 12).
-- **Current ruling:** `rulings/PLAY-2026-12-12-repin-0.3.39.md` (parts A and B done). Also committed this slice:
-  `ENGINE-2026-12-12-a1ce72f-review.md` (its "For Play part B" section) and `PLAY-2026-12-12-cc4c06b-review.md`. The
-  user asked (2026-12-17) for no Windows zip of 0.1.12: wait for a larger update. Next: UI-3 (O-14) when ruled. Bot v1
-  step 2 (`PLAY-2026-12-05-bot-v1-step2.md`, on mtg-reviewer) still waits for the combat preview, which is planned as
-  PlayerApi 1.5.0 (not in 1.2.0-1.4.0); it commits `PLAY-2026-12-05-bot-v1-review.md` first.
-- **Way of working:** branch + pull request (`CLAUDE.md` from `rulings/play/CLAUDE.start.md`); the review thread
-  merges after an approving verdict and green CI; the user decides direction and Magic rules. GitHub `protect-main`
-  ruleset on `main` (pull request required, no force-push or delete).
-- **Interface:** `src/MtgPlay.Ui` (`dotnet run --project src/MtgPlay.Ui -c Release`, `--port` default 5170,
-  `--no-browser`): one game at a time, seat 0 human (`HumanAgent`, agentVersion = `PlayVersion.Current`), seats 1-3
-  random-2, the other decks in the order dain, frodo, slow_samurai, vrondiss. Finished games append to
-  `out/human-games.jsonl`. The runner's loop is `Runner.Session` (steppable); `Runner.PlayGame` is a Session with no
-  external seat. From 0.1.10: a game log built by comparing the human seat's views after each engine step
-  (`GameLog.cs`, `Session.AfterStep`; state JSON `log`), a combat panel, "Commander damage from you", clickable
-  graveyard/exile with card text, §4b search wording ("Take none"), and Host/Origin/Content-Type checks on every
-  request. From 0.1.11: the engine's sentences (menus, target prompts, searches; "(ability n)" only where two lines
-  read the same), search and arrange options named by card, entry-choice and mana-combination prompts, tagged mana
-  piles, hybrid costs, "Chosen:" and "back face up" tags. From 0.1.12: a Back button on every prompt the engine marks
-  `Cancelable` (sends `CancelResponse`; the page returns to priority), "Sacrifice Treasure: add {W}" for sacrificing
-  sources, a dimmed action starts at once and the engine's refusal ("Can't cast …") is shown as it is with the page at
-  priority (part A's "Start anyway / Back" step is gone). Auto-pass (from 0.1.11, the user's playtest) skips an
-  `ActivateAbility` whose sentence reads "<cost>: Add …" (Sol Ring, Arcane Signet, a Treasure); 0.1.12 dropped the
-  Treasure exception (0.3.40's `Affordable` counts Treasures). Windows build: CI artifact `mtg-play-ui-windows`
-  (framework-dependent); the user gets a self-contained zip in the project's shared folder (latest `mtg-play-0.1.11/`;
-  none for 0.1.12, at the user's ask).
-- **Engine pin:** 0.3.40, player surface `PlayerApi` 1.4.0 (`engine/0.3.40/`, from mtg-reviewer
-  `relay/engine-player-0.3.40/`, a .NET 10 build). `engine/0.3.40/PLAYER_API.md` is the reference (its header lists
-  every change since 1.1.1). 1.3.0's sentences and card ids and 1.4.0's `Cancelable` and `Sacrifices` are never
-  serialized: a request read back from a log has them null or false; `CancelResponse` is logged (`"cancel"`).
-- **Decks pin:** compiler `87975a7` (`decks/`, from mtg-reviewer `relay/compiler-decks-87975a7/`): dain, frodo (Frodo
-  v2), slow_samurai, vrondiss. Stand-in copies: dain 47, frodo 44, slow_samurai 48, vrondiss 51.
-- **Agents:** random-1 1.2.0, random-2 1.2.0 (from 0.1.11: they answer `EntryChoiceRequest` with one draw over the
-  options, plus "none" when allowed, and a combinations `ManaChoiceRequest` with one draw over the combinations; both
-  answer `ManaSourcesRequest` with the engine's `Suggested`. From 0.1.12: a refused target is followed by the other
-  options in random order, no-ward first, then `CancelResponse` when cancelable (P5's follow-up exception; counted in
-  `summary.json`); random-2 drops a plan whose next step or action the request no longer offers), human (the page; version = play version; auto-pass when
-  `nothingToDo`). bot-v1 1.0.0 planned (`docs/BOT_V1.md`), not built.
+## State <!-- budget 2000 -->
+- **Version:** play 0.1.12. **Code head:** `f0c4224` on `claude/project-thread-m5msp8` (mtg-play PR 13, part B of
+  `PLAY-2026-12-12-repin-0.3.39.md`); `main` `18001a7` = play 0.1.11.
+- **Current ruling:** `rulings/PLAY-2026-12-12-repin-0.3.39.md` (parts A and B done), with
+  `ENGINE-2026-12-12-a1ce72f-review.md` and `PLAY-2026-12-12-cc4c06b-review.md`. No Windows zip of 0.1.12 (user,
+  2026-12-17: wait for a larger update).
+- **Engine pin:** 0.3.40, `PlayerApi` 1.4.0 (`engine/0.3.40/`; reference `engine/0.3.40/PLAYER_API.md`).
+  **Decks pin:** compiler `87975a7` (`decks/`): dain, frodo, slow_samurai, vrondiss.
+- **Agents:** random-1 1.2.0, random-2 1.2.0, human (version = play version). bot-v1 planned (`docs/BOT_V1.md`).
 - **User decision (2026-12-05):** bot v1 mulligan keeps 7 with 2-6 lands and a spell while the decks are stand-in heavy.
-- **Record schema:** play-record/2 (`docs/RECORD.md`; summary.json is play-summary/3: `targetRetries`, `cancels`). Golden:
-  `tests/golden/records-seed0-2.jsonl` (random-1) and `records-random2-seed0-2.jsonl`, both at 15 turns per seat.
-  The random-1 proof fixture (play 0.1.1's records) was retired at 0.1.6: the engine's games changed (CR 103.8c first
-  draw, 601.2g targets), so "equal except engine and logDigest" no longer holds or means anything.
-  The page's scripted games (seeds 0-2, first listed option) write `out/human-scripted.jsonl`, and the Treasure
-  acceptance game (Frodo seed 0) writes `out/treasure-page.jsonl`; CI compares both across operating systems (not
-  golden files).
-- **Caps:** `--max-turns-per-seat` (default 60). Step cap default 10,000 and log cap 20,000 per 60 engine turns (40,000
-  and 80,000 at four seats).
-- **Workflows:** all three `permissions: contents: read`, actions pinned to commit SHAs (listed in the 0.1.10 report;
-  bumps come with a ruling, no automatic updater), manual-run inputs via `env`, checked before use (agent names against
-  `MtgPlay.Cli agents`).
-- **Last CI:** in `reports/2026-12-17-f0c4224.md` (code head `f0c4224`, Windows and Linux, every job).
-- **Toolchain:** .NET 10 SDK, all projects `net10.0` (10.0.116 locally via apt; CI `10.0.x`). The engine binary is
-  net10.0 (from 0.3.34), no packages. CI artifact downloads are blocked from
-  the build workspace.
+- **Record schema:** play-record/2, summary play-summary/3 (`docs/RECORD.md`); goldens in `tests/golden/`.
+- **Last CI:** in `reports/2026-12-17-f0c4224.md`.
+- Full text of these lines, and the interface, way of working, caps, workflows and toolchain notes: archive block
+  "2026-12-17, from 5860fb9".
 
-## Open items
+## Open items <!-- budget 5500 -->
 - **O-14** (playtest 2026-12-10) The saved human game is the record line only (summary), not the decisions, so a
   played game cannot be replayed afterwards to check a complaint. Saving the decision list (or the log) would.
 - **O-21** (0.1.11) A search that finds nothing gets no log line ("The search found no matching card.", ruling §2.11):
@@ -104,3 +61,8 @@ Replaced each slice. Read second, after `CLAUDE.md`.
   `AbilityTargetsRequest`. Engine O-50: a spell that a target could make cheaper may show dimmed although some target
   pays; pressing it still starts the cast.
 - **O-11** Pinned decks are 85-90 lands in 99 (stand-ins). Mulligan dial `keep7MaxLands` 6 until the decks change.
+
+## Next <!-- budget 1200 -->
+- UI-3 (O-14) when ruled.
+- Bot v1 step 2 (`PLAY-2026-12-05-bot-v1-step2.md`) waits for the combat preview, planned as PlayerApi 1.5.0 (not in
+  1.2.0-1.4.0); it commits `PLAY-2026-12-05-bot-v1-review.md` first.
