@@ -115,3 +115,11 @@ Replaced each slice. Read second, after `CLAUDE.md`.
   `AbilityTargetsRequest`. Engine O-50: a spell that a target could make cheaper may show dimmed although some target
   pays; pressing it still starts the cast.
 - **O-11** Pinned decks are 85-90 lands in 99 (stand-ins). Mulligan dial `keep7MaxLands` 6 until the decks change.
+
+## 2026-12-17, from 5efc6ed (main): O-10, O-24, closed in 0.2.1 (e4758de), text as it stood
+
+- **O-10** Bot v1 step 2b (attacks, blocks, tests 10-15, 1,000 games) waits on engine ask 3 (combat preview, planned
+  as PlayerApi 1.5.0) plus 3b (legal blockers per attacker; previews of other seats' attacks). New asks from the walkthrough: 4 confirmed (no "enters tapped" fact), 5 (no description of what an
+  activated ability does; bushido absent from `Keywords`). See `docs/BOT_V1.md` §8.
+- **O-24** (0.2.0) bot-v1 as Frodo won 0 of 12 in a smoke run: the tall style equips the commander, which the combat
+  stand-in keeps home. Check again in step 2b.
