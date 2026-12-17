@@ -373,3 +373,55 @@ Ruling `PLAY-2026-12-17-bot-v1-step2b.md`, engine 0.3.41 (`PlayerApi` 1.5.0, §4
   value blocks, minimum blockers, previews); tests and the in-game checks read it.
 - **Runs:** `--rotate-agents` turns the agent list by game seed (seat s gets agent `(s − seed mod n) mod n`), so seed
   ranges join into one run; `join` puts shard records back in seed order (`docs/RECORD.md`).
+
+## 12. v1.1: the Vrondiss seat
+Ruling `PLAY-2026-12-17-bot-v1-vrondiss.md`. Diagnosis written before any code change, from the practice seeds only
+(2000–2999, the finish-line setup; bot v1 1.0.0 won 707/1,000, as Vrondiss 125/250 = 50.0%). Each of the 250 Vrondiss
+games (seeds ≡ 3 mod 4) was replayed with a combat trace (worst gain per attacker, keep-home result, declared attackers);
+the replays won the same 125 games.
+
+**What loses.** 125 losses: 109 to life 0 (704.5a), 16 to commander damage (704.6c). In losses Vrondiss attacks
+2.3 times a game (5.2 in wins). Two rules hold attackers back:
+1. **Keep-home when staying home doesn't save it.** The keep-home check drops the lowest-value candidate while the
+   threat's full attack would still kill bot v1, and keeps going until no candidate is left, even when the last check
+   says bot v1 dies with every creature home. Then nothing attacks and nothing is saved. This happened in 63 of the 125
+   losses (157 decisions; 123 of them kept home an attacker with a positive worst gain; median life 5.5), against 4 of
+   the 125 wins (13 decisions).
+2. **One-shot attackers never look worth it.** Vrondiss's 5/4 Dragon Spirit token has "When this token deals damage,
+   sacrifice it" (deck file, Vrondiss's enrage text). The preview shows it leaving even unblocked, so its own value (5)
+   is subtracted from every outcome: unblocked it scores 5 damage − 5 = 0, blocked it scores below 0. Its worst gain
+   was below 0 in 939 of 1,050 attack options in losses (540 of 751 in wins); it attacked 89 times in 125 losses.
+
+Vrondiss itself had a worst gain below 0 in 888 of 1,396 options in losses (432 of 1,200 in wins): a symptom of the
+board (bigger blockers across the table), not a rule to change; the commander-survives-every-block guard stays.
+
+**Examples (practice seeds).**
+- **2003** (Dáin won, 50 turns): at life 5 and then 4, Vrondiss (+2 to +4), Atarka (+12) and Thunderbreak Regent (+8)
+  could each attack for a gain; the check said Dáin's board kills bot v1 even with all of them home, so all stayed
+  home, three combats running. Bot v1 went to life 0 on turn 45.
+- **2015** (Dáin won, 57 turns): the Dragon Spirit scored −1 to −8 in nine combats and never attacked; at life 12 and
+  11 Wrathful Red Dragon (+5) and Skyship Stalker (+3) stayed home although the check still said bot v1 dies. Lost to
+  21 commander damage.
+- **2019** (Slow Samurai won, 69 turns): at life 10 and then 3, Wrathful Red Dragon (+5) and a Dragon Spirit (0) stayed
+  home with the check still losing; life 0 two turns later.
+
+**Rule changes planned (general, no card or deck names in code; profile role rows unchanged).**
+- **R1, keep-home only when it saves:** before dropping anyone, check with every candidate home. If bot v1 would still
+  lose (or the check can't tell past the cap, as before: all home), nothing is kept home on that check's account and
+  the candidates attack as chosen. Otherwise as before: drop the lowest-value candidate while the check says it loses.
+- **R2, a one-shot attacker is spent either way:** when the unblocked preview shows the attacker itself leaving the
+  battlefield, its own leaving is not counted as a loss in any of its attack outcomes (it is spent whenever it deals
+  damage, attacking or blocking). Everything else in the gain stays: what it kills, what else of ours dies, damage.
+- **R3, found while testing R1 (not in the diagnosis above):** the keep-home check sent every blocker at the threat's
+  attacker with the most power, so against two equal attackers it blocked one twice and let the other through, calling
+  boards lost that two blockers would hold. Each blocker now takes the attacker with the most power that no other
+  blocker has taken; only when every attacker it can block is taken does it join one. Without R3, R1 would attack out
+  of such boards.
+
+**As built (play 0.2.2, `bot-v1` 1.1.0, profile `default@1.1.0`).** R1-R3 in `BotV1Combat.cs`; trace fields
+`KeepHomeHopeless` and `OneShot`. Profile: version only, no role row changed. Equip guard (O-23) and the 128-preview
+cap kept; R1's all-home check is one more preview inside the keep-home reserve. Practice seeds 2000-2999 (CI, 1,000
+games): bot v1 707 → **764** (76.4%); dain 178 → 190, frodo 224 → 226, slow_samurai 180 → 201, vrondiss 125 → **147**.
+Each rule's share, Vrondiss seat (250 practice games, local, the rule taken out): without R2 138, without R1 and R3 132
+(R1 leans on R3, which changes every keep-home check, so the two were taken out together).
+

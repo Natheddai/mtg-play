@@ -4,18 +4,20 @@
 Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/handoff-archive.md` (history; read a block only when a line here points at it).
 
 ## State <!-- budget 2000 -->
-- **Version:** play 0.2.1. **Code head:** `e4758de` on `claude/project-thread-m5msp8` (bot v1 step 2b, the open PR from this branch); `main`
-  `5efc6ed` = play 0.2.0.
-- **Current ruling:** `rulings/PLAY-2026-12-17-bot-v1-step2b.md` (done; stop for review; ends milestone 2), with
-  `PLAY-2026-12-05-bot-v1-step2.md` and the state rules `PLAY-2026-12-17-credit-rules.md`. No Windows zip since 0.1.11
+- **Version:** play 0.2.2. **Code head:** `3c59d80` on `claude/project-thread-m5msp8` (bot v1.1, the open PR from this
+  branch); `main` `7866631` = play 0.2.1.
+- **Current ruling:** `rulings/PLAY-2026-12-17-bot-v1-vrondiss.md` (done; stop for review; ends milestone 2), with
+  `PLAY-2026-12-17-bot-v1-step2b.md` and the state rules `PLAY-2026-12-17-credit-rules.md`. No Windows zip since 0.1.11
   (user, 2026-12-17: wait for a larger update).
 - **Engine pin:** 0.3.41, `PlayerApi` 1.5.0 (combat preview; `engine/0.3.41/PLAYER_API.md`).
   **Decks pin:** compiler `cfe9a2f` (`decks/`): dain, frodo, slow_samurai, vrondiss.
-- **Agents:** random-1 1.2.0, random-2 1.2.0, human (version = play version), **bot-v1 1.0.0** with profile
-  `default@1.0.1` (combat through the engine's previews; `docs/BOT_V1.md` §10-§11).
+- **Agents:** random-1 1.2.0, random-2 1.2.0, human (version = play version), **bot-v1 1.1.0** with profile
+  `default@1.1.0` (combat through the engine's previews; `docs/BOT_V1.md` §10-§12).
+- **Seeds:** finish-line practice 2000-2999 (free); judging 5000-5999 (run once, when the PR opens: CI skips the finish
+  line on later pushes to a PR); old 0-999. `workflow_dispatch` names its first seed.
 - **User decision (2026-12-05):** bot v1 mulligan keeps 7 with 2-6 lands and a spell while the decks are stand-in heavy.
 - **Record schema:** play-record/2, summary play-summary/4, join play-join/1 (`docs/RECORD.md`); goldens in `tests/golden/`.
-- **Last CI:** in `reports/2026-12-17-e4758de.md`.
+- **Last CI:** in `reports/2026-12-17-3c59d80.md`.
 - Interface, way of working, caps, workflows and toolchain notes: archive block "2026-12-17, from 5860fb9".
 
 ## Open items <!-- budget 5500 -->
@@ -27,8 +29,9 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
 - **O-1** Baselines (0.1.12, engine 0.3.40, decks 87975a7, 100 games, seed 0): random-1 ×4 96% won at 60 per player;
   random-2 ×4 99%; random-2 vs three random-1, rotated, **all seats 88.25%**. bot-v1 0.9.0 (combat stand-in) seat 0 vs
   three random-2: 41 of 100. **bot-v1 1.0.0 finish line** (0.2.1, engine 0.3.41, decks cfe9a2f, 1,000 games, rotated,
-  60 per player): **698 of 1000 = 69.8% (95% 66.9-72.6%), two games short of the
-  70% bar**; dain 74.8%, frodo 88.4%, slow_samurai 70.0%, vrondiss 46.0%; random-2 10.1%. No capped games.
+  60 per player): 698 of 1000 = 69.8% (66.9-72.6%); vrondiss 46.0%. **bot-v1 1.1.0** (0.2.2), same setup: old seeds
+  0-999 774 (77.4%), practice 2000-2999 764 (76.4%, 1.0.0: 707), **judging 5000-5999 784 (78.4%, 75.7-80.8%): bar
+  met**; vrondiss 153 of 250 judged. No capped games.
 - **O-20** (UI-2) The log can't show who caused a change, the order inside one engine step, hidden reasons, prevented
   damage, tapping, or an exiled card's owner (engine: exile `CardView` has no owner). Waits on O-12a and that owner
   field. Log kinds not reached by the pinned decks: exiled from the battlefield, battlefield to command zone, exile
@@ -61,14 +64,13 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
   payable again and again, and Dáin (the commander, untapped) was never among its targets. bot-v1 equips each
   Equipment once a turn now; the engine side is for the user to relay.
 - **O-25** (0.2.1) Decks cfe9a2f add Path of Mettle // Metzali's back-face abilities; with no description of what an
-  activated ability does (O-10's ask 5, `docs/BOT_V1.md` §8), profile `default@1.0.1` sets both to never. bot-v1 as
-  Vrondiss wins least (115 of 250, 46.0%); the role table has no reason yet.
+  activated ability does (O-10's ask 5, `docs/BOT_V1.md` §8), profile `default@1.0.1` sets both to never. Vrondiss's
+  low win rate was combat, not roles (`docs/BOT_V1.md` §12, bot v1.1): still the weakest seat (58.8% on practice).
 - **O-26** (0.2.1) BOT_V1 asks still open from O-10 (closed): 3b's other-seat attack previews are not used; ask 4 (no
   "enters tapped" fact) and ask 5 (no ability description; bushido absent from `Keywords`).
 - **O-11** Decks cfe9a2f play 68-78 lands of 99 (stand-ins included; 87975a7: 85-90). Mulligan dial `keep7MaxLands` 6
   stays until the user rules on it.
 
 ## Next <!-- budget 1200 -->
-- Review of this PR (bot v1 step 2b; finish line 69.8%, two games short of 70%: for the reviewer to rule on). It
-  ends milestone 2: no new work until the user says go.
+- Review of this PR (bot v1.1, the Vrondiss seat). It ends milestone 2: no new work until the user says go.
 - After that, as ruled: UI-3 (O-14), the random-2 minor (O-8), Windows zip with the next larger update.

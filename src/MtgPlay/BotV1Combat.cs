@@ -43,6 +43,11 @@ public sealed class CombatTrace
     public List<int> KeptHome { get; } = new();
     /// <summary>Attack: whether the last keep-home preview said bot v1 survives (null: no threat or not previewed).</summary>
     public bool? KeepHomeAlive;
+    /// <summary>Attack (v1.1 R1): the threat's full attack kills bot v1 even with every candidate home, so the check
+    /// kept nobody home.</summary>
+    public bool KeepHomeHopeless;
+    /// <summary>Attack (v1.1 R2): attackers the unblocked preview shows leaving the battlefield (spent either way).</summary>
+    public List<int> OneShot { get; } = new();
     /// <summary>Block: whether the no-block preview said bot v1 would lose (unknown counts as lose).</summary>
     public bool LethalWithoutBlocks;
     public List<(int Blocker, int Attacker)> Chumps { get; } = new();
@@ -161,6 +166,9 @@ public sealed partial class BotV1Core
             // Single blocks only (declared simplification): a "N or more" attacker meets no single block.
             var blockers = opt == null || opt.MinimumBlockers > 1 || opt.CanBeBlockedBy.IsDefaultOrEmpty
                 ? new List<int>() : opt.CanBeBlockedBy.OrderBy(x => x).ToList();
+            // v1.1 R2: an attacker the unblocked preview shows leaving is spent whenever it deals damage, so its own
+            // leaving is no loss in any outcome (the first option previewed is always the unblocked one).
+            bool oneShot = false;
             var options = new List<int?> { null };
             options.AddRange(blockers.Select(b => (int?)b));
             foreach (var b in options)
@@ -172,7 +180,9 @@ public sealed partial class BotV1Core
                 if (pv == null) { known = false; break; }
                 if (b != null && !pv.Legal && pv.Complete) continue;   // that single block can't be made: no outcome to fear
                 if (Unknown(pv)) { known = false; break; }
-                int gain = Gain(pv) + (b == null ? DamageTo(pv, def) : 0);
+                if (b == null && me != null && Gone(pv, a.CreatureId)) { oneShot = true; _trace.OneShot.Add(a.CreatureId); }
+                int gain = Gain(pv) + (b == null ? DamageTo(pv, def) : 0)
+                    + (oneShot && me != null && Gone(pv, a.CreatureId) ? PermanentValue(me) : 0);
                 worst = worst is int w ? Math.Min(w, gain) : gain;
                 if (me != null && IsOwnCommander(me) && Gone(pv, a.CreatureId)) commanderSafe = false;
             }
@@ -197,9 +207,22 @@ public sealed partial class BotV1Core
             .OrderBy(x => x.ObjectId).ToList();
         if (theirs.Count == 0) return;
         var attacks = theirs.Select(x => new AttackAssignment(x.ObjectId, _seat)).ToImmutableArray();
+        bool first = true;
+        bool? allHomeAlive = null;
         while (cands.Count > 0)
         {
             bool? alive = KeepHomeAlive(threat, attacks, cands);
+            if (first && alive == false)
+            {
+                // v1.1 R1: keeping attackers home only counts if it saves bot v1. With every candidate home and the
+                // threat still killing it (a known preview), nobody stays home on this check's account.
+                first = false;
+                bool? allHome = KeepHomeAlive(threat, attacks, new List<(int Id, int Defender)>(), unknownLoses: false);
+                if (allHome == false) { _trace.KeepHomeAlive = false; _trace.KeepHomeHopeless = true; return; }
+                if (allHome == null) alive = null;
+                allHomeAlive = allHome;
+            }
+            first = false;
             _trace.KeepHomeAlive = alive;
             if (alive == true) return;
             var drop = cands.OrderBy(c => Permanent(c.Id) is { } p ? PermanentValue(p) : 0).ThenBy(c => c.Id).First();
@@ -212,28 +235,35 @@ public sealed partial class BotV1Core
                 cands.Clear();
             }
         }
+        // Everyone home: that is the board the all-home check already previewed.
+        if (cands.Count == 0 && allHomeAlive == true) _trace.KeepHomeAlive = true;
     }
 
-    private bool? KeepHomeAlive(int threat, ImmutableArray<AttackAssignment> attacks, List<(int Id, int Defender)> cands)
+    private bool? KeepHomeAlive(int threat, ImmutableArray<AttackAssignment> attacks, List<(int Id, int Defender)> cands,
+        bool unknownLoses = true)
     {
         var attacking = new HashSet<int>(cands.Select(c => c.Id));
         var mine = _view.Battlefield.Where(x => x.Controller == _seat && IsCreature(x) && !x.Tapped
             && (!attacking.Contains(x.ObjectId) || Has(x.Keywords, "vigilance"))).OrderBy(x => x.ObjectId).ToList();
         var bp = RunBlocks(threat, attacks);
         if (bp == null) return null;
-        if (!bp.Legal) return false;
+        if (!bp.Legal) return unknownLoses ? false : null;
         var blocks = ImmutableArray.CreateBuilder<BlockAssignment>();
+        var taken = new HashSet<int>();
         foreach (var b in mine)
         {
+            // v1.1 R3: the attacker with the most power that no other blocker has taken yet; only when every attacker
+            // it can block is taken does it join one (1.0.0 sent every blocker at the same biggest attacker).
             var target = bp.Attackers
                 .Where(o => o.MinimumBlockers <= 1 && !o.CanBeBlockedBy.IsDefaultOrEmpty && o.CanBeBlockedBy.Contains(b.ObjectId))
                 .Select(o => Permanent(o.AttackerId)).Where(p => p != null)
-                .OrderByDescending(p => p!.Power ?? 0).ThenBy(p => p!.ObjectId).FirstOrDefault();
-            if (target != null) blocks.Add(new BlockAssignment(b.ObjectId, target.ObjectId));
+                .OrderBy(p => taken.Contains(p!.ObjectId) ? 1 : 0)
+                .ThenByDescending(p => p!.Power ?? 0).ThenBy(p => p!.ObjectId).FirstOrDefault();
+            if (target != null) { blocks.Add(new BlockAssignment(b.ObjectId, target.ObjectId)); taken.Add(target.ObjectId); }
         }
         var pv = RunPreview(new CombatProposal(threat, attacks, blocks.ToImmutable(), ImmutableArray<BlockerOrderProposal>.Empty));
         if (pv == null) return null;
-        if (Unknown(pv) || Me(pv) is not { } me) return false;
+        if (Unknown(pv) || Me(pv) is not { } me) return unknownLoses ? false : null;
         return !me.WouldLose;
     }
 

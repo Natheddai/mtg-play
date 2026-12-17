@@ -3,6 +3,10 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      base_seed:
+        description: "first game seed of the finish-line run (pull requests use 5000, the judging seeds of ruling PLAY-2026-12-17-bot-v1-vrondiss; practice 2000, old 0)"
+        required: true
 
 permissions:
   contents: read
@@ -104,14 +108,17 @@ jobs:
           cmp runs/run-Linux/treasure-page.jsonl runs/run-Windows/treasure-page.jsonl
           echo "identical"
 
+  # Ruling PLAY-2026-12-17-bot-v1-vrondiss §1/§4: pull requests judge on seeds 5000-5999 (BASE below); a manual run
+  # names its first seed (practice 2000, old finish line 0). The shards don't wait for the suite.
   # Ruling PLAY-2026-12-17-bot-v1-step2b §3, the finish line: bot-v1 against three random-2, 1,000 games, the bot
   # rotated through the four deck seats by seed (250 each), 60 turns per player. Cut into eight seed ranges of 125
   # games that run side by side; `join` puts them back in seed order (equal to one unsplit run: suite test "finish
   # line: 20 games ... joined equal one unsplit run"). Pull requests and manual runs only (a push to the branch would
   # run it twice).
   finish-line-shard:
-    if: github.event_name != 'push'
-    needs: build-test-run
+    # Judging seeds run once (ruling PLAY-2026-12-17-bot-v1-vrondiss §1): when the pull request opens (or reopens),
+    # never again on later pushes to it; manual runs name their own first seed.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action != 'synchronize')
     strategy:
       fail-fast: false
       matrix:
@@ -125,9 +132,12 @@ jobs:
           dotnet-version: 10.0.x
       - name: build (Release)
         run: dotnet build src/MtgPlay.Cli -c Release
-      - name: games ${{ matrix.shard }}*125 to ${{ matrix.shard }}*125+124
+      - name: games BASE+${{ matrix.shard }}*125 to BASE+${{ matrix.shard }}*125+124
+        env:
+          BASE: ${{ github.event.inputs.base_seed || '5000' }}
         run: |
-          seed=$(( ${{ matrix.shard }} * 125 ))
+          seed=$(( BASE + ${{ matrix.shard }} * 125 ))
+          echo "first seed $seed"
           dotnet run --project src/MtgPlay.Cli -c Release --no-build -- run --games 125 --seed $seed --parallel $(nproc) \
             --agents bot-v1,random-2,random-2,random-2 --rotate-agents --max-turns-per-seat 60 \
             --out out/shard/records.jsonl --summary out/shard/summary.json
@@ -139,7 +149,7 @@ jobs:
             out/shard/summary.json
 
   finish-line:
-    if: github.event_name != 'push'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action != 'synchronize')
     needs: finish-line-shard
     runs-on: ubuntu-latest
     steps:
@@ -152,10 +162,12 @@ jobs:
           pattern: finish-shard-*
           path: shards
       - name: join the eight shards; win rate with 95% Wilson range, overall and per deck (bar 70%)
+        env:
+          BASE: ${{ github.event.inputs.base_seed || '5000' }}
         run: |
           dotnet build src/MtgPlay.Cli -c Release
           dotnet run --project src/MtgPlay.Cli -c Release --no-build -- join --out out/finish/records.jsonl --summary out/finish/summary.json shards/*/summary.json
-          python3 -c "import json; w=[x for x in json.load(open('out/finish/summary.json'))['wins'] if x['agent']=='bot-v1' and x.get('deck') is None][0]; print('bot-v1 finish line', w['wins'], 'of', w['seats'], 'bar 70%:', 'MET' if w['wins']*10 >= 7*w['seats'] else 'MISSED')"
+          python3 -c "import json; w=[x for x in json.load(open('out/finish/summary.json'))['wins'] if x['agent']=='bot-v1' and x.get('deck') is None][0]; import os; print('bot-v1 finish line, first seed', os.environ['BASE'], ':', w['wins'], 'of', w['seats'], 'bar 70%:', 'MET' if w['wins']*10 >= 7*w['seats'] else 'MISSED')"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: finish-line

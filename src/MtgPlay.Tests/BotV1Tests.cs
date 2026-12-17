@@ -15,8 +15,9 @@ namespace MtgPlay.Tests;
 /// </summary>
 public static partial class Program
 {
-    /// <summary>SHA-256 of profiles/default.json as committed for default@1.0.1 (test 22; 1.0.1 adds the two Metzali rows, decks cfe9a2f).</summary>
-    public const string DefaultProfileSha256 = "46639fac034f82f18726e37e1c238379cb56d93f193208f386244687c33946aa";
+    /// <summary>SHA-256 of profiles/default.json as committed for default@1.1.0 (test 22; 1.0.1 added the two Metzali rows,
+    /// decks cfe9a2f; 1.1.0 changes only the version, for bot v1.1's rules R1 and R2).</summary>
+    public const string DefaultProfileSha256 = "5d06a896ae428358637b403c19077de5dd6f2324d2736769ab4f68508939da55";
     private const int BotGamesPerSeat = 6;
 
     private static void BotV1Tests()
@@ -39,12 +40,15 @@ public static partial class Program
         Test("bot-v1 §9.10 attack the leader: opponents with 3, 9 and 5 power: it attacks the 9; equal power: the higher life", BotAttackLeader);
         Test("bot-v1 §9.11 safe attack: a 4/5 into 2/2s attacks; a 2/2 into a 4/4 and an attacker into a blocker the preview grows to 8/8 stay home; an unknown preview stays home", BotSafeAttack);
         Test("bot-v1 §9.12 keep blockers home: at 6 life facing 7 power, the cheapest attacker stays home until the preview says it survives", BotKeepHome);
+        Test("bot-v1 v1.1 R1 keep-home only when it saves: at 6 life facing three 7/7s with two creatures, staying home can't save it, so both attack; R3: facing two 7/7s the two block different ones, so both stay home", BotKeepHomeHopeless);
+        Test("bot-v1 v1.1 R2 one-shot attacker: a 5/4 token sacrificed when it deals damage attacks into a 2/2 (spent either way); a plain 2/2 into a 4/4 still stays home", BotOneShot);
         Test("bot-v1 §9.13 chump only to survive: facing lethal the biggest attacker gets the smallest blocker; facing non-lethal with no good block, no block", BotChump);
         Test("bot-v1 §9.14 good blocks: a 3/3 blocks an attacking 2/2; the commander blocks only when the preview says it survives", BotGoodBlocks);
         Test("bot-v1 §9.15 no lone block on menace (CR 702.111b)", BotMenace);
         Test("bot-v1 equip loop guard: an Equipment whose chosen creature is not offered is equipped once that turn (game seed 10)", BotEquipOnce);
         Test("bot-v1 follow-up: a refused target tries the others (no-ward first), then cancels; not cancelable: none", BotFollowUp);
         Test("bot-v1 in-game: every scenario rule holds in seeded games, every game replays, 0 rejections (§9.1-9.20, P4, P5)", BotInGameRules);
+        Test("bot-v1 v1.1 in-game: practice seeds 2003, 2007, 2015, 2019 (Vrondiss seat): R1 and R2 met and held, every game replays from its log (P4, P5)", BotV11InGame);
         Test("bot-v1 §9.23 every request kind that occurs is answered, rejections 0 (P5)", BotEveryKind);
         Test("bot-v1 review (a): role coverage over the games: every offered ability has a role or is an equip; 0 target requests for default-role cards", BotCoverage);
         Test("bot-v1 §9.21 determinism: the same seeds give byte-identical records; bot v1 never reads its stream", BotDeterminism);
@@ -87,7 +91,8 @@ public static partial class Program
         public int AddHand(string def) { var id = _next++; Hand.Add(new CardView(id, def)); return id; }
 
         public PermanentView Add(string def, int controller, int? power = null, int? toughness = null, bool commander = false,
-            ManaCost? ward = null, bool tapped = false, int? attachedTo = null, int? attacking = null, string[]? keywords = null)
+            ManaCost? ward = null, bool tapped = false, int? attachedTo = null, int? attacking = null, string[]? keywords = null,
+            bool token = false)
         {
             var f = BotFacts()(def) ?? throw new Exception($"no facts for {def}");
             var p = new PermanentView(_next++, def, controller, controller, tapped, false, 0, false, 0, attachedTo, null,
@@ -95,6 +100,7 @@ public static partial class Program
                 f.Keywords.IsDefault ? ImmutableArray<string>.Empty : f.Keywords, ward!, commander ? controller + 1 : null, null,
                 ImmutableArray<int>.Empty, null!, false);
             if (keywords != null) p = p with { Keywords = keywords.ToImmutableArray() };
+            if (token) p = p with { IsToken = true };
             if (attacking != null) p = p with { AttackingPlayer = attacking };
             Field.Add(p);
             if (attachedTo is int host)
@@ -395,6 +401,8 @@ public static partial class Program
         private readonly Board _b;
         public readonly Dictionary<int, (int P, int T)> Grows = new();
         public readonly HashSet<int> UnknownFor = new();
+        /// <summary>Creatures sacrificed when they deal damage (a one-shot, like Vrondiss's Dragon Spirit token).</summary>
+        public readonly HashSet<int> SpentOnDamage = new();
         public int Combats, Blocks;
         public StubPreview(Board b) => _b = b;
 
@@ -453,7 +461,8 @@ public static partial class Program
             var ids = p.Attacks.Select(a => a.AttackerId).Concat(p.Blocks.Select(x => x.BlockerId)).Distinct().OrderBy(x => x);
             var creatures = ids.Select(id => new CreatureOutcome(id, P(id).DefinitionId, P(id).Controller, Pow(id), Tough(id),
                 dealt.TryGetValue(id, out var l) ? l.ToImmutableArray() : ImmutableArray<DamageLine>.Empty, ImmutableArray<DamageLine>.Empty,
-                (taken.TryGetValue(id, out var t) ? t : 0) >= Tough(id) && !Kw(P(id), "indestructible"), null!, false, false)).ToImmutableArray();
+                ((taken.TryGetValue(id, out var t) ? t : 0) >= Tough(id) && !Kw(P(id), "indestructible"))
+                    || (SpentOnDamage.Contains(id) && dealt.ContainsKey(id)), null!, false, false)).ToImmutableArray();
             var players = Enumerable.Range(0, 4).Select(s => new PlayerOutcome(s, _b.Life[s], _b.Life[s] - toPlayer[s], toPlayer[s], 0,
                 ImmutableArray<CommanderDamageView>.Empty, 0, _b.Life[s] - toPlayer[s] <= 0, _b.Life[s] - toPlayer[s] <= 0 ? "704.5a" : null!, false)).ToImmutableArray();
             return new CombatPreview(true, null, 0, creatures, players, none, ImmutableArray<PreviewFlag>.Empty, true);
@@ -545,6 +554,55 @@ public static partial class Program
         // At 40 life the same board attacks with both.
         b.Life[1] = 40;
         Assert(Ask<DeclareAttackersResponse>(NewBot(), b, Attackers(b, cheap, dear), new StubPreview(b)).Assignments.Length == 2, "at 40 life something stayed home");
+    }
+
+    private static void BotKeepHomeHopeless()
+    {
+        // Bot at 6 life with two creatures; seat 2 has three tapped 7/7s that will attack next turn. Nobody can block the
+        // bot's attack. Even with both home, one 7/7 gets through for 7: staying home saves nothing, so both attack.
+        var b = new Board { Seat = 1, Active = 1, Step = TurnStep.DeclareAttackers };
+        b.Life[1] = 6;
+        var cheap = b.Add("devoted_retainer", 1);
+        var dear = b.Add("samurai_enforcers", 1);
+        for (int i = 0; i < 3; i++) b.Add("samurai_enforcers", 2, power: 7, toughness: 7, tapped: true);
+        var bot = NewBot();
+        var r = Ask<DeclareAttackersResponse>(bot, b, Attackers(b, cheap, dear), new StubPreview(b));
+        Assert(r.Assignments.Length == 2, $"attackers {r.Assignments.Length}, want both (1.0.0 kept both home)");
+        Assert(bot.LastCombat.KeepHomeHopeless && bot.LastCombat.KeptHome.Count == 0 && bot.LastCombat.KeepHomeAlive == false, "hopeless trace");
+        // Two 7/7s (R3): with both home each blocks a different 7/7 and bot v1 lives, so keep-home still applies
+        // (1.0.0 sent both blockers at the same 7/7 and judged the board hopeless).
+        var b2 = new Board { Seat = 1, Active = 1, Step = TurnStep.DeclareAttackers };
+        b2.Life[1] = 6;
+        var c2 = b2.Add("devoted_retainer", 1);
+        var d2 = b2.Add("samurai_enforcers", 1);
+        for (int i = 0; i < 2; i++) b2.Add("samurai_enforcers", 2, power: 7, toughness: 7, tapped: true);
+        var bot2 = NewBot();
+        var r2 = Ask<DeclareAttackersResponse>(bot2, b2, Attackers(b2, c2, d2), new StubPreview(b2));
+        Assert(r2.Assignments.IsEmpty && !bot2.LastCombat.KeepHomeHopeless && bot2.LastCombat.KeepHomeAlive == true,
+            $"two 7/7s: both should stay home to block (keep-home saves it): attacked {r2.Assignments.Length}, hopeless {bot2.LastCombat.KeepHomeHopeless}, alive {bot2.LastCombat.KeepHomeAlive}, kept [{string.Join(",", bot2.LastCombat.KeptHome)}]");
+    }
+
+    private static void BotOneShot()
+    {
+        // A 5/4 token sacrificed when it deals damage, into an untapped 2/2: unblocked it deals 5 and is spent; blocked it
+        // kills the 2/2 and is spent. 1.0.0 counted the token's own leaving (5) as a loss: worst 2 − 5 < 0, home.
+        var b = new Board { Seat = 1, Active = 1, Step = TurnStep.DeclareAttackers };
+        var spirit = b.Add("samurai_enforcers", 1, power: 5, toughness: 4, token: true);
+        var blocker = b.Add("dwarven_provisioner", 2);
+        var stub = new StubPreview(b);
+        stub.SpentOnDamage.Add(spirit.ObjectId);
+        var bot = NewBot();
+        var r = Ask<DeclareAttackersResponse>(bot, b, Attackers(b, spirit), stub);
+        Assert(r.Assignments.Length == 1 && r.Assignments[0].AttackerId == spirit.ObjectId, "the one-shot token stayed home");
+        Assert(bot.LastCombat.OneShot.SequenceEqual(new[] { spirit.ObjectId }), "one-shot trace");
+        Assert(bot.LastCombat.WorstGain[spirit.ObjectId] == bot.PermanentValue(blocker), $"worst gain {bot.LastCombat.WorstGain[spirit.ObjectId]}, want the 2/2's value");
+        // Not a one-shot: a 2/2 into a 4/4 still counts its own death and stays home.
+        var b2 = new Board { Seat = 1, Active = 1, Step = TurnStep.DeclareAttackers };
+        var small = b2.Add("dwarven_provisioner", 1);
+        b2.Add("samurai_enforcers", 2);
+        var bot2 = NewBot();
+        Assert(Ask<DeclareAttackersResponse>(bot2, b2, Attackers(b2, small), new StubPreview(b2)).Assignments.IsEmpty && bot2.LastCombat.OneShot.Count == 0,
+            "a plain 2/2 attacked into a 4/4");
     }
 
     private static void BotChump()
@@ -795,7 +853,24 @@ public static partial class Program
                     }
                     if (t.KeepHomeAlive != null) Count("9.12 keep-home preview");
                     if (t.KeptHome.Count > 0) Count("9.12 kept home");
-                    if (dres.Assignments.Length > 0 && t.KeepHomeAlive == false) Fail("9.12: attacked while the keep-home preview says it dies");
+                    if (dres.Assignments.Length > 0 && t.KeepHomeAlive == false && !t.KeepHomeHopeless) Fail("9.12: attacked while the keep-home preview says it dies");
+                    if (t.KeepHomeHopeless)
+                    {
+                        Count("v1.1 R1 hopeless");
+                        if (t.KeptHome.Count > 0) Fail("R1: kept home although staying home can't save it");
+                    }
+                    foreach (var id in t.OneShot)
+                    {
+                        Count("v1.1 R2 one-shot");
+                        if (dres.Assignments.Any(x => x.AttackerId == id)) Count("v1.1 R2 one-shot attacked");
+                        // The spy's own unblocked preview (read-only) must show the attacker leaving.
+                        var opt = dr.LegalAttackers.First(o => o.CreatureId == id);
+                        var def = order.Where(d => opt.CanAttackPlayerIndices.Contains(d)).Select(d => (int?)d).FirstOrDefault() ?? opt.CanAttackPlayerIndices[0];
+                        var pv = ctx.Me.PreviewCombat(new CombatProposal(ctx.Seat, ImmutableArray.Create(new AttackAssignment(id, def)),
+                            ImmutableArray<BlockAssignment>.Empty, ImmutableArray<BlockerOrderProposal>.Empty));
+                        if (!BotV1Core.Unknown(pv) && !pv.Creatures.Any(c => c.ObjectId == id && (c.Dies || c.LeftBattlefieldTo != null)))
+                            Fail($"R2: {id} called one-shot but the unblocked preview keeps it");
+                    }
                     if (t.Previews > p.MaxPreviewsPerDecision) Fail($"previews {t.Previews} past the cap");
                     break;
                 }
@@ -915,6 +990,28 @@ public static partial class Program
             Assert(run.Seen.ContainsKey(k), $"scenario never met in {run.Results.Length} games: {k}");
     }
 
+    private static void BotV11InGame()
+    {
+        // Practice seeds only (ruling §1): the finish-line setup with bot v1 at seat seed mod 4 = 3 (Vrondiss).
+        var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
+        var o = new RunOptions { Agents = new[] { Random2Agent.AgentName, Random2Agent.AgentName, Random2Agent.AgentName, BotV1Agent.AgentName }, MaxTurnsPerSeat = 60 };
+        var violations = new ConcurrentQueue<string>();
+        var seen = new ConcurrentDictionary<string, int>();
+        ulong[] seeds = { 2003, 2007, 2015, 2019 };
+        var results = new GameResult[seeds.Length];
+        System.Threading.Tasks.Parallel.For(0, seeds.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(2, Environment.ProcessorCount) }, i =>
+        {
+            var agents = Enumerable.Range(0, 4).Select(s => s == 3 ? (IAgent)new BotSpy(violations, seen) : new Random2Agent()).ToArray();
+            results[i] = Runner.PlayGame(setup, agents, seeds[i], o, keepLog: false);
+        });
+        Assert(violations.IsEmpty, "rules broken in game: " + string.Join(" | ", violations.Distinct().Take(8)));
+        Assert(results.All(r => r.ReplayOk), "a game did not replay: " + results.FirstOrDefault(r => !r.ReplayOk)?.ReplayDifference);
+        Assert(results.All(r => r.AgentError == null && r.Rejections[3] == 0), "agent error or bot-v1 rejection");
+        Console.WriteLine("    v1.1 seen: " + string.Join("; ", seen.Where(x => x.Key.StartsWith("v1.1", StringComparison.Ordinal)).OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}")));
+        foreach (var k in new[] { "v1.1 R1 hopeless", "v1.1 R2 one-shot", "v1.1 R2 one-shot attacked" })
+            Assert(seen.ContainsKey(k), $"never met in seeds 2003-2019: {k}");
+    }
+
     private static void BotEveryKind()
     {
         var run = BotGames();
@@ -972,7 +1069,7 @@ public static partial class Program
     {
         var path = Path.Combine(Root, BotProfile.DefaultPath);
         var p = BotProfile.Load(path);
-        Assert(p.Id == "default@1.0.1", p.Id);
+        Assert(p.Id == "default@1.1.0", p.Id);
         Assert(p.Sha256 == DefaultProfileSha256, $"profiles/default.json sha256 {p.Sha256}, pinned {DefaultProfileSha256}");
         var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
         foreach (var key in p.Roles.Keys)
