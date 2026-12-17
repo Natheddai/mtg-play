@@ -30,8 +30,8 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
   random-2 ×4 99%; random-2 vs three random-1, rotated, **all seats 88.25%**. bot-v1 0.9.0 (combat stand-in) seat 0 vs
   three random-2: 41 of 100. **bot-v1 1.0.0 finish line** (0.2.1, engine 0.3.41, decks cfe9a2f, 1,000 games, rotated,
   60 per player): 698 of 1000 = 69.8% (66.9-72.6%); vrondiss 46.0%. **bot-v1 1.1.0** (0.2.2), same setup: old seeds
-  0-999 774 (77.4%), practice 2000-2999 764 (76.4%, 1.0.0: 707), vrondiss 147 of 250 on both; judging 5000-5999 in the
-  report. No capped games.
+  0-999 774 (77.4%), practice 2000-2999 764 (76.4%, 1.0.0: 707), **judging 5000-5999 784 (78.4%, 75.7-80.8%): bar
+  met**; vrondiss 153 of 250 judged. No capped games.
 - **O-20** (UI-2) The log can't show who caused a change, the order inside one engine step, hidden reasons, prevented
   damage, tapping, or an exiled card's owner (engine: exile `CardView` has no owner). Waits on O-12a and that owner
   field. Log kinds not reached by the pinned decks: exiled from the battlefield, battlefield to command zone, exile
