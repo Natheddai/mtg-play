@@ -1,0 +1,80 @@
+game seed 0: won, seat 1 (frodo) won, 73 turns
+  seat 0 (dain): bot-v1 0.9.0 profile default@1.0.0, commander Dáin of the Ancient Halls
+  seat 1 (frodo): random-2 1.2.0, commander Frodo, Determined Hero
+  seat 2 (slow_samurai): random-2 1.2.0, commander Konda, Lord of Eiganjo
+  seat 3 (vrondiss): random-2 1.2.0, commander Vrondiss, Rage of Ancients
+  note: combat is a stand-in until step 2b: bot v1 attacks with every creature but its commander and never blocks
+turn 1: seat 0 (dain)'s turn; seat 0 played a land
+turn 2: seat 1 (frodo)'s turn; seat 1 played a land
+turn 3: seat 2 (slow_samurai)'s turn; seat 2 played a land
+turn 4: seat 3 (vrondiss)'s turn
+turn 5: seat 0 (dain)'s turn; seat 0 played a land
+turn 6: seat 1 (frodo)'s turn; seat 1 played a land; seat 1 cast Frodo, Determined Hero from the command zone
+turn 7: seat 2 (slow_samurai)'s turn; seat 2 played a land; seat 2 cast Hand of Honor
+turn 8: seat 3 (vrondiss)'s turn
+turn 9: seat 0 (dain)'s turn; seat 0 played a land
+turn 10: seat 1 (frodo)'s turn
+turn 11: seat 2 (slow_samurai)'s turn; seat 2 played a land
+turn 12: seat 3 (vrondiss)'s turn; seat 3 played a land
+turn 13: seat 0 (dain)'s turn; seat 0 played a land
+turn 14: seat 1 (frodo)'s turn; seat 1 cast Mirror Shield; seat 1 played a land
+turn 15: seat 2 (slow_samurai)'s turn; seat 2 played a land; seat 2 cast Indebted Samurai
+turn 16: seat 3 (vrondiss)'s turn; seat 3 played a land; seat 3 cast Swiftfoot Boots
+turn 17: seat 0 (dain)'s turn; seat 0 played a land; seat 0 cast Dáin of the Ancient Halls from the command zone
+turn 18: seat 1 (frodo)'s turn; seat 1 cast Champion's Helm; seat 1 attacked with Frodo, Determined Hero at seat 3; Frodo, Determined Hero dealt 2 combat damage to seat 3; seat 1 played a land
+turn 19: seat 2 (slow_samurai)'s turn; seat 2 played a land; seat 2 attacked with Hand of Honor at seat 1, Indebted Samurai at seat 1; Hand of Honor dealt 2 combat damage to seat 1; Indebted Samurai dealt 2 combat damage to seat 1; seat 2 cast Seven-Tail Mentor
+turn 20: seat 3 (vrondiss)'s turn; seat 3 played a land; seat 3 cast Commander's Sphere
+turn 21: seat 0 (dain)'s turn; seat 0 played a land
+turn 22: seat 1 (frodo)'s turn
+turn 23: seat 2 (slow_samurai)'s turn; seat 2 played a land
+turn 24: seat 3 (vrondiss)'s turn; seat 3 played a land; seat 3 cast Vrondiss, Rage of Ancients from the command zone
+turn 25: seat 0 (dain)'s turn; seat 0 played a land
+turn 26: seat 1 (frodo)'s turn; seat 1 played a land
+turn 27: seat 2 (slow_samurai)'s turn; seat 2 attacked with Hand of Honor at seat 3, Indebted Samurai at seat 1; seat 3 blocked: Vrondiss, Rage of Ancients blocks Hand of Honor; seat 1 blocked: Frodo, Determined Hero blocks Indebted Samurai; token Dragon Spirit for seat 3; seat 2 played a land
+turn 28: seat 3 (vrondiss)'s turn
+turn 29: seat 0 (dain)'s turn; seat 0 played a land; seat 0 cast Embercleave
+turn 30: seat 1 (frodo)'s turn; seat 1 played a land; seat 1 cast Sword of Vengeance; seat 1 attacked with Frodo, Determined Hero at seat 2; Frodo, Determined Hero dealt 6 combat damage to seat 2
+turn 31: seat 2 (slow_samurai)'s turn; seat 2 cast Konda, Lord of Eiganjo from the command zone; seat 2 played a land
+turn 32: seat 3 (vrondiss)'s turn; seat 3 played a land
+turn 33: seat 0 (dain)'s turn; seat 0 played a land; seat 0 cast Electrostatic Infantry
+turn 34: seat 1 (frodo)'s turn; seat 1 cast Silver Shroud Costume; seat 1 played a land
+turn 35: seat 2 (slow_samurai)'s turn; seat 2 cast Swiftfoot Boots; seat 2 played a land; seat 2 attacked with Seven-Tail Mentor at seat 1; seat 1 blocked: Frodo, Determined Hero blocks Seven-Tail Mentor
+turn 36: seat 3 (vrondiss)'s turn; seat 3 played a land; seat 3 attacked with Dragon Spirit at seat 0; Dragon Spirit dealt 5 combat damage to seat 0
+turn 37: seat 0 (dain)'s turn; seat 0 played a land; seat 0 attacked with Electrostatic Infantry at seat 1; Electrostatic Infantry dealt 1 combat damage to seat 1
+turn 38: seat 1 (frodo)'s turn; seat 1 attacked with Frodo, Determined Hero at seat 2; Frodo, Determined Hero dealt 6 combat damage to seat 2
+turn 39: seat 2 (slow_samurai)'s turn; seat 2 played a land
+turn 40: seat 3 (vrondiss)'s turn; seat 3 played a land
+turn 41: seat 0 (dain)'s turn; seat 0 played a land; seat 0 attacked with Electrostatic Infantry at seat 1; seat 1 blocked: Frodo, Determined Hero blocks Electrostatic Infantry
+turn 42: seat 1 (frodo)'s turn; seat 1 cast Fireshrieker; seat 1 played a land
+turn 43: seat 2 (slow_samurai)'s turn; seat 2 played a land
+turn 44: seat 3 (vrondiss)'s turn; seat 3 cast Mithril Coat; seat 3 played a land
+turn 45: seat 0 (dain)'s turn; seat 0 played a land
+turn 46: seat 1 (frodo)'s turn
+turn 47: seat 2 (slow_samurai)'s turn
+turn 48: seat 3 (vrondiss)'s turn; seat 3 played a land
+turn 49: seat 0 (dain)'s turn; seat 0 played a land
+turn 50: seat 1 (frodo)'s turn; seat 1 attacked with Frodo, Determined Hero at seat 2; Frodo, Determined Hero dealt 6 combat damage to seat 2
+turn 51: seat 2 (slow_samurai)'s turn
+turn 52: seat 3 (vrondiss)'s turn; seat 3 played a land
+turn 53: seat 0 (dain)'s turn; seat 0 played a land
+turn 54: seat 1 (frodo)'s turn; seat 1 played a land
+turn 55: seat 2 (slow_samurai)'s turn; seat 2 played a land
+turn 56: seat 3 (vrondiss)'s turn; seat 3 played a land
+turn 57: seat 0 (dain)'s turn; seat 0 played a land
+turn 58: seat 1 (frodo)'s turn; seat 1 played a land; seat 1 attacked with Frodo, Determined Hero at seat 2; Frodo, Determined Hero dealt 6 combat damage to seat 2; seat 2 lost (704.6c: 21 combat damage from one commander)
+turn 59: seat 3 (vrondiss)'s turn; seat 3 played a land
+turn 60: seat 0 (dain)'s turn; seat 0 played a land
+turn 61: seat 1 (frodo)'s turn; seat 1 played a land
+turn 62: seat 3 (vrondiss)'s turn; seat 3 played a land
+turn 63: seat 0 (dain)'s turn; seat 0 played a land
+turn 64: seat 1 (frodo)'s turn; seat 1 played a land; seat 1 attacked with Frodo, Determined Hero at seat 3; Frodo, Determined Hero dealt 6 combat damage to seat 3; Frodo, Determined Hero dealt 6 combat damage to seat 3
+turn 65: seat 3 (vrondiss)'s turn; seat 3 played a land; seat 3 cast Dragonspeaker Shaman
+turn 66: seat 0 (dain)'s turn; seat 0 played a land
+turn 67: seat 1 (frodo)'s turn; seat 1 played a land; seat 1 attacked with Frodo, Determined Hero at seat 3; Frodo, Determined Hero dealt 6 combat damage to seat 3; Frodo, Determined Hero dealt 6 combat damage to seat 3; seat 3 lost (704.6c: 21 combat damage from one commander)
+turn 68: seat 0 (dain)'s turn; seat 0 played a land
+turn 69: seat 1 (frodo)'s turn; seat 1 attacked with Frodo, Determined Hero at seat 0; Frodo, Determined Hero dealt 6 combat damage to seat 0; Frodo, Determined Hero dealt 6 combat damage to seat 0
+turn 70: seat 0 (dain)'s turn; seat 0 played a land
+turn 71: seat 1 (frodo)'s turn
+turn 72: seat 0 (dain)'s turn; seat 0 played a land; seat 0 cast Warchanter Skald
+turn 73: seat 1 (frodo)'s turn; seat 1 played a land; seat 1 attacked with Frodo, Determined Hero at seat 0; Frodo, Determined Hero dealt 6 combat damage to seat 0; Frodo, Determined Hero dealt 6 combat damage to seat 0; seat 0 lost (704.6c: 21 combat damage from one commander)
+final life: seat 0 10, seat 1 35, seat 2 16, seat 3 14

@@ -1,0 +1,121 @@
+game seed 2: won, seat 2 (slow_samurai) won, 114 turns
+  seat 0 (dain): bot-v1 0.9.0 profile default@1.0.0, commander Dáin of the Ancient Halls
+  seat 1 (frodo): random-2 1.2.0, commander Frodo, Determined Hero
+  seat 2 (slow_samurai): random-2 1.2.0, commander Konda, Lord of Eiganjo
+  seat 3 (vrondiss): random-2 1.2.0, commander Vrondiss, Rage of Ancients
+  note: combat is a stand-in until step 2b: bot v1 attacks with every creature but its commander and never blocks
+turn 1: seat 0 (dain)'s turn; seat 0 played a land
+turn 2: seat 1 (frodo)'s turn; seat 1 played a land; seat 1 cast Commander's Plate
+turn 3: seat 2 (slow_samurai)'s turn; seat 2 played a land
+turn 4: seat 3 (vrondiss)'s turn
+turn 5: seat 0 (dain)'s turn; seat 0 played a land; seat 0 cast Reyav, Master Smith
+turn 6: seat 1 (frodo)'s turn; seat 1 played a land; seat 1 cast Pearl Medallion
+turn 7: seat 2 (slow_samurai)'s turn; seat 2 played a land
+turn 8: seat 3 (vrondiss)'s turn; seat 3 played a land; seat 3 cast Sylvan Tutor
+turn 9: seat 0 (dain)'s turn; seat 0 played a land; seat 0 cast Warchanter Skald; seat 0 attacked with Reyav, Master Smith at seat 2; Reyav, Master Smith dealt 2 combat damage to seat 2
+turn 10: seat 1 (frodo)'s turn
+turn 11: seat 2 (slow_samurai)'s turn; seat 2 played a land; seat 2 cast Arcane Signet
+turn 12: seat 3 (vrondiss)'s turn; seat 3 played a land; seat 3 cast Sol Ring
+turn 13: seat 0 (dain)'s turn; seat 0 played a land; seat 0 attacked with Reyav, Master Smith at seat 1, Warchanter Skald at seat 1; Reyav, Master Smith dealt 2 combat damage to seat 1; Warchanter Skald dealt 2 combat damage to seat 1
+turn 14: seat 1 (frodo)'s turn; seat 1 played a land; seat 1 cast Whispersilk Cloak
+turn 15: seat 2 (slow_samurai)'s turn; seat 2 played a land
+turn 16: seat 3 (vrondiss)'s turn; seat 3 played a land
+turn 17: seat 0 (dain)'s turn; seat 0 played a land; seat 0 cast Dáin of the Ancient Halls from the command zone; seat 0 attacked with Reyav, Master Smith at seat 2, Warchanter Skald at seat 2; Reyav, Master Smith dealt 2 combat damage to seat 2; Warchanter Skald dealt 2 combat damage to seat 2
+turn 18: seat 1 (frodo)'s turn; seat 1 played a land; seat 1 cast Hedron Archive; seat 1 cast Basilisk Collar
+turn 19: seat 2 (slow_samurai)'s turn; seat 2 played a land; seat 2 cast Konda's Hatamoto
+turn 20: seat 3 (vrondiss)'s turn; seat 3 played a land
+turn 21: seat 0 (dain)'s turn; seat 0 played a land; seat 0 cast Embercleave; seat 0 attacked with Reyav, Master Smith at seat 2, Warchanter Skald at seat 2; seat 2 blocked: Konda's Hatamoto blocks Reyav, Master Smith; Warchanter Skald dealt 2 combat damage to seat 2
+turn 22: seat 1 (frodo)'s turn; seat 1 played a land; seat 1 cast Frodo, Determined Hero from the command zone; seat 1 cast Goldvein Pick
+turn 23: seat 2 (slow_samurai)'s turn; seat 2 played a land
+turn 24: seat 3 (vrondiss)'s turn; seat 3 played a land; seat 3 cast Vrondiss, Rage of Ancients from the command zone
+turn 25: seat 0 (dain)'s turn; seat 0 played a land; seat 0 cast Aerial Responder; seat 0 cast Commander's Plate; seat 0 attacked with Warchanter Skald at seat 3; Warchanter Skald dealt 2 combat damage to seat 3
+turn 26: seat 1 (frodo)'s turn; seat 1 played a land
+turn 27: seat 2 (slow_samurai)'s turn; seat 2 played a land; seat 2 cast Konda, Lord of Eiganjo from the command zone; seat 2 attacked with Konda's Hatamoto at seat 0; Konda's Hatamoto dealt 2 combat damage to seat 0
+turn 28: seat 3 (vrondiss)'s turn; seat 3 attacked with Vrondiss, Rage of Ancients at seat 0; Vrondiss, Rage of Ancients dealt 5 combat damage to seat 0; seat 3 played a land
+turn 29: seat 0 (dain)'s turn; seat 0 played a land; seat 0 attacked with Warchanter Skald at seat 3, Aerial Responder at seat 3; Warchanter Skald dealt 2 combat damage to seat 3; Aerial Responder dealt 2 combat damage to seat 3
+turn 30: seat 1 (frodo)'s turn; seat 1 played a land
+turn 31: seat 2 (slow_samurai)'s turn; seat 2 played a land; seat 2 attacked with Konda's Hatamoto at seat 0; Konda's Hatamoto dealt 2 combat damage to seat 0
+turn 32: seat 3 (vrondiss)'s turn; seat 3 attacked with Vrondiss, Rage of Ancients at seat 2; seat 2 blocked: Konda's Hatamoto blocks Vrondiss, Rage of Ancients, Konda, Lord of Eiganjo blocks Vrondiss, Rage of Ancients; token Dragon Spirit for seat 3; seat 3 played a land; seat 3 cast Vrondiss, Rage of Ancients from the command zone
+turn 33: seat 0 (dain)'s turn; seat 0 played a land; seat 0 attacked with Warchanter Skald at seat 3, Aerial Responder at seat 3; seat 3 blocked: Vrondiss, Rage of Ancients blocks Warchanter Skald; Aerial Responder dealt 2 combat damage to seat 3; token Dragon Spirit for seat 3
+turn 34: seat 1 (frodo)'s turn; seat 1 cast Celestial Armor; seat 1 played a land
+turn 35: seat 2 (slow_samurai)'s turn; seat 2 played a land
+turn 36: seat 3 (vrondiss)'s turn; seat 3 cast Mithril Coat; seat 3 played a land; seat 3 attacked with Dragon Spirit at seat 0, Dragon Spirit at seat 1; Dragon Spirit dealt 5 combat damage to seat 0; Dragon Spirit dealt 5 combat damage to seat 1
+turn 37: seat 0 (dain)'s turn; seat 0 played a land; seat 0 attacked with Aerial Responder at seat 2; Aerial Responder dealt 2 combat damage to seat 2
+turn 38: seat 1 (frodo)'s turn; seat 1 played a land
+turn 39: seat 2 (slow_samurai)'s turn; seat 2 attacked with Konda's Hatamoto at seat 3; Konda's Hatamoto dealt 2 combat damage to seat 3; seat 2 played a land
+turn 40: seat 3 (vrondiss)'s turn; seat 3 played a land; seat 3 attacked with Vrondiss, Rage of Ancients at seat 2; seat 2 blocked: Konda, Lord of Eiganjo blocks Vrondiss, Rage of Ancients; token Dragon Spirit for seat 3
+turn 41: seat 0 (dain)'s turn; seat 0 played a land; seat 0 attacked with Aerial Responder at seat 3; Aerial Responder dealt 2 combat damage to seat 3
+turn 42: seat 1 (frodo)'s turn; seat 1 played a land
+turn 43: seat 2 (slow_samurai)'s turn; seat 2 attacked with Konda, Lord of Eiganjo at seat 0; Konda, Lord of Eiganjo dealt 3 combat damage to seat 0
+turn 44: seat 3 (vrondiss)'s turn; seat 3 played a land; seat 3 attacked with Vrondiss, Rage of Ancients at seat 1; Vrondiss, Rage of Ancients dealt 5 combat damage to seat 1
+turn 45: seat 0 (dain)'s turn; seat 0 played a land; seat 0 attacked with Aerial Responder at seat 3; Aerial Responder dealt 2 combat damage to seat 3
+turn 46: seat 1 (frodo)'s turn; seat 1 played a land; seat 1 attacked with Frodo, Determined Hero at seat 3; Frodo, Determined Hero dealt 2 combat damage to seat 3
+turn 47: seat 2 (slow_samurai)'s turn; seat 2 attacked with Konda, Lord of Eiganjo at seat 0; Konda, Lord of Eiganjo dealt 3 combat damage to seat 0; seat 2 played a land
+turn 48: seat 3 (vrondiss)'s turn; seat 3 played a land; seat 3 attacked with Vrondiss, Rage of Ancients at seat 0; Vrondiss, Rage of Ancients dealt 5 combat damage to seat 0
+turn 49: seat 0 (dain)'s turn; seat 0 played a land; seat 0 attacked with Aerial Responder at seat 3; Aerial Responder dealt 2 combat damage to seat 3
+turn 50: seat 1 (frodo)'s turn; seat 1 played a land; seat 1 attacked with Frodo, Determined Hero at seat 0; Frodo, Determined Hero dealt 2 combat damage to seat 0
+turn 51: seat 2 (slow_samurai)'s turn; seat 2 cast Seven-Tail Mentor
+turn 52: seat 3 (vrondiss)'s turn
+turn 53: seat 0 (dain)'s turn; seat 0 played a land; seat 0 cast Erebor Flamesmith; seat 0 attacked with Aerial Responder at seat 3; Aerial Responder dealt 2 combat damage to seat 3
+turn 54: seat 1 (frodo)'s turn; seat 1 played a land
+turn 55: seat 2 (slow_samurai)'s turn; seat 2 played a land; seat 2 attacked with Konda's Hatamoto at seat 3, Konda, Lord of Eiganjo at seat 3, Seven-Tail Mentor at seat 3; seat 3 blocked: Vrondiss, Rage of Ancients blocks Seven-Tail Mentor; Konda's Hatamoto dealt 2 combat damage to seat 3; Konda, Lord of Eiganjo dealt 3 combat damage to seat 3
+turn 56: seat 3 (vrondiss)'s turn; seat 3 played a land; seat 3 attacked with Dragon Spirit at seat 0; Dragon Spirit dealt 5 combat damage to seat 0
+turn 57: seat 0 (dain)'s turn; seat 0 played a land; seat 0 attacked with Aerial Responder at seat 2, Erebor Flamesmith at seat 2; seat 2 blocked: Konda's Hatamoto blocks Erebor Flamesmith; Aerial Responder dealt 2 combat damage to seat 2
+turn 58: seat 1 (frodo)'s turn; seat 1 played a land
+turn 59: seat 2 (slow_samurai)'s turn; seat 2 played a land; seat 2 attacked with Konda, Lord of Eiganjo at seat 1; Konda, Lord of Eiganjo dealt 3 combat damage to seat 1
+turn 60: seat 3 (vrondiss)'s turn
+turn 61: seat 0 (dain)'s turn; seat 0 played a land; seat 0 cast Bofur, Reliable Guardian; seat 0 attacked with Aerial Responder at seat 2; Aerial Responder dealt 2 combat damage to seat 2
+turn 62: seat 1 (frodo)'s turn
+turn 63: seat 2 (slow_samurai)'s turn; seat 2 played a land; seat 2 attacked with Konda, Lord of Eiganjo at seat 3; seat 3 blocked: Vrondiss, Rage of Ancients blocks Konda, Lord of Eiganjo; token Dragon Spirit for seat 3
+turn 64: seat 3 (vrondiss)'s turn; seat 3 played a land; seat 3 cast Dragonmaster Outcast; seat 3 attacked with Dragon Spirit at seat 1; seat 1 blocked: Frodo, Determined Hero blocks Dragon Spirit
+turn 65: seat 0 (dain)'s turn; seat 0 played a land; token Dwarf for seat 0; seat 0 attacked with Aerial Responder at seat 2, Bofur, Reliable Guardian at seat 2; Aerial Responder dealt 2 combat damage to seat 2; Bofur, Reliable Guardian dealt 1 combat damage to seat 2
+turn 66: seat 1 (frodo)'s turn; seat 1 played a land; seat 1 cast Fireshrieker
+turn 67: seat 2 (slow_samurai)'s turn; seat 2 attacked with Konda's Hatamoto at seat 3; seat 3 blocked: Dragonmaster Outcast blocks Konda's Hatamoto; seat 2 played a land
+turn 68: seat 3 (vrondiss)'s turn; seat 3 played a land
+turn 69: seat 0 (dain)'s turn; seat 0 played a land; seat 0 attacked with Aerial Responder at seat 2, Bofur, Reliable Guardian at seat 2, Dwarf at seat 2; seat 2 blocked: Konda's Hatamoto blocks Bofur, Reliable Guardian, Konda, Lord of Eiganjo blocks Bofur, Reliable Guardian; Aerial Responder dealt 2 combat damage to seat 2; Dwarf dealt 1 combat damage to seat 2
+turn 70: seat 1 (frodo)'s turn; seat 1 cast Silver Shroud Costume
+turn 71: seat 2 (slow_samurai)'s turn; seat 2 played a land
+turn 72: seat 3 (vrondiss)'s turn; seat 3 played a land; seat 3 attacked with Vrondiss, Rage of Ancients at seat 0; Vrondiss, Rage of Ancients dealt 5 combat damage to seat 0; seat 3 cast Dragonlord's Servant; seat 3 cast Arcane Signet
+turn 73: seat 0 (dain)'s turn; seat 0 played a land; seat 0 attacked with Aerial Responder at seat 2, Dwarf at seat 2; seat 2 blocked: Konda's Hatamoto blocks Dwarf; Aerial Responder dealt 2 combat damage to seat 2
+turn 74: seat 1 (frodo)'s turn; seat 1 cast Open the Armory; seat 1 cast Maul of the Skyclaves; seat 1 played a land
+turn 75: seat 2 (slow_samurai)'s turn; seat 2 played a land; seat 2 cast Pearl Medallion
+turn 76: seat 3 (vrondiss)'s turn; seat 3 attacked with Vrondiss, Rage of Ancients at seat 1; Vrondiss, Rage of Ancients dealt 5 combat damage to seat 1; seat 3 played a land
+turn 77: seat 0 (dain)'s turn; seat 0 played a land; seat 0 attacked with Aerial Responder at seat 2; Aerial Responder dealt 2 combat damage to seat 2
+turn 78: seat 1 (frodo)'s turn; seat 1 played a land
+turn 79: seat 2 (slow_samurai)'s turn; seat 2 played a land
+turn 80: seat 3 (vrondiss)'s turn; seat 3 attacked with Vrondiss, Rage of Ancients at seat 0, Dragonlord's Servant at seat 2; Vrondiss, Rage of Ancients dealt 5 combat damage to seat 0; Dragonlord's Servant dealt 1 combat damage to seat 2
+turn 81: seat 0 (dain)'s turn; seat 0 played a land; seat 0 attacked with Aerial Responder at seat 2; Aerial Responder dealt 2 combat damage to seat 2
+turn 82: seat 1 (frodo)'s turn; seat 1 played a land; seat 1 cast Mirror Shield
+turn 83: seat 2 (slow_samurai)'s turn; seat 2 played a land; seat 2 cast Kitsune Blademaster
+turn 84: seat 3 (vrondiss)'s turn; seat 3 played a land; seat 3 attacked with Vrondiss, Rage of Ancients at seat 0; Vrondiss, Rage of Ancients dealt 5 combat damage to seat 0; seat 0 lost (704.6c: 21 combat damage from one commander)
+turn 85: seat 1 (frodo)'s turn; seat 1 played a land
+turn 86: seat 2 (slow_samurai)'s turn; seat 2 attacked with Konda, Lord of Eiganjo at seat 1, Kitsune Blademaster at seat 3; seat 3 blocked: Dragonlord's Servant blocks Kitsune Blademaster; Konda, Lord of Eiganjo dealt 3 combat damage to seat 1; seat 2 played a land
+turn 87: seat 3 (vrondiss)'s turn; seat 3 played a land
+turn 88: seat 1 (frodo)'s turn; seat 1 played a land
+turn 89: seat 2 (slow_samurai)'s turn; seat 2 played a land; seat 2 attacked with Konda's Hatamoto at seat 3, Kitsune Blademaster at seat 3; Kitsune Blademaster dealt 2 combat damage to seat 3; Konda's Hatamoto dealt 3 combat damage to seat 3
+turn 90: seat 3 (vrondiss)'s turn; seat 3 attacked with Vrondiss, Rage of Ancients at seat 2, Dragonlord's Servant at seat 2; seat 2 blocked: Konda, Lord of Eiganjo blocks Dragonlord's Servant; Vrondiss, Rage of Ancients dealt 5 combat damage to seat 2; seat 3 played a land
+turn 91: seat 1 (frodo)'s turn; seat 1 cast Arcane Encyclopedia; seat 1 cast Gold Pan; token Treasure for seat 1; seat 1 played a land
+turn 92: seat 2 (slow_samurai)'s turn; seat 2 played a land
+turn 93: seat 3 (vrondiss)'s turn; seat 3 played a land; seat 3 attacked with Vrondiss, Rage of Ancients at seat 2; seat 2 blocked: Konda, Lord of Eiganjo blocks Vrondiss, Rage of Ancients
+turn 94: seat 1 (frodo)'s turn
+turn 95: seat 2 (slow_samurai)'s turn; seat 2 played a land; seat 2 attacked with Konda's Hatamoto at seat 1, Konda, Lord of Eiganjo at seat 1; Konda's Hatamoto dealt 3 combat damage to seat 1; Konda, Lord of Eiganjo dealt 3 combat damage to seat 1
+turn 96: seat 3 (vrondiss)'s turn
+turn 97: seat 1 (frodo)'s turn
+turn 98: seat 2 (slow_samurai)'s turn; seat 2 cast Sol Ring; seat 2 played a land; seat 2 attacked with Konda's Hatamoto at seat 3; Konda's Hatamoto dealt 3 combat damage to seat 3; seat 2 cast Sky-Blessed Samurai
+turn 99: seat 3 (vrondiss)'s turn; seat 3 played a land; seat 3 cast Thunderbreak Regent; seat 3 cast Skyship Stalker; seat 3 attacked with Dragonlord's Servant at seat 1; Dragonlord's Servant dealt 1 combat damage to seat 1
+turn 100: seat 1 (frodo)'s turn
+turn 101: seat 2 (slow_samurai)'s turn; seat 2 played a land; seat 2 attacked with Konda's Hatamoto at seat 1, Konda, Lord of Eiganjo at seat 3, Kitsune Blademaster at seat 1; seat 3 blocked: Skyship Stalker blocks Konda, Lord of Eiganjo; Kitsune Blademaster dealt 2 combat damage to seat 1; Konda's Hatamoto dealt 3 combat damage to seat 1
+turn 102: seat 3 (vrondiss)'s turn; seat 3 played a land; seat 3 attacked with Thunderbreak Regent at seat 2; Thunderbreak Regent dealt 4 combat damage to seat 2
+turn 103: seat 1 (frodo)'s turn; seat 1 played a land; seat 1 cast Steelshaper's Gift; seat 1 cast Loxodon Warhammer
+turn 104: seat 2 (slow_samurai)'s turn; seat 2 played a land; seat 2 attacked with Konda, Lord of Eiganjo at seat 1, Kitsune Blademaster at seat 1; Kitsune Blademaster dealt 2 combat damage to seat 1; Konda, Lord of Eiganjo dealt 3 combat damage to seat 1; seat 1 lost (704.5a: life 0 or less)
+turn 105: seat 3 (vrondiss)'s turn; seat 3 attacked with Vrondiss, Rage of Ancients at seat 2, Dragonlord's Servant at seat 2; seat 2 blocked: Konda, Lord of Eiganjo blocks Vrondiss, Rage of Ancients; Dragonlord's Servant dealt 1 combat damage to seat 2; token Dragon Spirit for seat 3; seat 3 played a land
+turn 106: seat 2 (slow_samurai)'s turn; seat 2 played a land; seat 2 attacked with Konda, Lord of Eiganjo at seat 3, Kitsune Blademaster at seat 3; seat 3 blocked: Dragon Spirit blocks Kitsune Blademaster; Konda, Lord of Eiganjo dealt 3 combat damage to seat 3
+turn 107: seat 3 (vrondiss)'s turn; seat 3 attacked with Thunderbreak Regent at seat 2; seat 2 blocked: Sky-Blessed Samurai blocks Thunderbreak Regent; seat 3 played a land; seat 3 cast Rampant Growth
+turn 108: seat 2 (slow_samurai)'s turn; seat 2 played a land; seat 2 attacked with Konda's Hatamoto at seat 3; Konda's Hatamoto dealt 3 combat damage to seat 3
+turn 109: seat 3 (vrondiss)'s turn; seat 3 cast Vrondiss, Rage of Ancients from the command zone; seat 3 played a land
+turn 110: seat 2 (slow_samurai)'s turn; seat 2 played a land; seat 2 attacked with Konda, Lord of Eiganjo at seat 3; seat 3 blocked: Vrondiss, Rage of Ancients blocks Konda, Lord of Eiganjo; token Dragon Spirit for seat 3
+turn 111: seat 3 (vrondiss)'s turn; seat 3 played a land
+turn 112: seat 2 (slow_samurai)'s turn; seat 2 played a land; seat 2 attacked with Konda, Lord of Eiganjo at seat 3; seat 3 blocked: Dragonlord's Servant blocks Konda, Lord of Eiganjo, Dragon Spirit blocks Konda, Lord of Eiganjo
+turn 113: seat 3 (vrondiss)'s turn; seat 3 attacked with Dragonlord's Servant at seat 2; seat 2 blocked: Konda's Hatamoto blocks Dragonlord's Servant; seat 3 cast Vrondiss, Rage of Ancients from the command zone
+turn 114: seat 2 (slow_samurai)'s turn; seat 2 cast Cathars' Crusade; seat 2 played a land; seat 2 attacked with Konda, Lord of Eiganjo at seat 3; Konda, Lord of Eiganjo dealt 3 combat damage to seat 3; seat 3 lost (704.5a: life 0 or less)
+final life: seat 0 23, seat 1 -2, seat 2 5, seat 3 -2
