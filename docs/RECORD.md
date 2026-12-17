@@ -28,7 +28,7 @@ Per seat, in this order:
 | `seat` | index |
 | `deck` | deck name |
 | `agent`, `agentVersion` | the agent's name and version |
-| `profile` | the agent's named weight profile; `null` for random-1 and random-2 |
+| `profile` | the agent's named weight profile: bot-v1 writes the profile file's `id` (`name@version`, e.g. `default@1.0.0`; its bytes are pinned by a test, so a changed table needs a new version); `null` for random-1 and random-2 |
 | `finalLife` | the seat's life in the engine's final state, from the public part of a view (`SeatView.Life`); equal to the rebuilt state's whenever `replayOk` |
 | `eliminated` | a `PlayerLostEvent` or `PlayerLeftEvent` for the seat |
 | `eliminatedOnTurn` | turn number of the latest `TurnStartedEvent` before that event, or `null` |

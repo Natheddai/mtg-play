@@ -53,12 +53,14 @@ public sealed class UnknownRequestKind : AgentFailure
 
 public static class AgentRegistry
 {
-    public static readonly string[] Known = { RandomAgent.AgentName, Random2Agent.AgentName };
+    public static readonly string[] Known = { RandomAgent.AgentName, Random2Agent.AgentName, BotV1Agent.AgentName };
 
-    public static IAgent Create(string name) => name switch
+    /// <summary>A fresh agent for one seat of one game. bot-v1 plays <paramref name="profile"/>, or profiles/default.json.</summary>
+    public static IAgent Create(string name, BotProfile? profile = null) => name switch
     {
         RandomAgent.AgentName => new RandomAgent(),
         Random2Agent.AgentName => new Random2Agent(),
+        BotV1Agent.AgentName => new BotV1Agent(profile ?? BotProfile.Default),
         _ => throw new ArgumentException($"unknown agent '{name}' (known: {string.Join(", ", Known)})"),
     };
 }
@@ -66,7 +68,7 @@ public static class AgentRegistry
 /// <summary>Play's own version: the human seat's agentVersion in its records. Bumped with HANDOFF.md.</summary>
 public static class PlayVersion
 {
-    public const string Current = "0.1.12";
+    public const string Current = "0.2.0";
 }
 
 /// <summary>

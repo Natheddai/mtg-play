@@ -90,6 +90,7 @@ public static partial class Program
         Ui2Tests();
         RepinTests();
         TreasureTests();
+        BotV1Tests();
         ManaSourcesTests();
         EquipAttachTests();
         TriggerTargetTests();

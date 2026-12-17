@@ -52,7 +52,7 @@ jobs:
       - name: run 100 games
         if: always()
         run: |
-          dotnet run --project src/MtgPlay.Cli -c Release --no-build -- run --games 100 --seed 0 --parallel 2 --agents random-2,random-2,random-2,random-2 --out out/records.jsonl --summary out/summary.json
+          dotnet run --project src/MtgPlay.Cli -c Release --no-build -- run --games 100 --seed 0 --parallel 2 --agents bot-v1,random-2,random-2,random-2 --out out/records.jsonl --summary out/summary.json
           echo "records.jsonl sha256 ($RUNNER_OS): $(sha256sum out/records.jsonl | cut -d' ' -f1)"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()

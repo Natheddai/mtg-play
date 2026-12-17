@@ -17,6 +17,10 @@ public sealed class RunOptions
     /// <summary>Explicit log-event cap; null = the default scaled with the engine-turn limit (<see cref="EventCap"/>).</summary>
     public int? LogCap { get; init; }
     public int Parallel { get; init; } = 1;
+    /// <summary>The profile bot-v1 seats play with; null = profiles/default.json (play 0.2.0).</summary>
+    public BotProfile? Profile { get; init; }
+    /// <summary>Write a plain-text account of each game into <see cref="GameResult.Summary"/> (play 0.2.0).</summary>
+    public bool GameSummaries { get; init; }
 
     /// <summary>The engine's turn number counts every player's turn, so the cap is MaxTurnsPerSeat x seats.</summary>
     public int EngineTurnLimit(int seats) => MaxTurnsPerSeat * seats;
@@ -47,6 +51,13 @@ public sealed class GameResult
     public required string[] SeatAgents { get; init; }
     public string? AgentError { get; init; }
     public string? ReplayDifference { get; init; }
+    /// <summary>The engine's Status.Winner (null for a draw or a capped game), as the record's `winner`.</summary>
+    public int? Winner { get; init; }
+    /// <summary>Role coverage of the agents that count it (bot-v1), summed over their seats; null when none does.
+    /// Run summary only, never the record.</summary>
+    public RoleCoverage? Coverage { get; init; }
+    /// <summary>The game's plain-text account (<see cref="GameSummary"/>), when RunOptions.GameSummaries is set.</summary>
+    public string? Summary { get; init; }
     public IReadOnlyList<GameEvent>? Log { get; init; }  // kept only on request (tests)
     public GameEngine? Engine { get; init; }            // kept only on request (tests)
 }
@@ -83,7 +94,7 @@ public static class Runner
     {
         if (o.Agents.Count != 1 && o.Agents.Count != seatCount)
             throw new ArgumentException($"--agents needs 1 name or one per seat ({seatCount}), got {o.Agents.Count}");
-        return Enumerable.Range(0, seatCount).Select(i => AgentRegistry.Create(o.Agents.Count == 1 ? o.Agents[0] : o.Agents[i])).ToArray();
+        return Enumerable.Range(0, seatCount).Select(i => AgentRegistry.Create(o.Agents.Count == 1 ? o.Agents[0] : o.Agents[i], o.Profile)).ToArray();
     }
 
     /// <summary>Plays every game (on o.Parallel threads) and returns results in game-seed order.</summary>
@@ -280,14 +291,26 @@ public static class Runner
             string line = Record.Write(_setup, _agents, GameSeed, EngineSeed, _o, _endedBy, stats, _errorSeat, _errorReason,
                 _steps, log.Count, logDigest, replayOk, _rejections, _turnLimit, _stepCap, _eventCap);
 
-            return new GameResult
+            RoleCoverage? coverage = null;
+            foreach (var a in _agents.OfType<ICoverageReporter>()) (coverage ??= new RoleCoverage()).Add(a.Coverage);
+            var result = new GameResult
             {
-                Seed = GameSeed, RecordLine = line, EndedBy = _endedBy, ReplayOk = replayOk, Rejections = _rejections.ToArray(),
+                Seed = GameSeed, Winner = stats.Winner, Coverage = coverage, RecordLine = line, EndedBy = _endedBy, ReplayOk = replayOk, Rejections = _rejections.ToArray(),
                 TargetRetries = _targetRetries.ToArray(), Cancels = _cancels.ToArray(),
                 Turns = stats.Turns, Seats = _n, ReplayDifference = replay.FirstDifference,
                 SeatAgents = _agents.Select(a => a.Name).ToArray(),
                 AgentError = _errorReason == null ? null : $"seat {_errorSeat}: {_errorReason}",
                 Log = keepLog ? log : null, Engine = keepLog ? _engine : null,
+            };
+            if (!_o.GameSummaries) return result;
+            return new GameResult
+            {
+                Seed = result.Seed, RecordLine = result.RecordLine, EndedBy = result.EndedBy, Turns = result.Turns,
+                Seats = result.Seats, ReplayOk = result.ReplayOk, Rejections = result.Rejections,
+                TargetRetries = result.TargetRetries, Cancels = result.Cancels, SeatAgents = result.SeatAgents,
+                AgentError = result.AgentError, ReplayDifference = result.ReplayDifference, Winner = result.Winner,
+                Coverage = result.Coverage, Log = result.Log, Engine = result.Engine,
+                Summary = GameSummary.Text(_setup, _agents, result, log, stats.FinalLife),
             };
         }
     }
