@@ -26,8 +26,6 @@ public static class GameSummary
         sb.Append(inv, $", {r.Turns} turns\n");
         for (int s = 0; s < n; s++)
             sb.Append(inv, $"  {Seat(s)}: {agents[s].Name} {agents[s].Version}{(agents[s].Profile is string p ? $" profile {p}" : "")}, commander {setup.SeatDecks[s].CommanderName}\n");
-        if (agents.Any(a => a.Name == BotV1Agent.AgentName))
-            sb.Append("  note: ").Append(CombatStandIn.Note).Append('\n');
 
         int turn = 0;
         var line = new List<string>();

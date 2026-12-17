@@ -4,52 +4,29 @@ using MtgEngine;
 namespace MtgPlay;
 
 /// <summary>
-/// The engine's combat preview as bot v1 will read it (docs/BOT_V1.md §5; engine ask 3 and 3b, planned as PlayerApi
-/// 1.5.0). Step 2a (ruling PLAY-2026-12-17-bot-v1-step2a §1) has no engine behind it: bot v1 does not call it yet, and
-/// the §9 combat tests (10-15) wait for step 2b, which replaces this shape with the one the engine ships.
-/// </summary>
-public interface ICombatPreview
-{
-    CombatPreview Preview(IReadOnlyList<AttackAssignment> attacks, IReadOnlyList<BlockAssignment> blocks);
-}
-
-/// <summary>The outcome the preview reports (§5): per creature whether it dies, per player the damage taken and whether
-/// that player would lose (ask 3b: lethal is the preview's answer, not the bot's).</summary>
-public sealed record CombatPreview(ImmutableArray<int> CreaturesDying, ImmutableArray<int> DamageToPlayers, ImmutableArray<int> PlayersLosing);
-
-/// <summary>Step 2a: no preview exists. Any call is a bug of the stand-in (bot v1 2a never calls it).</summary>
-public sealed class NoCombatPreview : ICombatPreview
-{
-    public static readonly NoCombatPreview Instance = new();
-    public CombatPreview Preview(IReadOnlyList<AttackAssignment> attacks, IReadOnlyList<BlockAssignment> blocks) =>
-        throw new AgentFailure("bot-v1: the combat preview is not on the engine surface yet (step 2b)");
-}
-
-/// <summary>
 /// bot v1 (docs/BOT_V1.md, ruling PLAY-2026-12-17-bot-v1-step2a): scores the options a request lists by the profile's
 /// dials and picks the highest; ties break by fixed orders (§6); it never reads <see cref="AgentContext.Rng"/>. The
 /// agent only hands its seat's view, facts and the profile to <see cref="BotV1Core"/>, the pure decision core.
-/// 0.9.0: everything but combat. Combat is a declared stand-in (<see cref="BotV1Core.CombatStandIn"/>): every offered
-/// attacker except the commander attacks, it never blocks. Step 2b replaces it with §5 through the engine's preview.
+/// 0.9.0 (step 2a): everything but combat. 1.0.0 (ruling PLAY-2026-12-17-bot-v1-step2b): attacks and blocks by §5
+/// through the engine's combat preview (PlayerApi 1.5.0), asked of its own seat.
 /// </summary>
 public sealed class BotV1Agent : IAgent, ICoverageReporter
 {
     public const string AgentName = "bot-v1";
-    public const string AgentVersion = "0.9.0";
+    public const string AgentVersion = "1.0.0";
     public string Name => AgentName;
     public string Version => AgentVersion;
     public string? Profile => _core.Profile.Id;
 
     private readonly BotV1Core _core;
 
-    public BotV1Agent(BotProfile profile, ICombatPreview? preview = null) =>
-        _core = new BotV1Core(profile, preview ?? NoCombatPreview.Instance);
+    public BotV1Agent(BotProfile profile) => _core = new BotV1Core(profile);
 
     public BotV1Core Core => _core;
     public RoleCoverage Coverage => _core.Coverage;
 
     public DecisionResponse Decide(DecisionRequest request, AgentContext ctx) =>
-        _core.Decide(request, ctx.Seat, ctx.Me.View(), ctx.Me.CardFacts);
+        _core.Decide(request, ctx.Seat, ctx.Me.View(), ctx.Me.CardFacts, new SeatCombatPreview(ctx.Me));
 
     public DecisionResponse? FollowUp(DecisionRequest request, DecisionResponse rejected, string reason, int attempt, AgentContext ctx) =>
         _core.FollowUp(request, rejected, attempt);
@@ -71,6 +48,12 @@ public sealed class RoleCoverage
     public int ActivationsOffered;
     public int ActivationsWithoutRole;
     public int SpellTargetRequests;
+    /// <summary>Combat decisions made (attacks and blocks) and preview calls asked (PreviewCombat and PreviewBlocks);
+    /// previews that counted as unknown (§5); every flag kind the engine reported, counted.</summary>
+    public int CombatDecisions;
+    public int PreviewCalls;
+    public int PreviewUnknown;
+    public SortedDictionary<string, int> PreviewFlags { get; } = new(StringComparer.Ordinal);
     public SortedSet<string> MissingKeys { get; } = new(StringComparer.Ordinal);
     public SortedSet<string> SpellTargetKeys { get; } = new(StringComparer.Ordinal);
 
@@ -79,6 +62,10 @@ public sealed class RoleCoverage
         ActivationsOffered += o.ActivationsOffered;
         ActivationsWithoutRole += o.ActivationsWithoutRole;
         SpellTargetRequests += o.SpellTargetRequests;
+        CombatDecisions += o.CombatDecisions;
+        PreviewCalls += o.PreviewCalls;
+        PreviewUnknown += o.PreviewUnknown;
+        foreach (var (k, v) in o.PreviewFlags) PreviewFlags[k] = PreviewFlags.TryGetValue(k, out var c) ? c + v : v;
         MissingKeys.UnionWith(o.MissingKeys);
         SpellTargetKeys.UnionWith(o.SpellTargetKeys);
     }
@@ -89,17 +76,12 @@ public sealed class RoleCoverage
 /// Its own state is the mana plan it follows (as random-2), the own turns it has seen (for <c>rampTurns</c>), the
 /// creature it chose for each equip it started, and the refused-target follow-up: all from its own requests and views.
 /// </summary>
-public sealed class BotV1Core
+public sealed partial class BotV1Core
 {
     public BotProfile Profile { get; }
-    public ICombatPreview Preview { get; }
     public RoleCoverage Coverage { get; } = new();
 
-    public BotV1Core(BotProfile profile, ICombatPreview preview)
-    {
-        Profile = profile;
-        Preview = preview;
-    }
+    public BotV1Core(BotProfile profile) => Profile = profile;
 
     // The mana plan being followed (as random-2): remaining priority actions, the step whose mana choice may come next,
     // and the priority window it belongs to.
@@ -131,9 +113,11 @@ public sealed class BotV1Core
     private PlayerView _view = null!;
     private Func<string, CardFactsView?> _facts = null!;
 
-    public DecisionResponse Decide(DecisionRequest request, int seat, PlayerView view, Func<string, CardFactsView?> facts)
+    public DecisionResponse Decide(DecisionRequest request, int seat, PlayerView view, Func<string, CardFactsView?> facts,
+        ICombatPreview? preview = null)
     {
         _seat = seat;
+        _preview = preview ?? NoCombatPreview.Instance;
         _view = view;
         _facts = facts;
         // Own turns are counted from priority requests only: none comes before the game starts (mulligans).
@@ -186,9 +170,9 @@ public sealed class BotV1Core
             case OptionalEffectRequest r:
                 return new OptionalEffectResponse(id, p, OptionalAnswer(r));
             case DeclareAttackersRequest r:
-                return CombatStandIn.Attack(r, _seat, _view);
-            case DeclareBlockersRequest:
-                return CombatStandIn.Block(id, p);
+                return Attack(r);
+            case DeclareBlockersRequest r:
+                return Block(r);
             default:
                 throw new UnknownRequestKind(request.Kind ?? request.GetType().Name);
         }
@@ -294,7 +278,9 @@ public sealed class BotV1Core
     private DecisionResponse Priority(PriorityActionRequest r)
     {
         foreach (var a in r.Available)
-            if (a.Type == PriorityActionType.ActivateAbility)
+            // A mana ability the engine offers as ActivateAbility (IsManaAbility, PlayerApi 1.5.0; O-8) is never a choice:
+            // mana comes only through plans, so it needs no role.
+            if (a.Type == PriorityActionType.ActivateAbility && !a.IsManaAbility)
             {
                 Coverage.ActivationsOffered++;
                 if (ActivationRole(a.CardObjectId, a.DefinitionId, a.AbilityIndex) == null && !IsEquipmentCard(a.DefinitionId))
@@ -369,7 +355,8 @@ public sealed class BotV1Core
                     }
                     case "removal":
                     {
-                        var t = Threats().FirstOrDefault(x => x.WardCost == null);
+                        // The ward guard (§5) matters only when the spell targets: PlayerApi 1.5.0 says how many it asks for.
+                        var t = a.TargetsRequired == 0 ? Threats().FirstOrDefault() : Threats().FirstOrDefault(x => x.WardCost == null);
                         return t != null && PermanentValue(t) >= Profile.RemovalPatience ? 1_000 + PermanentValue(t) : 0;
                     }
                     default: return 0;   // protect: never in bot v1 (§4); fetchLand/draw/pump/never are not cast roles
@@ -377,7 +364,7 @@ public sealed class BotV1Core
             }
             case PriorityActionType.ActivateAbility:
             {
-                if (!a.Affordable) return 0;
+                if (!a.Affordable || a.IsManaAbility) return 0;
                 var role = ActivationRole(a.CardObjectId, a.DefinitionId, a.AbilityIndex);
                 if (role == null)
                 {
@@ -716,47 +703,4 @@ public sealed class BotV1Core
             if (row.Matches(source, r.Description)) return row.Answer;
         return Profile.OptionalDefault;
     }
-}
-
-/// <summary>
-/// Step 2a's combat stand-in (ruling PLAY-2026-12-17-bot-v1-step2a §1), declared and deterministic: every offered
-/// attacker except the bot's own commander attacks the defender docs/BOT_V1.md §5 step 1 chooses (the opponent with the
-/// most total power on the battlefield, then the highest life, then the next seat in turn order, among opponents still in
-/// the game that some attacker can attack), or, for an attacker that can't attack that player, the first player its
-/// option lists. It never blocks. No damage, first strike, lethal or blocking legality is computed. Step 2b replaces
-/// this class with §5 through the engine's combat preview.
-/// </summary>
-public static class CombatStandIn
-{
-    public const string Note = "combat is a stand-in until step 2b: bot v1 attacks with every creature but its commander and never blocks";
-
-    public static DeclareAttackersResponse Attack(DeclareAttackersRequest r, int seat, PlayerView view)
-    {
-        var list = ImmutableArray.CreateBuilder<AttackAssignment>();
-        int? defender = Defender(r, seat, view);
-        foreach (var a in r.LegalAttackers)
-        {
-            if (a.CanAttackPlayerIndices.IsDefaultOrEmpty) continue;
-            var p = view.Battlefield.FirstOrDefault(x => x.ObjectId == a.CreatureId);
-            if (p != null && p.CommanderKey != null && p.Owner == seat) continue;
-            int who = defender is int d && a.CanAttackPlayerIndices.Contains(d) ? d : a.CanAttackPlayerIndices[0];
-            list.Add(new AttackAssignment(a.CreatureId, who));
-        }
-        return new DeclareAttackersResponse(r.RequestId, r.PlayerIndex, list.ToImmutable());
-    }
-
-    public static int? Defender(DeclareAttackersRequest r, int seat, PlayerView view)
-    {
-        var attackable = new HashSet<int>(r.LegalAttackers.Where(a => !a.CanAttackPlayerIndices.IsDefaultOrEmpty).SelectMany(a => a.CanAttackPlayerIndices));
-        int n = view.Seats.Length;
-        return view.Seats
-            .Where(s => s.Seat != seat && !s.HasLost && !s.HasLeft && attackable.Contains(s.Seat))
-            .OrderByDescending(s => view.Battlefield.Where(x => x.Controller == s.Seat && x.Power != null).Sum(x => x.Power ?? 0))
-            .ThenByDescending(s => s.Life)
-            .ThenBy(s => (s.Seat - seat + n) % n)
-            .Select(s => (int?)s.Seat).FirstOrDefault();
-    }
-
-    public static DeclareBlockersResponse Block(int requestId, int playerIndex) =>
-        new(requestId, playerIndex, ImmutableArray<BlockAssignment>.Empty);
 }

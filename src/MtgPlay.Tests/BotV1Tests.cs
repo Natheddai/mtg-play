@@ -7,15 +7,16 @@ using MtgPlay;
 namespace MtgPlay.Tests;
 
 /// <summary>
-/// bot v1 step 2a (ruling PLAY-2026-12-17-bot-v1-step2a; docs/BOT_V1.md §9 tests 1-9 and 16-23, the review ruling's
+/// bot v1 (rulings PLAY-2026-12-17-bot-v1-step2a and -step2b; docs/BOT_V1.md §9 tests 1-23, the review ruling's
 /// role-coverage check, mulligan-after-bottoming test and profile hash pin). Decision tests hand-build a PlayerView and
-/// a request and call the pure core with the pinned decks' real card facts; the in-game checks watch bot v1 in every
-/// seat over seeded games (combat stand-in) and replay each from its log (P4). Tests 10-15 wait for step 2b.
+/// a request and call the pure core with the pinned decks' real card facts (combat: a stub preview that plays a
+/// one-step combat on the hand-built board); the in-game checks watch bot v1 in every seat over seeded games, with the
+/// engine's own combat preview, and replay each from its log (P4).
 /// </summary>
 public static partial class Program
 {
-    /// <summary>SHA-256 of profiles/default.json as committed for default@1.0.0 (test 22).</summary>
-    public const string DefaultProfileSha256 = "b8524af89765c63cb15fe5e45ec79866083cd5f17b55f41e55c55064a8d2b24c";
+    /// <summary>SHA-256 of profiles/default.json as committed for default@1.0.1 (test 22; 1.0.1 adds the two Metzali rows, decks cfe9a2f).</summary>
+    public const string DefaultProfileSha256 = "46639fac034f82f18726e37e1c238379cb56d93f193208f386244687c33946aa";
     private const int BotGamesPerSeat = 6;
 
     private static void BotV1Tests()
@@ -35,16 +36,21 @@ public static partial class Program
         Test("bot-v1 §9.18 Vrondiss: yes to the Dragon Spirit; an unknown \"you may\" gets the default", BotVrondiss);
         Test("bot-v1 §9.19 search: Cultivate with a red spell in hand puts a Mountain onto the battlefield", BotSearch);
         Test("bot-v1 §9.20 discard: with 9 cards including 6 lands, a land goes", BotDiscard);
-        Test("bot-v1 stand-in: attacks with all but its commander at the opponent with most power, never blocks", BotStandIn);
+        Test("bot-v1 §9.10 attack the leader: opponents with 3, 9 and 5 power: it attacks the 9; equal power: the higher life", BotAttackLeader);
+        Test("bot-v1 §9.11 safe attack: a 4/5 into 2/2s attacks; a 2/2 into a 4/4 and an attacker into a blocker the preview grows to 8/8 stay home; an unknown preview stays home", BotSafeAttack);
+        Test("bot-v1 §9.12 keep blockers home: at 6 life facing 7 power, the cheapest attacker stays home until the preview says it survives", BotKeepHome);
+        Test("bot-v1 §9.13 chump only to survive: facing lethal the biggest attacker gets the smallest blocker; facing non-lethal with no good block, no block", BotChump);
+        Test("bot-v1 §9.14 good blocks: a 3/3 blocks an attacking 2/2; the commander blocks only when the preview says it survives", BotGoodBlocks);
+        Test("bot-v1 §9.15 no lone block on menace (CR 702.111b)", BotMenace);
         Test("bot-v1 equip loop guard: an Equipment whose chosen creature is not offered is equipped once that turn (game seed 10)", BotEquipOnce);
         Test("bot-v1 follow-up: a refused target tries the others (no-ward first), then cancels; not cancelable: none", BotFollowUp);
-        Test("bot-v1 in-game: every scenario rule holds in seeded games, every game replays, 0 rejections (§9.1-9.9, 9.16-9.20, P4, P5)", BotInGameRules);
+        Test("bot-v1 in-game: every scenario rule holds in seeded games, every game replays, 0 rejections (§9.1-9.20, P4, P5)", BotInGameRules);
         Test("bot-v1 §9.23 every request kind that occurs is answered, rejections 0 (P5)", BotEveryKind);
         Test("bot-v1 review (a): role coverage over the games: every offered ability has a role or is an equip; 0 target requests for default-role cards", BotCoverage);
         Test("bot-v1 §9.21 determinism: the same seeds give byte-identical records; bot v1 never reads its stream", BotDeterminism);
         Test("bot-v1 §9.22 profile pinned: hash, every role key names a pinned-deck card, the \"you may\" rows match the engine's sentences", BotProfilePinned);
-        Test("bot-v1 game summaries: from the log, stand-in labelled, byte-stable", BotGameSummaries);
-        foreach (var n in new[] { 10, 11, 12, 13, 14, 15 }) Console.WriteLine($"PENDING bot-v1 §9.{n} (combat, step 2b: needs the engine's combat preview)");
+        Test("bot-v1 game summaries: from the log, no stand-in note, byte-stable", BotGameSummaries);
+        Test("finish line: 20 games run as two shards of 10 and joined equal one unsplit run, byte for byte (step 2b §3)", ShardJoinEqualsUnsplit);
     }
 
     // ---------------------------------------------------------------- hand-built views over the real card facts
@@ -81,13 +87,15 @@ public static partial class Program
         public int AddHand(string def) { var id = _next++; Hand.Add(new CardView(id, def)); return id; }
 
         public PermanentView Add(string def, int controller, int? power = null, int? toughness = null, bool commander = false,
-            ManaCost? ward = null, bool tapped = false, int? attachedTo = null)
+            ManaCost? ward = null, bool tapped = false, int? attachedTo = null, int? attacking = null, string[]? keywords = null)
         {
             var f = BotFacts()(def) ?? throw new Exception($"no facts for {def}");
             var p = new PermanentView(_next++, def, controller, controller, tapped, false, 0, false, 0, attachedTo, null,
                 ImmutableArray<int>.Empty, f.Types, f.Subtypes, f.Colors, power ?? f.Power, toughness ?? f.Toughness,
                 f.Keywords.IsDefault ? ImmutableArray<string>.Empty : f.Keywords, ward!, commander ? controller + 1 : null, null,
                 ImmutableArray<int>.Empty, null!, false);
+            if (keywords != null) p = p with { Keywords = keywords.ToImmutableArray() };
+            if (attacking != null) p = p with { AttackingPlayer = attacking };
             Field.Add(p);
             if (attachedTo is int host)
             {
@@ -113,11 +121,11 @@ public static partial class Program
     private static PriorityActionRequest Prio(Board b, params AvailableAction[] acts) =>
         new(1, b.Seat, b.Step, true, acts.Prepend(Act(PriorityActionType.Pass, 0, "")).ToImmutableArray());
 
-    private static BotV1Core NewBot() => new(BotProfile.Default, NoCombatPreview.Instance);
+    private static BotV1Core NewBot() => new(BotProfile.Default);
 
-    private static T Ask<T>(BotV1Core bot, Board b, DecisionRequest r) where T : DecisionResponse
+    private static T Ask<T>(BotV1Core bot, Board b, DecisionRequest r, ICombatPreview? preview = null) where T : DecisionResponse
     {
-        var a = bot.Decide(r, b.Seat, b.View(), BotFacts());
+        var a = bot.Decide(r, b.Seat, b.View(), BotFacts(), preview);
         return a as T ?? throw new Exception($"expected {typeof(T).Name}, got {a.GetType().Name}");
     }
 
@@ -373,19 +381,234 @@ public static partial class Program
         Assert(b.Hand.First(c => c.ObjectId == r.CardObjectIdsToDiscard[0]).DefinitionId == "plains", "a spell discarded over a spare land");
     }
 
-    private static void BotStandIn()
+    // ---------------------------------------------------------------- §9.10-9.15 combat (stub preview)
+
+    /// <summary>
+    /// A stand-in for the engine's combat preview over a hand-built board, so the decision tests can name the outcome:
+    /// one regular damage step, single and multiple blocks, flying/reach, menace (2 blockers), indestructible, no
+    /// first strike or triggers. <see cref="Grows"/> overrides a creature's power and toughness as damage begins (a
+    /// Konda-style pump the board doesn't show); an attack by a creature in <see cref="UnknownFor"/> comes back
+    /// incomplete with a Budget flag. Bot v1 itself counts nothing: this is the test's engine.
+    /// </summary>
+    private sealed class StubPreview : ICombatPreview
     {
+        private readonly Board _b;
+        public readonly Dictionary<int, (int P, int T)> Grows = new();
+        public readonly HashSet<int> UnknownFor = new();
+        public int Combats, Blocks;
+        public StubPreview(Board b) => _b = b;
+
+        private PermanentView P(int id) => _b.Field.First(x => x.ObjectId == id);
+        private static bool Kw(PermanentView p, string k) => !p.Keywords.IsDefaultOrEmpty && p.Keywords.Contains(k);
+        private static bool Creature(PermanentView p) => p.Types.Contains("Creature");
+        private int Pow(int id) => Grows.TryGetValue(id, out var g) ? g.P : P(id).Power ?? 0;
+        private int Tough(int id) => Grows.TryGetValue(id, out var g) ? g.T : P(id).Toughness ?? 0;
+        private bool CanBlock(PermanentView b, PermanentView a, int defender) => b.Controller == defender && Creature(b) && !b.Tapped
+            && (!Kw(a, "flying") || Kw(b, "flying") || Kw(b, "reach"));
+
+        public BlocksPreview PreviewBlocks(int attackingSeat, ImmutableArray<AttackAssignment> attacks)
+        {
+            Blocks++;
+            return new BlocksPreview(true, null!, attacks.Select(a => new AttackerBlockOptions(a.AttackerId, a.DefenderPlayerIndex,
+                _b.Field.Where(x => CanBlock(x, P(a.AttackerId), a.DefenderPlayerIndex)).Select(x => x.ObjectId).OrderBy(x => x).ToImmutableArray(),
+                Kw(P(a.AttackerId), "menace") ? 2 : 1)).ToImmutableArray(), ImmutableArray<PreviewFlag>.Empty);
+        }
+
+        public CombatPreview PreviewCombat(CombatProposal p)
+        {
+            Combats++;
+            var none = ImmutableArray<PreviewChoice>.Empty;
+            if (p.Attacks.Any(a => UnknownFor.Contains(a.AttackerId)))
+                return new CombatPreview(true, null, 0, ImmutableArray<CreatureOutcome>.Empty, ImmutableArray<PlayerOutcome>.Empty, none,
+                    ImmutableArray.Create(new PreviewFlag("Budget", "stub")), false);
+            foreach (var g in p.Blocks.GroupBy(x => x.AttackerId))
+            {
+                var a = p.Attacks.First(x => x.AttackerId == g.Key);
+                if (g.Any(x => !CanBlock(P(x.BlockerId), P(a.AttackerId), a.DefenderPlayerIndex)) || (Kw(P(a.AttackerId), "menace") && g.Count() < 2))
+                    return new CombatPreview(false, "stub: illegal block", 0, ImmutableArray<CreatureOutcome>.Empty, ImmutableArray<PlayerOutcome>.Empty,
+                        none, ImmutableArray<PreviewFlag>.Empty, true);
+            }
+            var dealt = new Dictionary<int, List<DamageLine>>();
+            var taken = new Dictionary<int, int>();
+            var toPlayer = new int[4];
+            void Hit(int src, Target t, int n)
+            {
+                if (n <= 0) return;
+                (dealt.TryGetValue(src, out var l) ? l : dealt[src] = new List<DamageLine>()).Add(new DamageLine(2, src, t, n));
+                if (t.Type == TargetType.Player) toPlayer[t.Id] += n; else taken[t.Id] = (taken.TryGetValue(t.Id, out var x) ? x : 0) + n;
+            }
+            foreach (var a in p.Attacks)
+            {
+                var bs = p.Blocks.Where(x => x.AttackerId == a.AttackerId).Select(x => x.BlockerId).ToList();
+                int left = Pow(a.AttackerId);
+                if (bs.Count == 0) { Hit(a.AttackerId, new Target(TargetType.Player, a.DefenderPlayerIndex), left); continue; }
+                for (int i = 0; i < bs.Count; i++)
+                {
+                    int n = i == bs.Count - 1 ? left : Math.Min(left, Tough(bs[i]));
+                    Hit(a.AttackerId, new Target(TargetType.Permanent, bs[i]), n);
+                    left -= n;
+                }
+                foreach (var b in bs) Hit(b, new Target(TargetType.Permanent, a.AttackerId), Pow(b));
+            }
+            var ids = p.Attacks.Select(a => a.AttackerId).Concat(p.Blocks.Select(x => x.BlockerId)).Distinct().OrderBy(x => x);
+            var creatures = ids.Select(id => new CreatureOutcome(id, P(id).DefinitionId, P(id).Controller, Pow(id), Tough(id),
+                dealt.TryGetValue(id, out var l) ? l.ToImmutableArray() : ImmutableArray<DamageLine>.Empty, ImmutableArray<DamageLine>.Empty,
+                (taken.TryGetValue(id, out var t) ? t : 0) >= Tough(id) && !Kw(P(id), "indestructible"), null!, false, false)).ToImmutableArray();
+            var players = Enumerable.Range(0, 4).Select(s => new PlayerOutcome(s, _b.Life[s], _b.Life[s] - toPlayer[s], toPlayer[s], 0,
+                ImmutableArray<CommanderDamageView>.Empty, 0, _b.Life[s] - toPlayer[s] <= 0, _b.Life[s] - toPlayer[s] <= 0 ? "704.5a" : null!, false)).ToImmutableArray();
+            return new CombatPreview(true, null, 0, creatures, players, none, ImmutableArray<PreviewFlag>.Empty, true);
+        }
+    }
+
+    private static DeclareAttackersRequest Attackers(Board b, params PermanentView[] mine) =>
+        new(7, b.Seat, mine.Select(m => new AttackerOption(m.ObjectId, m.DefinitionId,
+            Enumerable.Range(0, 4).Where(s => s != b.Seat).ToImmutableArray())).ToImmutableArray());
+
+    private static DeclareBlockersRequest Blockers(Board b, int attackingSeat, PermanentView[] attackers, params PermanentView[] mine) =>
+        new(8, b.Seat, attackers.Select(a => new AttackerInfo(a.ObjectId, a.DefinitionId, attackingSeat)).ToImmutableArray(),
+            mine.Select(m => new BlockerOption(m.ObjectId, m.DefinitionId,
+                attackers.Where(a => !(a.Keywords.Contains("flying") && !m.Keywords.Contains("flying") && !m.Keywords.Contains("reach")))
+                    .Select(a => a.ObjectId).ToImmutableArray())).ToImmutableArray());
+
+    private static void BotAttackLeader()
+    {
+        // Seat 1 attacks; every opponent's creatures are tapped (they attacked last turn), so nobody can block.
         var b = new Board { Seat = 1, Active = 1, Step = TurnStep.DeclareAttackers };
-        var frodo = b.Add("frodo_determined_hero", 1, commander: true);
-        var a1 = b.Add("samurai_enforcers", 1);
-        b.Add("gloin_the_mighty", 2, power: 9);
-        b.Add("devoted_retainer", 3, power: 1);
-        var req = new DeclareAttackersRequest(1, 1, ImmutableArray.Create(
-            new AttackerOption(frodo.ObjectId, "", ImmutableArray.Create(0, 2, 3)), new AttackerOption(a1.ObjectId, "", ImmutableArray.Create(0, 2, 3))));
-        var r = Ask<DeclareAttackersResponse>(NewBot(), b, req);
-        Assert(r.Assignments.Length == 1 && r.Assignments[0].AttackerId == a1.ObjectId && r.Assignments[0].DefenderPlayerIndex == 2, "not all but the commander at the 9-power seat");
-        var blk = Ask<DeclareBlockersResponse>(NewBot(), b, new DeclareBlockersRequest(2, 1, ImmutableArray<AttackerInfo>.Empty, ImmutableArray<BlockerOption>.Empty));
-        Assert(blk.Assignments.IsEmpty, "blocked");
+        var mine = b.Add("samurai_enforcers", 1);
+        b.Add("dwarven_mauler", 0, power: 3, tapped: true);
+        b.Add("gloin_the_mighty", 2, power: 9, tapped: true);
+        b.Add("vrondiss_rage_of_ancients", 3, power: 5, tapped: true);
+        var bot = NewBot();
+        var r = Ask<DeclareAttackersResponse>(bot, b, Attackers(b, mine), new StubPreview(b));
+        Assert(r.Assignments.Length == 1 && r.Assignments[0].DefenderPlayerIndex == 2, $"attacked {string.Join(",", r.Assignments.Select(a => a.DefenderPlayerIndex))}, not seat 2 (9 power)");
+        Assert(bot.LastCombat.Defender == 2, "trace defender");
+        // A tie on power (9 and 9): the higher life is attacked.
+        var b2 = new Board { Seat = 1, Active = 1, Step = TurnStep.DeclareAttackers };
+        var m2 = b2.Add("samurai_enforcers", 1);
+        b2.Add("gloin_the_mighty", 0, power: 9, tapped: true);
+        b2.Add("gloin_the_mighty", 2, power: 9, tapped: true);
+        b2.Life[0] = 40; b2.Life[2] = 30;
+        var r2 = Ask<DeclareAttackersResponse>(NewBot(), b2, Attackers(b2, m2), new StubPreview(b2));
+        Assert(r2.Assignments.Length == 1 && r2.Assignments[0].DefenderPlayerIndex == 0, "equal power: not the higher life (seat 0, 40)");
+    }
+
+    private static void BotSafeAttack()
+    {
+        // A 4/5 into two untapped 2/2s: no block deals 4, any single block kills the 2/2 and the 4/5 lives.
+        var b = new Board { Seat = 1, Active = 1, Step = TurnStep.DeclareAttackers };
+        var big = b.Add("samurai_enforcers", 1, power: 4, toughness: 5);
+        b.Add("dwarven_provisioner", 2);
+        b.Add("dwarven_provisioner", 2);
+        var bot = NewBot();
+        var r = Ask<DeclareAttackersResponse>(bot, b, Attackers(b, big), new StubPreview(b));
+        Assert(r.Assignments.Length == 1 && r.Assignments[0].AttackerId == big.ObjectId && r.Assignments[0].DefenderPlayerIndex == 2, "the 4/5 did not attack the 2/2s");
+        Assert(bot.LastCombat.WorstGain[big.ObjectId] >= 0, "worst gain below 0");
+        // A 2/2 into an untapped 4/4: the block kills it for nothing.
+        var b2 = new Board { Seat = 1, Active = 1, Step = TurnStep.DeclareAttackers };
+        var small = b2.Add("dwarven_provisioner", 1);
+        b2.Add("samurai_enforcers", 2);
+        var bot2 = NewBot();
+        var r2 = Ask<DeclareAttackersResponse>(bot2, b2, Attackers(b2, small), new StubPreview(b2));
+        Assert(r2.Assignments.IsEmpty, "the 2/2 attacked into a 4/4");
+        Assert(bot2.LastCombat.WorstGain[small.ObjectId] < 0, "the 2/2's worst gain not negative");
+        // A 4/4 into a 2/3 that the preview says is 8/8 when damage begins (the board can't show it): stays home.
+        var b3 = new Board { Seat = 1, Active = 1, Step = TurnStep.DeclareAttackers };
+        var att = b3.Add("samurai_enforcers", 1);
+        var konda = b3.Add("seven_tail_mentor", 2);
+        var stub3 = new StubPreview(b3);
+        Assert(Ask<DeclareAttackersResponse>(NewBot(), b3, Attackers(b3, att), stub3).Assignments.Length == 1, "control: the 4/4 should attack the plain 2/3");
+        stub3.Grows[konda.ObjectId] = (8, 8);
+        Assert(Ask<DeclareAttackersResponse>(NewBot(), b3, Attackers(b3, att), stub3).Assignments.IsEmpty, "attacked into a blocker the preview grows to 8/8");
+        // An unknown preview (not complete, Budget): the safer side, it stays home.
+        var b4 = new Board { Seat = 1, Active = 1, Step = TurnStep.DeclareAttackers };
+        var u = b4.Add("samurai_enforcers", 1);
+        var stub4 = new StubPreview(b4);
+        stub4.UnknownFor.Add(u.ObjectId);
+        var bot4 = NewBot();
+        Assert(Ask<DeclareAttackersResponse>(bot4, b4, Attackers(b4, u), stub4).Assignments.IsEmpty, "attacked on an unknown preview");
+        Assert(bot4.LastCombat.WorstGain[u.ObjectId] == null && bot4.Coverage.PreviewUnknown > 0, "unknown not recorded");
+    }
+
+    private static void BotKeepHome()
+    {
+        // Bot at 6 life; seat 2 has a tapped 7/7 that will attack next turn. Both bot creatures could attack safely
+        // (nobody can block), but with both away the 7/7 is lethal: the cheaper one stays home and blocks.
+        var b = new Board { Seat = 1, Active = 1, Step = TurnStep.DeclareAttackers };
+        b.Life[1] = 6;
+        var cheap = b.Add("devoted_retainer", 1);
+        var dear = b.Add("samurai_enforcers", 1);
+        b.Add("samurai_enforcers", 2, power: 7, toughness: 7, tapped: true);
+        var bot = NewBot();
+        var r = Ask<DeclareAttackersResponse>(bot, b, Attackers(b, cheap, dear), new StubPreview(b));
+        Assert(r.Assignments.Length == 1 && r.Assignments[0].AttackerId == dear.ObjectId, "not only the Enforcers attacking");
+        Assert(bot.LastCombat.KeptHome.SequenceEqual(new[] { cheap.ObjectId }) && bot.LastCombat.KeepHomeAlive == true, "keep-home trace");
+        // At 40 life the same board attacks with both.
+        b.Life[1] = 40;
+        Assert(Ask<DeclareAttackersResponse>(NewBot(), b, Attackers(b, cheap, dear), new StubPreview(b)).Assignments.Length == 2, "at 40 life something stayed home");
+    }
+
+    private static void BotChump()
+    {
+        // At 5 life, a 6/6 and a 2/2 attack: unblocked is 8. The 6/6 gets the cheapest blocker (Devoted Retainer).
+        var b = new Board { Seat = 1, Active = 2, Step = TurnStep.DeclareBlockers };
+        b.Life[1] = 5;
+        var big = b.Add("samurai_enforcers", 2, power: 6, toughness: 6, attacking: 1);
+        var small = b.Add("dwarven_provisioner", 2, attacking: 1);
+        var cheap = b.Add("devoted_retainer", 1);
+        var mid = b.Add("indebted_samurai", 1, power: 1, toughness: 1);
+        var bot = NewBot();
+        var r = Ask<DeclareBlockersResponse>(bot, b, Blockers(b, 2, new[] { big, small }, cheap, mid), new StubPreview(b));
+        Assert(bot.LastCombat.LethalWithoutBlocks, "lethal not seen");
+        Assert(bot.LastCombat.Chumps.SequenceEqual(new[] { (cheap.ObjectId, big.ObjectId) }), "not the cheapest blocker on the biggest attacker");
+        Assert(r.Assignments.Any(x => x.BlockerId == cheap.ObjectId && x.AttackerId == big.ObjectId), "chump not declared");
+        Assert(!r.Assignments.Any(x => x.BlockerId == mid.ObjectId), "a second chump after the first left it alive");
+        // At 40 life a 4/4 attacks; a 1/1 can only die to it: no block.
+        var b2 = new Board { Seat = 1, Active = 2, Step = TurnStep.DeclareBlockers };
+        var a2 = b2.Add("samurai_enforcers", 2, attacking: 1);
+        var m2 = b2.Add("devoted_retainer", 1);
+        var bot2 = NewBot();
+        var r2 = Ask<DeclareBlockersResponse>(bot2, b2, Blockers(b2, 2, new[] { a2 }, m2), new StubPreview(b2));
+        Assert(r2.Assignments.IsEmpty && !bot2.LastCombat.LethalWithoutBlocks, "blocked a non-lethal attack with no good block");
+    }
+
+    private static void BotGoodBlocks()
+    {
+        // A 3/3 blocks an attacking 2/2: kills it and survives.
+        var b = new Board { Seat = 1, Active = 2, Step = TurnStep.DeclareBlockers };
+        var a = b.Add("dwarven_provisioner", 2, attacking: 1);
+        var mine = b.Add("fili_and_kili_joyous", 1);
+        var bot = NewBot();
+        var r = Ask<DeclareBlockersResponse>(bot, b, Blockers(b, 2, new[] { a }, mine), new StubPreview(b));
+        Assert(r.Assignments.Length == 1 && r.Assignments[0].BlockerId == mine.ObjectId && r.Assignments[0].AttackerId == a.ObjectId, "the 3/3 did not block the 2/2");
+        Assert(bot.LastCombat.ValueBlocks.Count == 1 && bot.LastCombat.ValueBlocks[0].AttackerDies && !bot.LastCombat.ValueBlocks[0].BlockerDies, "value-block trace");
+        // Frodo (2/2) would trade with an attacking 2/2 worth 7 (Atarka, shrunk, no flying): as a plain creature that
+        // trade is taken; as the commander, which would die, it does not block.
+        var b2 = new Board { Seat = 1, Active = 2, Step = TurnStep.DeclareBlockers };
+        var a2 = b2.Add("atarka_world_render", 2, power: 2, toughness: 2, attacking: 1, keywords: Array.Empty<string>());
+        var plain = b2.Add("frodo_determined_hero", 1);
+        Assert(Ask<DeclareBlockersResponse>(NewBot(), b2, Blockers(b2, 2, new[] { a2 }, plain), new StubPreview(b2)).Assignments.Length == 1, "control: no trade with a worth-7 attacker");
+        b2.Field.Remove(plain);
+        var frodo = b2.Add("frodo_determined_hero", 1, commander: true);
+        Assert(Ask<DeclareBlockersResponse>(NewBot(), b2, Blockers(b2, 2, new[] { a2 }, frodo), new StubPreview(b2)).Assignments.IsEmpty, "the commander blocked to die");
+        // Konda (indestructible commander) blocks the same attacker: the preview says it survives.
+        var b3 = new Board { Seat = 1, Active = 2, Step = TurnStep.DeclareBlockers };
+        var a3 = b3.Add("fili_and_kili_joyous", 2, attacking: 1);
+        var konda = b3.Add("konda_lord_of_eiganjo", 1, power: 3, toughness: 3, commander: true);
+        var r3 = Ask<DeclareBlockersResponse>(NewBot(), b3, Blockers(b3, 2, new[] { a3 }, konda), new StubPreview(b3));
+        Assert(r3.Assignments.Length == 1 && r3.Assignments[0].BlockerId == konda.ObjectId, "the commander that survives did not block");
+    }
+
+    private static void BotMenace()
+    {
+        // A 2/2 with menace attacks; one 4/4 could kill it, but a lone block is illegal (702.111b). Even at 1 life.
+        var b = new Board { Seat = 1, Active = 2, Step = TurnStep.DeclareBlockers };
+        var a = b.Add("dwarven_provisioner", 2, attacking: 1, keywords: new[] { "menace" });
+        var mine = b.Add("samurai_enforcers", 1);
+        var bot = NewBot();
+        var r = Ask<DeclareBlockersResponse>(bot, b, Blockers(b, 2, new[] { a }, mine), new StubPreview(b));
+        Assert(r.Assignments.IsEmpty && bot.LastCombat.MinimumBlockers[a.ObjectId] == 2, "a lone block on a menace attacker");
+        b.Life[1] = 1;
+        Assert(Ask<DeclareBlockersResponse>(NewBot(), b, Blockers(b, 2, new[] { a }, mine), new StubPreview(b)).Assignments.IsEmpty, "a lone chump on menace at 1 life");
     }
 
     private static void BotFollowUp()
@@ -557,16 +780,54 @@ public static partial class Program
                 }
                 case (DeclareAttackersRequest dr, DeclareAttackersResponse dres):
                 {
-                    Count("stand-in attack");
-                    int want = dr.LegalAttackers.Count(o => !o.CanAttackPlayerIndices.IsDefaultOrEmpty && !OwnCommander(o.CreatureId));
-                    if (dres.Assignments.Length != want) Fail($"stand-in: {dres.Assignments.Length} attackers of {want}");
-                    if (dres.Assignments.Any(x => OwnCommander(x.AttackerId))) Fail("stand-in: the commander attacked");
+                    var t = core.LastCombat;
+                    Count("combat attack");
+                    var order = core.OpponentOrder();
+                    foreach (var x in dres.Assignments)
+                    {
+                        Count("9.10 attacker at a defender");
+                        var opt = dr.LegalAttackers.First(o => o.CreatureId == x.AttackerId);
+                        if (order.FirstOrDefault(opt.CanAttackPlayerIndices.Contains, -1) is int want && want >= 0 && x.DefenderPlayerIndex != want)
+                            Fail($"9.10: attacked {x.DefenderPlayerIndex}, the leader it can attack is {want}");
+                        Count("9.11 attacker judged safe");
+                        if (t.WorstGain.GetValueOrDefault(x.AttackerId) is not int wg || wg < -p.Aggression) Fail($"9.11: attacker {x.AttackerId} with worst gain {t.WorstGain.GetValueOrDefault(x.AttackerId)}");
+                        if (t.KeptHome.Contains(x.AttackerId)) Fail("9.12: a creature kept home attacked");
+                    }
+                    if (t.KeepHomeAlive != null) Count("9.12 keep-home preview");
+                    if (t.KeptHome.Count > 0) Count("9.12 kept home");
+                    if (dres.Assignments.Length > 0 && t.KeepHomeAlive == false) Fail("9.12: attacked while the keep-home preview says it dies");
+                    if (t.Previews > p.MaxPreviewsPerDecision) Fail($"previews {t.Previews} past the cap");
                     break;
                 }
-                case (DeclareBlockersRequest, DeclareBlockersResponse bres):
-                    Count("stand-in block");
-                    if (!bres.Assignments.IsEmpty) Fail("stand-in: blocked");
+                case (DeclareBlockersRequest br, DeclareBlockersResponse bres):
+                {
+                    var t = core.LastCombat;
+                    Count("combat block");
+                    // The bot's own reading of lethal, checked against a preview the spy asks for itself (read-only, I24).
+                    var attacks = v.Battlefield.Where(x => x.AttackingPlayer != null).OrderBy(x => x.ObjectId)
+                        .Select(x => new AttackAssignment(x.ObjectId, x.AttackingPlayer!.Value)).ToImmutableArray();
+                    var none = ctx.Me.PreviewCombat(new CombatProposal(br.Attackers[0].AttackingPlayerIndex, attacks,
+                        ImmutableArray<BlockAssignment>.Empty, ImmutableArray<BlockerOrderProposal>.Empty));
+                    if (!BotV1Core.Unknown(none))
+                    {
+                        bool lethal = none.Players.First(x => x.Seat == ctx.Seat).WouldLose;
+                        if (lethal != t.LethalWithoutBlocks) Fail($"9.13: lethal {t.LethalWithoutBlocks}, own preview {lethal}");
+                    }
+                    if (t.LethalWithoutBlocks) Count("9.13 facing lethal");
+                    if (t.Chumps.Count > 0) Count("9.13 chump");
+                    if (!t.LethalWithoutBlocks && t.Chumps.Count > 0) Fail("9.13: chumped without lethal");
+                    foreach (var vb in t.ValueBlocks)
+                    {
+                        Count("9.14 value block");
+                        if (!vb.AttackerDies) Fail("9.14: a value block that doesn't kill");
+                        if (vb.BlockerDies && OwnCommander(vb.Blocker)) Fail("9.14: the commander blocked to die");
+                    }
+                    foreach (var g in bres.Assignments.GroupBy(x => x.AttackerId))
+                        if (g.Count() == 1 && v.Battlefield.FirstOrDefault(x => x.ObjectId == g.Key) is { } att && !att.Keywords.IsDefaultOrEmpty && att.Keywords.Contains("menace"))
+                            Fail("9.15: a lone block on menace");
+                    if (t.MinimumBlockers.Values.Any(m => m > 1)) Count("9.15 menace attacker");
                     break;
+                }
             }
             return ans;
 
@@ -646,10 +907,11 @@ public static partial class Program
         Assert(run.Results.All(r => r.ReplayOk), "a game did not replay: " + run.Results.FirstOrDefault(r => !r.ReplayOk)?.ReplayDifference);
         Assert(run.Results.All(r => r.AgentError == null), "agent error: " + run.Results.FirstOrDefault(r => r.AgentError != null)?.AgentError);
         Console.WriteLine("    seen: " + string.Join("; ", run.Seen.Where(x => !x.Key.StartsWith("kind:", StringComparison.Ordinal) && !x.Key.StartsWith("optional:", StringComparison.Ordinal)).Select(x => $"{x.Key} {x.Value}")));
-        // Frodo's trigger target (9.9) needs Frodo to attack or enter with an Equipment out (the stand-in keeps the
-        // commander home), and Wrathful Red Dragon's trigger (9.16) is rare in 24 games: both are checked whenever they
-        // occur and pinned by their hand-built tests, not required here.
-        foreach (var k in new[] { "9.1 mulligan", "9.3 land first", "9.5 ramp first", "9.6 biggest spell", "9.7 commander cast", "9.8 equip target", "9.19 search", "9.20 discard", "stand-in attack", "stand-in block" })
+        // Wrathful Red Dragon's trigger (9.16) and a menace attacker (9.15, none in the decks) are rare or absent in 24
+        // games: checked whenever they occur and pinned by their hand-built tests.
+        foreach (var k in new[] { "9.1 mulligan", "9.3 land first", "9.5 ramp first", "9.6 biggest spell", "9.7 commander cast", "9.8 equip target", "9.9 Frodo trigger target",
+            "9.19 search", "9.20 discard", "9.10 attacker at a defender", "9.11 attacker judged safe", "9.12 keep-home preview", "9.12 kept home", "9.13 facing lethal",
+            "9.13 chump", "9.14 value block" })
             Assert(run.Seen.ContainsKey(k), $"scenario never met in {run.Results.Length} games: {k}");
     }
 
@@ -672,6 +934,29 @@ public static partial class Program
         Console.WriteLine($"    coverage: abilities offered {c.ActivationsOffered}, without a role 0, default-role target requests 0");
     }
 
+    private static void ShardJoinEqualsUnsplit()
+    {
+        // The finish-line run's shape (bot v1 against three random-2, seats rotated by seed), cut to 20 short games.
+        var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
+        RunOptions Opts(int games, ulong seed) => new()
+        {
+            Games = games, Seed = seed, MaxTurnsPerSeat = 6, Parallel = Math.Max(2, Environment.ProcessorCount), RotateAgents = true,
+            Agents = new[] { BotV1Agent.AgentName, Random2Agent.AgentName, Random2Agent.AgentName, Random2Agent.AgentName },
+        };
+        var whole = Record.FileBytes(Runner.RunAll(setup, Opts(20, 300)));
+        var a = Record.FileBytes(Runner.RunAll(setup, Opts(10, 300)));
+        var b = Record.FileBytes(Runner.RunAll(setup, Opts(10, 310)));
+        Assert(RunStats.Join(new[] { b, a }).AsSpan().SequenceEqual(whole), "joined shards differ from the unsplit run");
+        var wins = RunStats.Wins(RunStats.Lines(whole));
+        var joinedWins = RunStats.Wins(RunStats.Lines(RunStats.Join(new[] { a, b })));
+        Assert(wins.Select(RunStats.Format).SequenceEqual(joinedWins.Select(RunStats.Format)), "win lines differ");
+        var seats = wins.Where(l => l.Agent == BotV1Agent.AgentName && l.Deck != null).Select(l => l.Seats).ToArray();
+        Assert(seats.Length == 4 && seats.All(n => n == 5), $"bot-v1 not 5 games per deck: {string.Join(",", seats)}");
+        bool threw = false;
+        try { RunStats.Join(new[] { a, a }); } catch (InvalidDataException) { threw = true; }
+        Assert(threw, "a duplicated shard joined");
+    }
+
     private static void BotDeterminism()
     {
         var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
@@ -687,7 +972,7 @@ public static partial class Program
     {
         var path = Path.Combine(Root, BotProfile.DefaultPath);
         var p = BotProfile.Load(path);
-        Assert(p.Id == "default@1.0.0", p.Id);
+        Assert(p.Id == "default@1.0.1", p.Id);
         Assert(p.Sha256 == DefaultProfileSha256, $"profiles/default.json sha256 {p.Sha256}, pinned {DefaultProfileSha256}");
         var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
         foreach (var key in p.Roles.Keys)
@@ -717,7 +1002,7 @@ public static partial class Program
         var a = Runner.RunAll(setup, o)[0].Summary!;
         var b = Runner.RunAll(setup, o)[0].Summary!;
         Assert(a == b, "summary not byte-stable");
-        Assert(a.Contains(CombatStandIn.Note, StringComparison.Ordinal), "stand-in not labelled");
+        Assert(!a.Contains("stand-in", StringComparison.Ordinal), "1.0.0 plays real combat: no stand-in note");
         Assert(a.Contains("cast ", StringComparison.Ordinal) && a.Contains("final life:", StringComparison.Ordinal) && !a.Contains('\r'), "summary shape");
         var plain = Runner.RunAll(setup, new RunOptions { Games = 1, Seed = 0, Agents = o.Agents })[0];
         Assert(plain.Summary == null && plain.RecordLine == Runner.RunAll(setup, o)[0].RecordLine, "summaries changed the record");

@@ -26,7 +26,7 @@ public static partial class Program
         Test("P7 ui: the page loads nothing from outside the machine (no http(s) address but 127.0.0.1 in wwwroot)", UiNoExternalUrls);
         Test("P2 source: the page's state files read only a PlayerSeat", UiStateFilesClean);
         Test("ui 0.1.7: the page and the START window show which build runs (play and engine version)", UiShowsBuild);
-        Test("ui 0.1.5/0.1.12: auto-pass flag (nothingToDo) is true only when every non-Pass offer is a mana ability (Sol Ring's \"{T}: Add\" included) or neither payable nor affordable (a Treasure no longer stops it)", UiNothingToDo);
+        Test("ui 0.1.5/0.1.12: auto-pass flag (nothingToDo) is true only when every non-Pass offer is a mana ability (the engine's IsManaAbility flag, Sol Ring included; O-8) or neither payable nor affordable (a Treasure no longer stops it)", UiNothingToDo);
     }
 
     private static void UiShowsBuild()
@@ -57,12 +57,13 @@ public static partial class Program
         // The page reads the flag from /api/state; the server writes it on every priority request.
         var js = File.ReadAllText(Path.Combine(Root, "src", "MtgPlay.Ui", "wwwroot", "app.js"));
         Assert(js.Contains("p.nothingToDo") && js.Contains("function maybeAutoPass()"), "app.js auto-passes on the server's flag");
-        // 0.1.11 (the user's playtest, 2026-12-12): Sol Ring and other "{T}: Add" abilities are mana, not something to do.
-        AvailableAction Ab(int oid, string def, int idx, string? sentence, bool payable = true, bool affordable = true) =>
-            new(PriorityActionType.ActivateAbility, oid, def, idx) { Sentence = sentence, Payable = payable, Affordable = affordable };
-        var solRing = Ab(20, "sol_ring", 0, "{T}: Add {C}{C}.");
-        var signet = Ab(21, "arcane_signet", 0, "{T}: Add one mana of any color in your commander's color identity.");
-        var treasure = Ab(22, "gold_pan::token::0", 0, "{T}, Sacrifice Treasure: Add one mana of any color.");
+        // 0.1.11 (the user's playtest, 2026-12-12): Sol Ring and other mana abilities offered as ActivateAbility are not
+        // something to do. 0.2.1 (PlayerApi 1.5.0, O-8): the engine's IsManaAbility flag says so, not the sentence.
+        AvailableAction Ab(int oid, string def, int idx, string? sentence, bool payable = true, bool affordable = true, bool mana = false) =>
+            new(PriorityActionType.ActivateAbility, oid, def, idx) { Sentence = sentence, Payable = payable, Affordable = affordable, IsManaAbility = mana };
+        var solRing = Ab(20, "sol_ring", 0, "{T}: Add {C}{C}.", mana: true);
+        var signet = Ab(21, "arcane_signet", 0, "{T}: Add one mana of any color in your commander's color identity.", mana: true);
+        var treasure = Ab(22, "gold_pan::token::0", 0, "{T}, Sacrifice Treasure: Add one mana of any color.", mana: true);
         var dimCast = new AvailableAction(PriorityActionType.CastSpell, 7, "dwarven_mauler", 0) { Payable = false, Affordable = false };
         Assert(Prompts.NothingToDo(R(pass, solRing, signet, new AvailableAction(PriorityActionType.ActivateManaAbility, 5, "plains", 0))),
             "Pass + Sol Ring + Arcane Signet + a land: nothing to do");
@@ -76,7 +77,7 @@ public static partial class Program
             "a free non-mana activation (draw a card) still stops");
         Assert(!Prompts.NothingToDo(R(pass, Ab(24, "skyship_stalker", 0, "{R}: Skyship Stalker gets +1/+0 until end of turn.", false, true))),
             "an affordable pump still stops");
-        Assert(!Prompts.NothingToDo(R(pass, Ab(20, "sol_ring", 0, null))), "no sentence (read back from a log): counted as before");
+        Assert(!Prompts.NothingToDo(R(pass, Ab(20, "sol_ring", 0, "{T}: Add {C}{C}."))), "an activation the engine doesn't flag as mana stops, whatever its sentence");
     }
 
     // ---------------------------------------------------------------- helpers

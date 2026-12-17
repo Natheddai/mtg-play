@@ -21,6 +21,10 @@ public sealed class RunOptions
     public BotProfile? Profile { get; init; }
     /// <summary>Write a plain-text account of each game into <see cref="GameResult.Summary"/> (play 0.2.0).</summary>
     public bool GameSummaries { get; init; }
+    /// <summary>Rotate the agent list by the game seed (play 0.2.1, ruling step 2b §3): in game seed g, seat s plays
+    /// Agents[(s − g) mod seats], so the first agent sits at seat g mod seats. A game's seating depends on its seed
+    /// alone, so seed-range shards join into the unsplit run.</summary>
+    public bool RotateAgents { get; init; }
 
     /// <summary>The engine's turn number counts every player's turn, so the cap is MaxTurnsPerSeat x seats.</summary>
     public int EngineTurnLimit(int seats) => MaxTurnsPerSeat * seats;
@@ -90,11 +94,13 @@ public static class Runner
         };
     }
 
-    public static IAgent[] AgentsFor(RunOptions o, int seatCount)
+    public static IAgent[] AgentsFor(RunOptions o, int seatCount, ulong gameSeed = 0)
     {
         if (o.Agents.Count != 1 && o.Agents.Count != seatCount)
             throw new ArgumentException($"--agents needs 1 name or one per seat ({seatCount}), got {o.Agents.Count}");
-        return Enumerable.Range(0, seatCount).Select(i => AgentRegistry.Create(o.Agents.Count == 1 ? o.Agents[0] : o.Agents[i], o.Profile)).ToArray();
+        int shift = o.RotateAgents ? (int)(gameSeed % (ulong)seatCount) : 0;
+        return Enumerable.Range(0, seatCount)
+            .Select(i => AgentRegistry.Create(o.Agents.Count == 1 ? o.Agents[0] : o.Agents[(i - shift + seatCount) % seatCount], o.Profile)).ToArray();
     }
 
     /// <summary>Plays every game (on o.Parallel threads) and returns results in game-seed order.</summary>
@@ -104,7 +110,7 @@ public static class Runner
         var po = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, o.Parallel) };
         System.Threading.Tasks.Parallel.For(0, o.Games, po, i =>
         {
-            var agents = AgentsFor(o, setup.SeatDecks.Count);
+            var agents = AgentsFor(o, setup.SeatDecks.Count, o.Seed + (ulong)i);
             results[i] = PlayGame(setup, agents, o.Seed + (ulong)i, o, keepLog: false);
         });
         return results;
