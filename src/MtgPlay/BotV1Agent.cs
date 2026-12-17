@@ -1,0 +1,762 @@
+using System.Collections.Immutable;
+using MtgEngine;
+
+namespace MtgPlay;
+
+/// <summary>
+/// The engine's combat preview as bot v1 will read it (docs/BOT_V1.md §5; engine ask 3 and 3b, planned as PlayerApi
+/// 1.5.0). Step 2a (ruling PLAY-2026-12-17-bot-v1-step2a §1) has no engine behind it: bot v1 does not call it yet, and
+/// the §9 combat tests (10-15) wait for step 2b, which replaces this shape with the one the engine ships.
+/// </summary>
+public interface ICombatPreview
+{
+    CombatPreview Preview(IReadOnlyList<AttackAssignment> attacks, IReadOnlyList<BlockAssignment> blocks);
+}
+
+/// <summary>The outcome the preview reports (§5): per creature whether it dies, per player the damage taken and whether
+/// that player would lose (ask 3b: lethal is the preview's answer, not the bot's).</summary>
+public sealed record CombatPreview(ImmutableArray<int> CreaturesDying, ImmutableArray<int> DamageToPlayers, ImmutableArray<int> PlayersLosing);
+
+/// <summary>Step 2a: no preview exists. Any call is a bug of the stand-in (bot v1 2a never calls it).</summary>
+public sealed class NoCombatPreview : ICombatPreview
+{
+    public static readonly NoCombatPreview Instance = new();
+    public CombatPreview Preview(IReadOnlyList<AttackAssignment> attacks, IReadOnlyList<BlockAssignment> blocks) =>
+        throw new AgentFailure("bot-v1: the combat preview is not on the engine surface yet (step 2b)");
+}
+
+/// <summary>
+/// bot v1 (docs/BOT_V1.md, ruling PLAY-2026-12-17-bot-v1-step2a): scores the options a request lists by the profile's
+/// dials and picks the highest; ties break by fixed orders (§6); it never reads <see cref="AgentContext.Rng"/>. The
+/// agent only hands its seat's view, facts and the profile to <see cref="BotV1Core"/>, the pure decision core.
+/// 0.9.0: everything but combat. Combat is a declared stand-in (<see cref="BotV1Core.CombatStandIn"/>): every offered
+/// attacker except the commander attacks, it never blocks. Step 2b replaces it with §5 through the engine's preview.
+/// </summary>
+public sealed class BotV1Agent : IAgent, ICoverageReporter
+{
+    public const string AgentName = "bot-v1";
+    public const string AgentVersion = "0.9.0";
+    public string Name => AgentName;
+    public string Version => AgentVersion;
+    public string? Profile => _core.Profile.Id;
+
+    private readonly BotV1Core _core;
+
+    public BotV1Agent(BotProfile profile, ICombatPreview? preview = null) =>
+        _core = new BotV1Core(profile, preview ?? NoCombatPreview.Instance);
+
+    public BotV1Core Core => _core;
+    public RoleCoverage Coverage => _core.Coverage;
+
+    public DecisionResponse Decide(DecisionRequest request, AgentContext ctx) =>
+        _core.Decide(request, ctx.Seat, ctx.Me.View(), ctx.Me.CardFacts);
+
+    public DecisionResponse? FollowUp(DecisionRequest request, DecisionResponse rejected, string reason, int attempt, AgentContext ctx) =>
+        _core.FollowUp(request, rejected, attempt);
+}
+
+/// <summary>An agent that counts the review ruling's role coverage (PLAY-2026-12-05-bot-v1-review, condition a).</summary>
+public interface ICoverageReporter
+{
+    RoleCoverage Coverage { get; }
+}
+
+/// <summary>
+/// Role coverage over the games an agent played: every <c>ActivateAbility</c> the engine offered it, which of them had
+/// neither a role key nor an Equipment's equip (misses: must be zero on the pinned decks), and every target request it
+/// answered for a card whose role is the default <c>spell</c> (or an activation without a key). Keys are sorted.
+/// </summary>
+public sealed class RoleCoverage
+{
+    public int ActivationsOffered;
+    public int ActivationsWithoutRole;
+    public int SpellTargetRequests;
+    public SortedSet<string> MissingKeys { get; } = new(StringComparer.Ordinal);
+    public SortedSet<string> SpellTargetKeys { get; } = new(StringComparer.Ordinal);
+
+    public void Add(RoleCoverage o)
+    {
+        ActivationsOffered += o.ActivationsOffered;
+        ActivationsWithoutRole += o.ActivationsWithoutRole;
+        SpellTargetRequests += o.SpellTargetRequests;
+        MissingKeys.UnionWith(o.MissingKeys);
+        SpellTargetKeys.UnionWith(o.SpellTargetKeys);
+    }
+}
+
+/// <summary>
+/// bot v1's pure decision core: a request, the seat, its <see cref="PlayerView"/> and its card facts in; an answer out.
+/// Its own state is the mana plan it follows (as random-2), the own turns it has seen (for <c>rampTurns</c>), the
+/// creature it chose for each equip it started, and the refused-target follow-up: all from its own requests and views.
+/// </summary>
+public sealed class BotV1Core
+{
+    public BotProfile Profile { get; }
+    public ICombatPreview Preview { get; }
+    public RoleCoverage Coverage { get; } = new();
+
+    public BotV1Core(BotProfile profile, ICombatPreview preview)
+    {
+        Profile = profile;
+        Preview = preview;
+    }
+
+    // The mana plan being followed (as random-2): remaining priority actions, the step whose mana choice may come next,
+    // and the priority window it belongs to.
+    private readonly Queue<(PriorityActionType Type, int ObjectId, int AbilityIndex, ManaColor? Choice)> _plan = new();
+    private ManaColor? _pendingChoice;
+    private bool _choicePending;
+    private (int Turn, TurnStep Step) _window;
+    private readonly SortedSet<int> _ownTurns = new();
+    private readonly Dictionary<int, int> _equipTarget = new();
+    /// <summary>Equipment whose equip target was answered this turn (turn number, object id): each Equipment is equipped
+    /// at most once a turn. Guards a loop seen in game seed 10: the engine offered the equip again and again while
+    /// leaving the chosen creature (the commander) out of the options.</summary>
+    private readonly HashSet<(int Turn, int Equipment)> _equippedThisTurn = new();
+    // The definition of every permanent this seat's views have shown, by object id: a trigger whose source has left the
+    // battlefield (Seven-Tail Mentor's "dies") still names its card. Read only from the seat's own views.
+    private readonly Dictionary<int, string> _seenDefs = new();
+    private int _retryRequest = -1;
+    private readonly Queue<int> _retryOrder = new();
+
+    public bool FollowingPlan => _plan.Count > 0 || _choicePending;
+
+    /// <summary>The action the last own-turn priority decision picked (null: pass). When it needs mana first, the answer
+    /// sent is the first mana step of its plan; this names what the plan is for (tests read it).</summary>
+    public AvailableAction? Chosen { get; private set; }
+    /// <summary>The number of own turns seen so far (the turn being played included).</summary>
+    public int OwnTurns => _ownTurns.Count;
+
+    private int _seat;
+    private PlayerView _view = null!;
+    private Func<string, CardFactsView?> _facts = null!;
+
+    public DecisionResponse Decide(DecisionRequest request, int seat, PlayerView view, Func<string, CardFactsView?> facts)
+    {
+        _seat = seat;
+        _view = view;
+        _facts = facts;
+        // Own turns are counted from priority requests only: none comes before the game starts (mulligans).
+        if (view.ActivePlayer == seat && request is PriorityActionRequest) _ownTurns.Add(view.TurnNumber);
+        foreach (var b in view.Battlefield) _seenDefs[b.ObjectId] = b.DefinitionId;
+        if (Intercept(request) is DecisionResponse planned) return planned;
+        int id = request.RequestId, p = request.PlayerIndex;
+        switch (request)
+        {
+            case MulliganRequest r:
+                return new MulliganResponse(id, p, Keep(r.HandCardIds, r.MulligansTaken));
+            case BottomCardsRequest r:
+                return new BottomCardsResponse(id, p, BottomOrder(r.HandCardIds, r.CountToBottom).ToImmutableArray());
+            case PriorityActionRequest r:
+                return Priority(r);
+            case TargetSelectionRequest r:
+                return new TargetSelectionResponse(id, p, ImmutableArray.Create(CastTarget(r)));
+            case AbilityTargetsRequest r:
+                return new AbilityTargetsResponse(id, p, ImmutableArray.Create(AbilityTarget(r)));
+            case ChooseCopyTargetsRequest:
+                return new ChooseCopyTargetsResponse(id, p, ImmutableArray<Target>.Empty);
+            case ManaPaymentRequest:
+                return new ManaPaymentResponse(id, p, null!);
+            case ManaSourcesRequest r:
+                return new ManaSourcesResponse(id, p, r.Suggested);
+            case AbilityCostChoiceRequest r:
+                return new AbilityCostChoiceResponse(id, p, CheapestSet(r.Options));
+            case AbilityManaPaymentRequest:
+                return new AbilityManaPaymentResponse(id, p, 0);
+            case ManaChoiceRequest:
+                return new ManaChoiceResponse(id, p, 0);
+            case EntryChoiceRequest r:
+                return new EntryChoiceResponse(id, p, r.Options.IsDefaultOrEmpty ? RandomTable.NoneChoice : r.Options[0]);
+            case TriggerOrderRequest r:
+                return new TriggerOrderResponse(id, p, r.TriggerIds);
+            case ReplacementOrderRequest r:
+                return new ReplacementOrderResponse(id, p, r.CandidateReplacementIds);
+            case OrderBlockersRequest r:
+                return new OrderBlockersResponse(id, p, r.BlockerIds);
+            case DiscardRequest r:
+                return new DiscardResponse(id, p, r.HandCardIds.OrderBy(HandValue).ThenBy(x => x).Take(r.CountToDiscard).ToImmutableArray());
+            case SearchLibraryRequest r:
+                return new SearchLibraryResponse(id, p, SearchPicks(r).ToImmutableArray());
+            case ArrangeLibraryTopRequest r:
+                return new ArrangeLibraryTopResponse(id, p, ArrangeCheapestFirst(r.Cards, r.CardDefinitions).ToImmutableArray());
+            case AssignFoundCardsRequest r:
+                return new AssignFoundCardsResponse(id, p, AssignByNeed(r.Cards, r.CardDefinitions).ToImmutableArray());
+            case CommanderZoneChoiceRequest:
+                return new CommanderZoneChoiceResponse(id, p, true);
+            case OptionalEffectRequest r:
+                return new OptionalEffectResponse(id, p, OptionalAnswer(r));
+            case DeclareAttackersRequest r:
+                return CombatStandIn.Attack(r, _seat, _view);
+            case DeclareBlockersRequest:
+                return CombatStandIn.Block(id, p);
+            default:
+                throw new UnknownRequestKind(request.Kind ?? request.GetType().Name);
+        }
+    }
+
+    // ---------------------------------------------------------------- facts and values (§3b)
+
+    private CardFactsView? Facts(string definitionId) => _facts(definitionId);
+    private int ManaValue(string definitionId) => Facts(definitionId)?.ManaValue ?? 0;
+    private bool IsLandCard(string definitionId) => Facts(definitionId)?.Types.Contains("Land") ?? false;
+    private static bool Has(ImmutableArray<string> list, string s) =>
+        !list.IsDefaultOrEmpty && list.Any(x => string.Equals(x, s, StringComparison.OrdinalIgnoreCase));
+    private static bool IsCreature(PermanentView p) => Has(p.Types, "Creature");
+    private static bool IsLand(PermanentView p) => Has(p.Types, "Land");
+    private bool IsEquipmentCard(string definitionId) => Facts(definitionId) is { } f && Has(f.Subtypes, "Equipment");
+    private PermanentView? Permanent(int objectId) => _view.Battlefield.FirstOrDefault(x => x.ObjectId == objectId);
+    private bool IsOwnCommander(PermanentView p) => p.CommanderKey != null && p.Owner == _seat;
+
+    /// <summary>§3b: a creature is worth its printed mana value, plus each attached permanent's, plus commanderValue if a
+    /// commander; a token its derived power; any other permanent its printed mana value.</summary>
+    public int PermanentValue(PermanentView p)
+    {
+        if (p.IsToken) return p.Power ?? 0;
+        int v = ManaValue(p.DefinitionId);
+        if (IsCreature(p))
+        {
+            if (!p.AttachedHere.IsDefaultOrEmpty)
+                foreach (var a in p.AttachedHere) if (Permanent(a) is { } att) v += att.IsToken ? 0 : ManaValue(att.DefinitionId);
+            if (p.CommanderKey != null) v += Profile.CommanderValue;
+        }
+        return v;
+    }
+
+    /// <summary>§3b: a card in hand is worth its mana value; a land is worth 0 when the seat has at least 6 lands between
+    /// battlefield and hand, else 10.</summary>
+    public int HandValue(int objectId)
+    {
+        var def = _view.Self.Hand.FirstOrDefault(c => c.ObjectId == objectId)?.DefinitionId;
+        if (def == null) return 0;
+        if (!IsLandCard(def)) return ManaValue(def);
+        int lands = _view.Battlefield.Count(x => x.Controller == _seat && IsLand(x)) + _view.Self.Hand.Count(c => IsLandCard(c.DefinitionId));
+        return lands >= 6 ? 0 : 10;
+    }
+
+    // ---------------------------------------------------------------- mulligan and bottom (§2, review correction 4)
+
+    /// <summary>
+    /// Counts are taken on the hand as kept (CR 103.5, 103.5c: the first mulligan is free in multiplayer): the hand
+    /// after this bot's own bottoming of max(0, mulligans − 1) cards. At 7 kept: keep with keep7MinLands..keep7MaxLands
+    /// lands and keep7MinSpells spells; at 6: keep6MinLands..keep6MaxLands lands; at alwaysKeepAtOrBelow or fewer: keep.
+    /// </summary>
+    public bool Keep(ImmutableArray<int> hand, int mulligansTaken)
+    {
+        int toBottom = Math.Max(0, mulligansTaken - 1);
+        var bottom = new HashSet<int>(BottomOrder(hand, toBottom));
+        var kept = hand.Where(x => !bottom.Contains(x)).ToList();
+        if (kept.Count <= Profile.AlwaysKeepAtOrBelow) return true;
+        int lands = kept.Count(x => IsLandCard(HandDef(x, hand)));
+        int spells = kept.Count - lands;
+        if (kept.Count >= 7)
+            return lands >= Profile.Keep7MinLands && lands <= Profile.Keep7MaxLands && spells >= Profile.Keep7MinSpells;
+        return lands >= Profile.Keep6MinLands && lands <= Profile.Keep6MaxLands;
+    }
+
+    private string HandDef(int objectId, ImmutableArray<int> _) =>
+        _view.Self.Hand.FirstOrDefault(c => c.ObjectId == objectId)?.DefinitionId ?? "";
+
+    /// <summary>Keep the land count nearest bottomTargetLands: a land goes back while the hand would still hold more than
+    /// that many (definition id, then object id), else the spell with the highest mana value (then definition id, object
+    /// id); a land when no spell is left.</summary>
+    public List<int> BottomOrder(ImmutableArray<int> hand, int count)
+    {
+        var rest = hand.ToList();
+        var result = new List<int>();
+        for (int i = 0; i < count && rest.Count > 0; i++)
+        {
+            var lands = rest.Where(x => IsLandCard(HandDef(x, hand))).OrderBy(x => HandDef(x, hand), StringComparer.Ordinal).ThenBy(x => x).ToList();
+            var spells = rest.Where(x => !IsLandCard(HandDef(x, hand)))
+                .OrderByDescending(x => ManaValue(HandDef(x, hand))).ThenBy(x => HandDef(x, hand), StringComparer.Ordinal).ThenBy(x => x).ToList();
+            int pick = lands.Count > Profile.BottomTargetLands || spells.Count == 0 ? lands[0] : spells[0];
+            rest.Remove(pick);
+            result.Add(pick);
+        }
+        return result;
+    }
+
+    /// <summary>An activated ability's role: its own <c>def#index</c> key; failing that, an ability given by an Equipment
+    /// attached to it takes that Equipment's <c>#granted</c> key (definition id order when several are attached). The
+    /// engine words a given ability as the carrier's own, so the carrier's key alone would change with who carries it.</summary>
+    public string? ActivationRole(int objectId, string definitionId, int abilityIndex)
+    {
+        var own = Profile.AbilityRole(definitionId, abilityIndex);
+        if (own != null) return own;
+        var host = _view.Battlefield.FirstOrDefault(p => p.ObjectId == objectId);
+        if (host == null || host.AttachedHere.IsDefaultOrEmpty) return null;
+        return host.AttachedHere.Select(id => _view.Battlefield.FirstOrDefault(p => p.ObjectId == id)?.DefinitionId)
+            .Where(d => d != null).OrderBy(d => d, StringComparer.Ordinal)
+            .Select(d => Profile.GrantedRole(d!)).FirstOrDefault(x => x != null);
+    }
+
+    // ---------------------------------------------------------------- the priority loop (§4)
+
+    private DecisionResponse Priority(PriorityActionRequest r)
+    {
+        foreach (var a in r.Available)
+            if (a.Type == PriorityActionType.ActivateAbility)
+            {
+                Coverage.ActivationsOffered++;
+                if (ActivationRole(a.CardObjectId, a.DefinitionId, a.AbilityIndex) == null && !IsEquipmentCard(a.DefinitionId))
+                {
+                    Coverage.ActivationsWithoutRole++;
+                    Coverage.MissingKeys.Add($"{a.DefinitionId}#{a.AbilityIndex} ({a.Sentence})");
+                }
+            }
+        if (_view.ActivePlayer != _seat) return Pass(r);
+        int? landPick = LandToPlay(r);
+        AvailableAction? best = null;
+        int bestScore = 0;
+        foreach (var a in r.Available.Where(a => a.Type != PriorityActionType.Pass)
+                     .OrderByDescending(a => ActionManaValue(a)).ThenBy(a => a.DefinitionId, StringComparer.Ordinal)
+                     .ThenBy(a => a.CardObjectId).ThenBy(a => a.AbilityIndex).ThenBy(a => (int)a.Type))
+        {
+            int s = Score(a, r, landPick);
+            if (s > bestScore) { best = a; bestScore = s; }
+        }
+        Chosen = best;
+        if (best == null) return Pass(r);
+        if (best.Type == PriorityActionType.ActivateAbility && IsEquip(best) && BestCreatureFor(best.CardObjectId) is { } host)
+            _equipTarget[best.CardObjectId] = host.ObjectId;
+        if (best.Payable || best.ManaPlan.IsDefaultOrEmpty)
+            return Submit(r, best.Type, best.CardObjectId, best.AbilityIndex);
+        foreach (var st in best.ManaPlan) _plan.Enqueue((st.Type, st.ObjectId, st.AbilityIndex, st.Choice));
+        _plan.Enqueue((best.Type, best.CardObjectId, best.AbilityIndex, null));
+        _window = (_view.TurnNumber, _view.Step);
+        return Next(r);
+    }
+
+    private int ActionManaValue(AvailableAction a) => a.Type == PriorityActionType.CastAdventure
+        ? (Facts(a.DefinitionId)?.AdventureId is string adv ? ManaValue(adv) : 0)
+        : ManaValue(a.DefinitionId);
+
+    private bool IsEquip(AvailableAction a) =>
+        a.Type == PriorityActionType.ActivateAbility && ActivationRole(a.CardObjectId, a.DefinitionId, a.AbilityIndex) == null && IsEquipmentCard(a.DefinitionId);
+
+    /// <summary>The §4 score of one offered action (integers; 0 = never taken).</summary>
+    public int Score(AvailableAction a, PriorityActionRequest r, int? landPick)
+    {
+        var step = r.Step;
+        bool main = step is TurnStep.Main1 or TurnStep.Main2;
+        switch (a.Type)
+        {
+            case PriorityActionType.PlayLand:
+                return main && a.CardObjectId == landPick ? 10_000 : 0;
+            case PriorityActionType.ActivateManaAbility:
+                return 0;
+            case PriorityActionType.CastSpell:
+            case PriorityActionType.CastAdventure:
+            {
+                if (!main || !a.Affordable) return 0;
+                bool adventure = a.Type == PriorityActionType.CastAdventure;
+                int mv = ActionManaValue(a);
+                if (!adventure && _view.Seats[_seat].CommandZone.Any(c => c.ObjectId == a.CardObjectId))
+                    return 1_000 + Profile.CommanderFocus + mv;
+                // The two halves of one card: when its Adventure sweeps enough (the row below), the creature side
+                // waits, to be cast from exile later (test 17; CR 715.4).
+                if (!adventure && r.Available.Any(x => x.Type == PriorityActionType.CastAdventure && x.CardObjectId == a.CardObjectId
+                        && x.Affordable && Profile.CastRole(x.DefinitionId, true) == "sweeperOpponents") && SweepValue() >= Profile.RemovalPatience)
+                    return 0;
+                var role = Profile.CastRole(a.DefinitionId, adventure) ?? "spell";
+                switch (role)
+                {
+                    case "ramp" when OwnTurns <= Profile.RampTurns: return 5_000 + mv;
+                    case "ramp": case "spell": case "tapLand": return 1_000 + mv;
+                    case "sweeperOpponents":
+                    {
+                        int kill = SweepValue();
+                        return kill >= Profile.RemovalPatience ? 1_000 + kill : 0;
+                    }
+                    case "removal":
+                    {
+                        var t = Threats().FirstOrDefault(x => x.WardCost == null);
+                        return t != null && PermanentValue(t) >= Profile.RemovalPatience ? 1_000 + PermanentValue(t) : 0;
+                    }
+                    default: return 0;   // protect: never in bot v1 (§4); fetchLand/draw/pump/never are not cast roles
+                }
+            }
+            case PriorityActionType.ActivateAbility:
+            {
+                if (!a.Affordable) return 0;
+                var role = ActivationRole(a.CardObjectId, a.DefinitionId, a.AbilityIndex);
+                if (role == null)
+                {
+                    if (!IsEquipmentCard(a.DefinitionId) || step != TurnStep.Main1) return 0;
+                    if (_equippedThisTurn.Contains((_view.TurnNumber, a.CardObjectId))) return 0;
+                    var host = BestCreatureFor(a.CardObjectId);
+                    return host == null ? 0 : 500 + PermanentValue(host);
+                }
+                switch (role)
+                {
+                    case "fetchLand":
+                        return step == TurnStep.Main1 && _view.Seats[_seat].Life >= Profile.MinLifeToFetch ? 9_000 : 0;
+                    case "draw":
+                        return step == TurnStep.Main2 ? 100 : 0;
+                    case "pumpSelf":
+                        return step == TurnStep.DeclareBlockers && Permanent(a.CardObjectId) is { } src && Unblocked(src) ? 50 : 0;
+                    case "pumpTeam":
+                        return step == TurnStep.DeclareBlockers && _view.Battlefield.Count(x => x.Controller == _seat && Unblocked(x)) >= 2 ? 50 : 0;
+                    default:
+                        return 0;   // never (and mana abilities offered as ActivateAbility: mana only through plans)
+                }
+            }
+            default:
+                return 0;
+        }
+    }
+
+    private bool Unblocked(PermanentView p) =>
+        p.AttackingPlayer != null && !_view.Battlefield.Any(b => !b.BlockingAttackers.IsDefaultOrEmpty && b.BlockingAttackers.Contains(p.ObjectId));
+
+    /// <summary>§4 Easy Pickings: the total value of opposing creatures with toughness − damage ≤ 1, not indestructible.</summary>
+    private int SweepValue() => _view.Battlefield
+        .Where(x => x.Controller != _seat && IsCreature(x) && (x.Toughness ?? 0) - x.Damage <= 1 && !Has(x.Keywords, "indestructible"))
+        .Sum(PermanentValue);
+
+    /// <summary>§5 removal order: opposing creatures, highest value, the commander first on a tie, then highest power, then
+    /// object id; one it can finish (damage ≥ toughness − damage marked) is not judged here (no damage card in the decks).</summary>
+    private IEnumerable<PermanentView> Threats() => _view.Battlefield
+        .Where(x => x.Controller != _seat && IsCreature(x))
+        .OrderByDescending(PermanentValue).ThenByDescending(x => x.CommanderKey != null).ThenByDescending(x => x.Power ?? 0).ThenBy(x => x.ObjectId);
+
+    /// <summary>
+    /// §4a: a land with role tapLand when the mana isn't needed this turn (no nonland card in hand with mana value ≤
+    /// untapped lands + untapped ramp permanents + 1 is unaffordable now); otherwise a land without that role. Ties:
+    /// definition id, then object id. Null when no land is offered.
+    /// </summary>
+    public int? LandToPlay(PriorityActionRequest r)
+    {
+        var lands = r.Available.Where(a => a.Type == PriorityActionType.PlayLand)
+            .OrderBy(a => a.DefinitionId, StringComparer.Ordinal).ThenBy(a => a.CardObjectId).ToList();
+        if (lands.Count == 0) return null;
+        int sources = _view.Battlefield.Count(x => x.Controller == _seat && !x.Tapped
+            && (IsLand(x) || Profile.CastRole(x.DefinitionId, false) == "ramp"));
+        bool needMana = _view.Self.Hand.Any(c =>
+            !IsLandCard(c.DefinitionId) && ManaValue(c.DefinitionId) <= sources + 1
+            && !r.Available.Any(a => a.CardObjectId == c.ObjectId && a.Type is PriorityActionType.CastSpell or PriorityActionType.CastAdventure && a.Affordable));
+        bool Tapped(AvailableAction a) => Profile.CastRole(a.DefinitionId, false) == "tapLand";
+        var pick = needMana
+            ? lands.FirstOrDefault(a => !Tapped(a)) ?? lands[0]
+            : lands.FirstOrDefault(Tapped) ?? lands[0];
+        return pick.CardObjectId;
+    }
+
+    /// <summary>
+    /// §4b: the own commander on the battlefield; else the best evasive creature (keyword in evasionKeywords, highest
+    /// value); else the highest derived power; ties by object id. <c>wide</c>: the best creature carrying no equipment,
+    /// and an Equipment already attached stays where it is. Null when that creature already carries this Equipment.
+    /// </summary>
+    public PermanentView? BestCreatureFor(int equipmentId)
+    {
+        var eq = Permanent(equipmentId);
+        if (eq == null) return null;
+        var mine = _view.Battlefield.Where(x => x.Controller == _seat && IsCreature(x));
+        if (Profile.BoardStyle == "wide")
+        {
+            if (eq.AttachedToObjectId != null) return null;
+            mine = mine.Where(x => x.AttachedHere.IsDefaultOrEmpty || !x.AttachedHere.Any(id => Permanent(id) is { } a && IsEquipmentCard(a.DefinitionId)));
+        }
+        var best = BestCreature(mine.ToList());
+        return best == null || eq.AttachedToObjectId == best.ObjectId ? null : best;
+    }
+
+    public PermanentView? BestCreature(IReadOnlyList<PermanentView> creatures)
+    {
+        var cmd = creatures.Where(IsOwnCommander).OrderBy(x => x.ObjectId).FirstOrDefault();
+        if (cmd != null) return cmd;
+        var evasive = creatures.Where(x => Profile.EvasionKeywords.Any(k => Has(x.Keywords, k)))
+            .OrderByDescending(PermanentValue).ThenBy(x => x.ObjectId).FirstOrDefault();
+        if (evasive != null) return evasive;
+        return creatures.OrderByDescending(x => x.Power ?? 0).ThenBy(x => x.ObjectId).FirstOrDefault();
+    }
+
+    // ---------------------------------------------------------------- following a mana plan (as random-2 1.2.0)
+
+    private DecisionResponse? Intercept(DecisionRequest request)
+    {
+        if (!FollowingPlan) return null;
+        if (request is ManaChoiceRequest mc && _choicePending)
+        {
+            _choicePending = false;
+            var c = _pendingChoice;
+            _pendingChoice = null;
+            if (mc.Options.IsDefaultOrEmpty || c is not ManaColor col) return null;   // combinations: first one (table)
+            int idx = mc.Options.IndexOf(col);
+            if (idx < 0) throw new AgentFailure($"bot-v1: plan colour {col} is not an option of the mana choice for {mc.SourceObjectId}/{mc.AbilityIndex}");
+            return new ManaChoiceResponse(mc.RequestId, mc.PlayerIndex, idx);
+        }
+        _choicePending = false;
+        _pendingChoice = null;
+        if (request is PriorityActionRequest pr && _plan.Count > 0 && (_view.TurnNumber, _view.Step) == _window)
+        {
+            var s = _plan.Peek();
+            if (pr.Available.Any(a => a.Type == s.Type && a.CardObjectId == s.ObjectId && a.AbilityIndex == s.AbilityIndex))
+                return Next(pr);
+        }
+        _plan.Clear();
+        return null;
+    }
+
+    private PriorityActionResponse Next(PriorityActionRequest r)
+    {
+        var s = _plan.Dequeue();
+        if (s.Type is PriorityActionType.ActivateManaAbility or PriorityActionType.ActivateAbility && _plan.Count > 0)
+        {
+            _choicePending = true;
+            _pendingChoice = s.Choice;
+        }
+        return Submit(r, s.Type, s.ObjectId, s.AbilityIndex);
+    }
+
+    private static PriorityActionResponse Submit(PriorityActionRequest r, PriorityActionType type, int objectId, int abilityIndex) =>
+        new(r.RequestId, r.PlayerIndex, type, objectId, abilityIndex);
+
+    private static PriorityActionResponse Pass(PriorityActionRequest r) => Submit(r, PriorityActionType.Pass, 0, 0);
+
+    // ---------------------------------------------------------------- targets (§2, §5)
+
+    private static List<TargetOption> NoWard(ImmutableArray<TargetOption> options)
+    {
+        var free = options.Where(o => o.WardCost == null).ToList();
+        return free.Count > 0 ? free : options.ToList();
+    }
+
+    private Target CastTarget(TargetSelectionRequest r)
+    {
+        var role = Profile.CastRole(r.DefinitionId, r.DefinitionId.EndsWith("::adventure", StringComparison.Ordinal));
+        return ByRole(r.Options, role, r.DefinitionId);
+    }
+
+    private Target AbilityTarget(AbilityTargetsRequest r)
+    {
+        var src = Permanent(r.SourceObjectId);
+        var pool = NoWard(r.Options);
+        // Frodo's trigger (§2): the options are Equipment; the one not yet on the trigger's source with the highest mana
+        // value, then object id.
+        if (r.TriggerId != null && pool.All(o => o.Type == TargetType.Permanent && Permanent(o.Id) is { } e && IsEquipmentCard(e.DefinitionId)))
+        {
+            var pick = pool.Select(o => Permanent(o.Id)!).Where(e => e.AttachedToObjectId != r.SourceObjectId)
+                .OrderByDescending(e => ManaValue(e.DefinitionId)).ThenBy(e => e.ObjectId).FirstOrDefault()
+                ?? Permanent(pool[0].Id)!;
+            return new Target(TargetType.Permanent, pick.ObjectId);
+        }
+        // Equip (§4b): the creature chosen when it was activated, else the best of the options.
+        if (r.TriggerId == null && src != null && ActivationRole(src.ObjectId, src.DefinitionId, r.AbilityIndex) == null && IsEquipmentCard(src.DefinitionId))
+        {
+            _equippedThisTurn.Add((_view.TurnNumber, src.ObjectId));
+            if (_equipTarget.TryGetValue(r.SourceObjectId, out var chosen) && pool.Any(o => o.Type == TargetType.Permanent && o.Id == chosen))
+                return new Target(TargetType.Permanent, chosen);
+            var hosts = pool.Where(o => o.Type == TargetType.Permanent).Select(o => Permanent(o.Id)).OfType<PermanentView>().ToList();
+            if (BestCreature(hosts) is { } h) return new Target(TargetType.Permanent, h.ObjectId);
+            return new Target(pool[0].Type, pool[0].Id);
+        }
+        string? def = src?.DefinitionId ?? (_seenDefs.TryGetValue(r.SourceObjectId, out var seen) ? seen : null);
+        var role = def == null ? null : r.TriggerId == null ? ActivationRole(r.SourceObjectId, def, r.AbilityIndex) : Profile.TriggerRole(def);
+        return ByRole(r.Options, role, def == null ? $"object {r.SourceObjectId}" : r.TriggerId == null ? $"{def}#{r.AbilityIndex}" : $"{def}#trigger");
+    }
+
+    /// <summary>
+    /// §2 by role: removal → the opponent's biggest threat (§5); protect → the own best creature (§4b order); anything
+    /// else → the first option that is a permanent the seat controls, else the first option. Never an option with a ward
+    /// cost while another has none. A target request for a card without a role key is counted (coverage).
+    /// </summary>
+    private Target ByRole(ImmutableArray<TargetOption> options, string? role, string key)
+    {
+        var pool = NoWard(options);
+        var perms = pool.Where(o => o.Type == TargetType.Permanent).Select(o => Permanent(o.Id)).OfType<PermanentView>().ToList();
+        switch (role)
+        {
+            case "removal":
+            {
+                var t = Threats().FirstOrDefault(x => perms.Any(p => p.ObjectId == x.ObjectId));
+                if (t != null) return new Target(TargetType.Permanent, t.ObjectId);
+                // No opposing creature to hit: an opponent (the one §5 step 1 would attack: most power, then life, then
+                // turn order), then an opposing permanent; never the seat itself or its own permanents.
+                var foe = pool.Where(o => o.Type == TargetType.Player && o.Id != _seat)
+                    .OrderByDescending(o => _view.Battlefield.Where(x => x.Controller == o.Id).Sum(x => x.Power ?? 0))
+                    .ThenByDescending(o => _view.Seats[o.Id].Life).ThenBy(o => (o.Id - _seat + _view.Seats.Length) % _view.Seats.Length)
+                    .FirstOrDefault();
+                if (foe != null) return new Target(TargetType.Player, foe.Id);
+                var theirs = perms.Where(x => x.Controller != _seat).OrderByDescending(PermanentValue).ThenBy(x => x.ObjectId).FirstOrDefault();
+                if (theirs != null) return new Target(TargetType.Permanent, theirs.ObjectId);
+                break;
+            }
+            case "protect":
+            {
+                var b = BestCreature(perms.Where(x => x.Controller == _seat && IsCreature(x)).ToList());
+                if (b != null) return new Target(TargetType.Permanent, b.ObjectId);
+                break;
+            }
+            case null or "spell":
+                Coverage.SpellTargetRequests++;
+                Coverage.SpellTargetKeys.Add(key);
+                break;
+        }
+        var own = pool.FirstOrDefault(o => o.Type == TargetType.Permanent && Permanent(o.Id) is { } x && x.Controller == _seat);
+        var o2 = own ?? pool[0];
+        return new Target(o2.Type, o2.Id);
+    }
+
+    /// <summary>
+    /// A refused target (engine 0.3.40 refuses a target whose total the seat can't pay): the other options in request
+    /// order, those without a ward cost first; once every option is refused, a cancelable request gets a CancelResponse
+    /// (PlayerApi 1.4.0), any other none (P5). No other follow-up: a refused block or any other answer is a P5 bug.
+    /// </summary>
+    public DecisionResponse? FollowUp(DecisionRequest r, DecisionResponse rejected, int attempt)
+    {
+        var options = r switch { TargetSelectionRequest t => t.Options, AbilityTargetsRequest a => a.Options, _ => default };
+        if (options.IsDefaultOrEmpty) return null;
+        Target? refused = rejected switch
+        {
+            TargetSelectionResponse t when !t.Targets.IsDefaultOrEmpty => t.Targets[0],
+            AbilityTargetsResponse a when !a.Targets.IsDefaultOrEmpty => a.Targets[0],
+            _ => null,
+        };
+        if (refused == null) return null;
+        if (attempt == 1 || _retryRequest != r.RequestId)
+        {
+            _retryRequest = r.RequestId;
+            _retryOrder.Clear();
+            var others = Enumerable.Range(0, options.Length).Where(i => options[i].Type != refused.Type || options[i].Id != refused.Id).ToList();
+            foreach (var i in others.Where(i => options[i].WardCost == null)) _retryOrder.Enqueue(i);
+            foreach (var i in others.Where(i => options[i].WardCost != null)) _retryOrder.Enqueue(i);
+        }
+        if (_retryOrder.Count == 0)
+        {
+            _retryRequest = -1;
+            return r.Cancelable ? new CancelResponse(r.RequestId, r.PlayerIndex) : null;
+        }
+        var o = options[_retryOrder.Dequeue()];
+        var pick = ImmutableArray.Create(new Target(o.Type, o.Id));
+        return r is TargetSelectionRequest
+            ? new TargetSelectionResponse(r.RequestId, r.PlayerIndex, pick)
+            : new AbilityTargetsResponse(r.RequestId, r.PlayerIndex, pick);
+    }
+
+    // ---------------------------------------------------------------- costs, search, arrange, "you may" (§2, §5)
+
+    private int CheapestSet(ImmutableArray<ImmutableArray<int>> options)
+    {
+        int best = 0, bestCost = int.MaxValue;
+        for (int i = 0; i < options.Length; i++)
+        {
+            int c = options[i].IsDefault ? 0 : options[i].Sum(HandValue);
+            if (c < bestCost) { best = i; bestCost = c; }
+        }
+        return best;
+    }
+
+    private static string Def(ImmutableArray<string> defs, int i) => !defs.IsDefault && i < defs.Length ? defs[i] ?? "" : "";
+
+    /// <summary>The colour each basic land type makes (CR 305.6).</summary>
+    private static readonly (string Type, string Color)[] BasicTypes =
+        { ("Plains", "W"), ("Island", "U"), ("Swamp", "B"), ("Mountain", "R"), ("Forest", "G") };
+
+    /// <summary>§5 search order, for lands: need(colour) = that colour's pips in the hand's spells minus the own untapped
+    /// lands whose basic land types make it; a land's need is the highest over its basic land types.</summary>
+    private int LandNeed(string definitionId)
+    {
+        var f = Facts(definitionId);
+        if (f == null) return int.MinValue;
+        int best = int.MinValue;
+        foreach (var (type, color) in BasicTypes)
+        {
+            if (!Has(f.Subtypes, type)) continue;
+            int pips = _view.Self.Hand.Where(c => !IsLandCard(c.DefinitionId))
+                .Sum(c => Facts(c.DefinitionId)?.ManaCost is ManaCost mc ? Pips(mc, color) : 0);
+            int sources = _view.Battlefield.Count(x => x.Controller == _seat && !x.Tapped && IsLand(x) && Has(x.Subtypes, type));
+            best = Math.Max(best, pips - sources);
+        }
+        return best;
+    }
+
+    private static int Pips(ManaCost c, string color) => color switch
+    {
+        "W" => c.White, "U" => c.Blue, "B" => c.Black, "R" => c.Red, _ => c.Green,
+    };
+
+    /// <summary>Indices of cards in §5 search order: all lands → by need, then definition id, object id; otherwise the
+    /// highest mana value first, then definition id, object id.</summary>
+    private List<int> SearchOrder(ImmutableArray<int> cards, Func<int, string> def)
+    {
+        bool allLands = cards.All(c => IsLandCard(def(c)));
+        return allLands
+            ? cards.OrderByDescending(c => LandNeed(def(c))).ThenBy(c => def(c), StringComparer.Ordinal).ThenBy(c => c).ToList()
+            : cards.OrderByDescending(c => ManaValue(def(c))).ThenBy(c => def(c), StringComparer.Ordinal).ThenBy(c => c).ToList();
+    }
+
+    /// <summary>Take Max (capped at the eligible count, at least Min): the most a search allows, in §5 search order.</summary>
+    private List<int> SearchPicks(SearchLibraryRequest r)
+    {
+        int max = Math.Min(r.Max, r.Eligible.Length);
+        int count = Math.Max(Math.Min(Math.Max(r.Min, 0), max), max);
+        string D(int id) { int i = r.Cards.IndexOf(id); return i < 0 ? "" : Def(r.CardDefinitions, i); }
+        return SearchOrder(r.Eligible, D).Take(count).ToList();
+    }
+
+    /// <summary>Cheapest first (mana value low first, then definition id, object id); the first listed is put on top.</summary>
+    private List<int> ArrangeCheapestFirst(ImmutableArray<int> cards, ImmutableArray<string> defs)
+    {
+        string D(int id) => Def(defs, cards.IndexOf(id));
+        return cards.OrderBy(c => ManaValue(D(c))).ThenBy(c => D(c), StringComparer.Ordinal).ThenBy(c => c).ToList();
+    }
+
+    /// <summary>Cultivate (§2): the land making the colour the hand needs most goes to the first slot; the rest follow in
+    /// search order.</summary>
+    private List<int> AssignByNeed(ImmutableArray<int> cards, ImmutableArray<string> defs)
+    {
+        string D(int id) => Def(defs, cards.IndexOf(id));
+        return SearchOrder(cards, D);
+    }
+
+    private bool OptionalAnswer(OptionalEffectRequest r)
+    {
+        var source = _view.Stack.FirstOrDefault(s => s.StackId == r.SourceStackId)?.DefinitionId;
+        foreach (var row in Profile.Optional)
+            if (row.Matches(source, r.Description)) return row.Answer;
+        return Profile.OptionalDefault;
+    }
+}
+
+/// <summary>
+/// Step 2a's combat stand-in (ruling PLAY-2026-12-17-bot-v1-step2a §1), declared and deterministic: every offered
+/// attacker except the bot's own commander attacks the defender docs/BOT_V1.md §5 step 1 chooses (the opponent with the
+/// most total power on the battlefield, then the highest life, then the next seat in turn order, among opponents still in
+/// the game that some attacker can attack), or, for an attacker that can't attack that player, the first player its
+/// option lists. It never blocks. No damage, first strike, lethal or blocking legality is computed. Step 2b replaces
+/// this class with §5 through the engine's combat preview.
+/// </summary>
+public static class CombatStandIn
+{
+    public const string Note = "combat is a stand-in until step 2b: bot v1 attacks with every creature but its commander and never blocks";
+
+    public static DeclareAttackersResponse Attack(DeclareAttackersRequest r, int seat, PlayerView view)
+    {
+        var list = ImmutableArray.CreateBuilder<AttackAssignment>();
+        int? defender = Defender(r, seat, view);
+        foreach (var a in r.LegalAttackers)
+        {
+            if (a.CanAttackPlayerIndices.IsDefaultOrEmpty) continue;
+            var p = view.Battlefield.FirstOrDefault(x => x.ObjectId == a.CreatureId);
+            if (p != null && p.CommanderKey != null && p.Owner == seat) continue;
+            int who = defender is int d && a.CanAttackPlayerIndices.Contains(d) ? d : a.CanAttackPlayerIndices[0];
+            list.Add(new AttackAssignment(a.CreatureId, who));
+        }
+        return new DeclareAttackersResponse(r.RequestId, r.PlayerIndex, list.ToImmutable());
+    }
+
+    public static int? Defender(DeclareAttackersRequest r, int seat, PlayerView view)
+    {
+        var attackable = new HashSet<int>(r.LegalAttackers.Where(a => !a.CanAttackPlayerIndices.IsDefaultOrEmpty).SelectMany(a => a.CanAttackPlayerIndices));
+        int n = view.Seats.Length;
+        return view.Seats
+            .Where(s => s.Seat != seat && !s.HasLost && !s.HasLeft && attackable.Contains(s.Seat))
+            .OrderByDescending(s => view.Battlefield.Where(x => x.Controller == s.Seat && x.Power != null).Sum(x => x.Power ?? 0))
+            .ThenByDescending(s => s.Life)
+            .ThenBy(s => (s.Seat - seat + n) % n)
+            .Select(s => (int?)s.Seat).FirstOrDefault();
+    }
+
+    public static DeclareBlockersResponse Block(int requestId, int playerIndex) =>
+        new(requestId, playerIndex, ImmutableArray<BlockAssignment>.Empty);
+}

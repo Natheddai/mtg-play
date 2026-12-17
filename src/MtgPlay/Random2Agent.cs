@@ -27,12 +27,18 @@ namespace MtgPlay;
 /// 1.1.0 (ruling PLAY-2026-12-12-repin-0.3.39 §2): a ManaChoiceRequest that lists Combinations (PlayerApi 1.2.0) is not
 /// answered from a plan step's colour: the table draws once over the combinations, as random-1; the rest of the plan is
 /// kept. An EntryChoiceRequest is answered by the table (one draw over Options, plus "none" when AllowNone).
+/// 1.2.0 (ruling PLAY-2026-12-12-repin-0.3.39 §6 item 4): as random-1 1.2.0, a refused target is followed by the other
+/// options in random order, then a CancelResponse; a target without a ward cost is preferred. A plan can now include a
+/// Treasure (PlayerApi 1.4.0: ManaStep.Sacrifices), followed like any other step. A step or the action that the next
+/// priority request no longer offers (a step triggered something: a Treasure's sacrifice put a trigger on the stack, so a
+/// sorcery-speed Equip is gone) is not submitted: the plan is dropped and the request answered fresh (found in
+/// verification, random-2 seed 3; outside the ruling's text, for the build review).
 /// </summary>
 public sealed class Random2Agent : RandomTable
 {
     public const string AgentName = "random-2";
     public override string Name => AgentName;
-    public override string Version => "1.1.0";
+    public override string Version => "1.2.0";
 
     // The plan being followed: the remaining priority actions (steps, then the chosen action), the step whose mana
     // choice may come next, and the priority window (turn, step) it belongs to.
@@ -77,7 +83,16 @@ public sealed class Random2Agent : RandomTable
         if (request is PriorityActionRequest pr && _plan.Count > 0)
         {
             var v = ctx.Me.View();
-            if ((v.TurnNumber, v.Step) == _window) return Next(pr);
+            if ((v.TurnNumber, v.Step) == _window)
+            {
+                // 0.1.12: a step can trigger something (PlayerApi §4: a plan is not promised to stay valid), e.g. a
+                // Treasure's sacrifice puts a trigger on the stack and a sorcery-speed Equip is no longer offered. The
+                // next step or action is submitted only while the request still offers it; otherwise the plan is
+                // dropped and this request is answered fresh by the table.
+                var s = _plan.Peek();
+                if (pr.Available.Any(a => a.Type == s.Type && a.CardObjectId == s.ObjectId && a.AbilityIndex == s.AbilityIndex))
+                    return Next(pr);
+            }
         }
         Drop();
         return null;

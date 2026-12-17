@@ -54,7 +54,7 @@ supported card of the four pinned decks (a test checks it, §7). The alternative
 
 | Request (seen) | Reads | Rule | Ties |
 |---|---|---|---|
-| `MulliganRequest` (217) | own hand ids, `MulligansTaken`; `CardFacts` types | Count lands and spells in the hand. **User, 2026-12-05:** at 7 cards keep with 2-6 lands and at least 1 spell; at 6 keep with 2-5 lands; at 5 or fewer always keep. The user's standing rule ("2-5 lands at 7") returns as `keep7MaxLands: 5` in a new profile version when decks have more nonland cards. In multiplayer the first mulligan is free (CR 103.5c), so the hand size kept is 7 − (mulligans − 1) for the bottoming. | none (yes/no) |
+| `MulliganRequest` (217) | own hand ids, `MulligansTaken`; `CardFacts` types | Count lands and spells in the hand. **User, 2026-12-05:** at 7 cards keep with 2-6 lands and at least 1 spell; at 6 keep with 2-5 lands; at 5 or fewer always keep. The user's standing rule ("2-5 lands at 7") returns as `keep7MaxLands: 5` in a new profile version when decks have more nonland cards. In multiplayer the first mulligan is free (CR 103.5c), so the hand size kept is 7 − (mulligans − 1) for the bottoming. **Counts are taken on the hand as kept** (review correction 4): the bot first applies its own bottoming rule to max(0, mulligans − 1) cards (CR 103.5) and counts what is left, so after two mulligans the 6-card rule reads the 6 cards it would keep; a test pins it. | none (yes/no) |
 | `BottomCardsRequest` (41) | hand ids, `CountToBottom`, `CardFacts` | Keep the land count nearest `bottomTargetLands` (3): put back lands while the hand would still have more than 3, else spells; among spells put back the highest mana value first. | mana value high first, then definition id, then object id |
 | `PriorityActionRequest` (198,562) | `Available`, view | §4 (the main loop). | §6 |
 | `TargetSelectionRequest` (15) | options (each with `WardCost`), the card's role | By the role of the card being cast: `removal`: the opponent's biggest threat (§5); `protect`: own best creature (equip order, §4); anything else: the first option the seat controls if there is one, else the first option. Never an option with a `WardCost` while another option has none. | option order |
@@ -187,8 +187,8 @@ turn: no nonland card in hand with mana value ≤ (untapped lands + untapped `ra
 Otherwise a land without that role. Ties: definition id ordinal, then object id. **Gap (ask 4, Verified):** the surface
 has no "enters tapped" fact. `CardFacts.Text` does say it for Clifftop Retreat, Cinder Glade, Radiant Summit, The
 Autonomous Furnace and The Hunter Maze, but the text is not promised; the conditional ones (Cinder Glade, Radiant Summit,
-Clifftop Retreat) are left out of `tapLand` because whether they enter tapped is a rules question (CR 614.1c,
-305.7) bot v1 must not answer.
+Clifftop Retreat) are left out of `tapLand` because whether they enter tapped is a rules question (a replacement
+effect, CR 614.1c–d; review correction 2) bot v1 must not answer.
 
 **b. Equip.** The best creature: the own commander if on the battlefield; else the best evasive one (keyword in
 `evasionKeywords`; highest value); else the highest derived power; ties by object id. `boardStyle: wide` picks the best
@@ -215,17 +215,18 @@ preview, marked (P):** the extra answers in §8 ask 3b.
    preview leaves bot v1 alive. Vigilance creatures stay home anyway (keywords, derived).
 4. Declare the remaining candidates at the chosen defender. If one cannot attack that player, it attacks the next
    opponent in the same order.
-Previews: at most (attackers × (blockers + 1)) + (attackers + 1), capped by `maxPreviewsPerDecision`; past the cap the
+Speed (review correction 5): each run report gives preview calls per game (mean and max) beside games per second, so
+a slow preview shows as itself. Previews: at most (attackers × (blockers + 1)) + (attackers + 1), capped by `maxPreviewsPerDecision`; past the cap the
 remaining attackers stay home (request order). Gang blocks are not considered (one combat, single blocks: declared
 simplification).
 
 **Blocking (`DeclareBlockersRequest`).**
-1. Preview with no blocks. If the damage to bot v1 is lethal (life, or commander damage reaching 21, CR 903.10a),
-   chump-block: the attacker that deals the most damage gets the lowest-value legal blocker, repeat until the preview
+1. Preview with no blocks. If the preview says bot v1 would lose (the preview reports who would lose; bot v1 counts no
+   life or commander damage itself: review correction 3), chump-block: the attacker that deals the most damage gets the lowest-value legal blocker, repeat until the preview
    says bot v1 survives or no blocker is left.
 2. Value blocks: for each pair (attacker at bot v1, unused legal blocker), preview the single block. Take the best pair
    (blocker kills it and survives first, then trades where the attacker's value > the blocker's), repeat. The commander
-   blocks only when the preview says it survives. Never a lone block on an attacker with `menace` (CR 702.110b; bot v1
+   blocks only when the preview says it survives. Never a lone block on an attacker with `menace` (CR 702.111b; review correction 1; bot v1
    never double-blocks).
 3. Ties: higher gain, then attacker object id, then blocker object id. Previews capped as above.
 
@@ -329,3 +330,24 @@ that also replays from the log (P4).
     names a definition in the pinned decks; the three "you may" sentences match the pinned engine.
 23. **Every request kind answered:** across the four-deck games, every kind in §2 that occurs gets an answer and bot v1
     has `rejections == 0` (P5).
+
+## 10. Step 2a as built (play 0.2.0, `bot-v1` 0.9.0)
+Ruling `PLAY-2026-12-17-bot-v1-step2a.md`: everything above except attacking and blocking. What the build adds or settles:
+- **Combat stand-in** (until step 2b): every offered attacker but the own commander attacks the §5 defender (most power,
+  then life, then turn order), or the attacker's first legal player; no blocks. Game summaries say so. Tests 10–15
+  print PENDING.
+- **Requests §2 left open:** `EntryChoiceRequest` takes the first option; `ManaSourcesRequest` takes the engine's
+  suggestion; a refused target is retried on the other options, no-ward first, then the request is cancelled where it
+  is cancelable (`FollowUp`).
+- **Own turns** for `rampTurns` count the turns bot v1 has been the active player, not the game's turn number.
+- **Mana abilities** the engine offers as `ActivateAbility` (Sol Ring, Arcane Signet, Hedron Archive, Treasure tokens
+  `<card>::token::0#0`, …) are keyed `never`: mana comes only through `ManaPlan` (gap O-8).
+- **Trigger targets:** key `<id>#trigger` (protect or removal). A trigger whose source has left the battlefield (a
+  "dies" trigger) is matched by the definition bot v1 saw for that object earlier.
+- **Granted abilities:** an ability an Equipment gives its carrier is offered as the carrier's own (`frodo_determined_hero#0`
+  is Wrench's tap ability); key `<equipment>#granted` (Wrench: `never`).
+- **Removal with no creature to hit** targets an opponent (most power, then life, then turn order), then an opposing
+  permanent; never itself or its own.
+- **Adventure halves (test 17):** when the Adventure would sweep enough, the creature side scores 0 that turn, to be
+  cast from exile later (CR 715.4).
+- **"You may" rows:** Frodo (ETB, attacks), Vrondiss (dealt damage), Indebted Samurai (dies, watcher): all yes.

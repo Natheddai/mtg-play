@@ -41,7 +41,7 @@ async function load() {
 // Auto-pass: when the engine offers only Pass, mana abilities, or things it marks unpayable (the server's nothingToDo).
 function maybeAutoPass() {
   const p = prompt_();
-  if (!autoPass || !p || p.kind !== "PriorityActionRequest" || !p.nothingToDo || (S.game && S.game.end)) return;
+  if (!autoPass || !p || p.kind !== "PriorityActionRequest" || !p.nothingToDo || (S.game && (S.game.end || S.game.lastRejection))) return;
   const pass = p.options.find(o => o.action === "Pass");
   if (!pass) return;
   setTimeout(() => {
@@ -59,6 +59,19 @@ async function answer(pick, pairs) {
   try {
     const p = prompt_();
     const res = await post("/api/answer", { requestId: p.requestId, pick: pick || [], pairs: pairs || [] });
+    if (!res.ok && res.error) note = "The page sent something it should not have: " + res.error;
+    await load();
+  } finally { busy = false; }
+}
+
+// 0.1.12 (PlayerApi 1.4.0, CR 734.1): Back on a prompt the engine marks cancelable drops the staged cast or activation;
+// the engine then asks for priority again with nothing changed.
+async function back() {
+  if (busy) return;
+  busy = true; note = null;
+  try {
+    const p = prompt_();
+    const res = await post("/api/answer", { requestId: p.requestId, cancel: true });
     if (!res.ok && res.error) note = "The page sent something it should not have: " + res.error;
     await load();
   } finally { busy = false; }
@@ -144,7 +157,7 @@ function onCardClick(oid, ev) {
     // One option per permanent: a source that makes one thing toggles; one that makes several opens a small menu.
     const picked = list.find(x => sel.picks.includes(x.i));
     if (picked || list.length === 1) return toggleSource(picked ? picked.i : list[0].i);
-    return showMenu(list.map(x => ({ label: "Tap " + optionText(p, x) + " for " + x.makes, run: () => toggleSource(x.i) })), ev.currentTarget);
+    return showMenu(list.map(x => ({ label: x.sacrifices ? sourceText(p, x) : "Tap " + optionText(p, x) + " for " + x.makes, run: () => toggleSource(x.i) })), ev.currentTarget);
   }
   if (p.mode === "attack") {
     const atk = list.find(x => x.i !== undefined);
@@ -231,23 +244,11 @@ function openActions(list, anchor) {
     else {
       if (a.affordable && a.plan.length) items.push({ label: actionLabel(a) + ": tap mana for me", run: () => runPlan(a) });
       items.push({ label: actionLabel(a) + (a.affordable ? " with mana already in your pool" : " (not enough mana: the engine decides)"), dim: true,
-        run: a.affordable ? () => answer([a.i]) : () => askStartAnyway(a) });
+        run: () => answer([a.i]) });
     }
   }
   if (items.length === 1 && !items[0].dim) return items[0].run();
   showMenu(items, anchor);
-}
-// §12 (until part B): an action the engine says you can neither pay for now nor afford asks first. Back sends nothing.
-function startAnywayText(a) {
-  return "You may not be able to pay for " + nameOf(a.def) + " right now. If you have a Treasure or another sacrifice-for-mana card, use it for mana first, then cast. Start anyway?";
-}
-function askStartAnyway(a) {
-  const over = el("div", { class: "over", "data-ask": "start-anyway" }, el("div", { class: "box" },
-    el("p", {}, startAnywayText(a)),
-    el("p", {}, el("button", { class: "btn primary", on: { click: () => { over.remove(); answer([a.i]); } } }, "Start anyway"), " ",
-      el("button", { class: "btn", on: { click: () => over.remove() } }, "Back"))));
-  document.body.append(over);
-  over.querySelector(".btn").focus();
 }
 function showMenu(items, anchor) {
   menu.replaceChildren(...items.map(it => el("button", { class: it.dim ? "dim" : null, on: { click: () => { hideMenu(); it.run(); } } }, it.label)));
@@ -571,11 +572,11 @@ function promptBar(p) {
       const what = p.def ? nameOf(p.def) : p.source ? objName(p.source.oid) : "it";
       ask = "Pay " + p.cost + " for " + what + ": your pool has " + p.poolText + ". Tap mana:";
       hint = sel.picks.length
-        ? "Tapping: " + sel.picks.map(i => optionText(p, p.options[i]) + " (" + p.options[i].makes + ")").join(", ") + ". Your pool will have " + poolAfter(p) + ". Press “Pay”, or click a source again to untap it."
-        : "Click the glowing lands or other sources to tap, then “Pay”. Or press “Tap for me” to let the engine choose.";
+        ? "Using: " + sel.picks.map(i => sourceText(p, p.options[i])).join(", ") + ". Your pool will have " + poolAfter(p) + ". Press “Pay”, or click a source again to take it back."
+        : "Click the glowing lands or other sources to use, then “Pay”. Or press “Tap for me” to let the engine choose.";
       btns = [btn("Tap for me", () => answer(p.suggested.slice()), "primary"),
         btn("Pay" + (sel.picks.length ? " (" + sel.picks.length + ")" : ""), () => answer(sel.picks.slice()), "", !sel.picks.length)]
-        .concat(p.options.filter(o => !findObj(o.oid)).map(o => el("button", { class: "btn" + (sel.picks.includes(o.i) ? " picked" : ""), on: { click: () => toggleSource(o.i) } }, optionText(p, o) + " (" + o.makes + ")")));
+        .concat(p.options.filter(o => !findObj(o.oid)).map(o => el("button", { class: "btn" + (sel.picks.includes(o.i) ? " picked" : ""), on: { click: () => toggleSource(o.i) } }, sourceText(p, o))));
       break;
     }
     case "AbilityCostChoiceRequest":
@@ -631,9 +632,10 @@ function promptBar(p) {
       hint = "You can concede; the other players then finish the game.";
       btns = [btn("Concede", concede, "warn")];
   }
+  if (p.cancelable) btns = btns.concat([btn("Back", back)]);   // 0.1.12: every prompt the engine marks cancelable
   parts.push(el("span", { class: "ask" }, ask), el("span", { class: "btns" }, btns));
   if (hint) parts.push(el("span", { class: "hint" }, hint));
-  const err = S.game.lastRejection ? "The engine said no: " + S.game.lastRejection + " Try again." : null;
+  const err = refusalText(S.game.lastRejection);
   if (err) parts.push(el("span", { class: "err", role: "alert" }, err));
   if (note) parts.push(el("span", { class: "err", role: "status" }, note));
   return el("section", { class: "prompt", "data-request": p.requestId }, parts);
@@ -664,6 +666,16 @@ function searchBtn(p) {
     document.body.append(over);
     over.querySelector(".btn").focus();
   } } }, "Take none");
+}
+// 0.1.12: the engine's refusal of a start or a target ("Can't cast …", "Can't activate …") is shown as it is; any other
+// rejection keeps its frame.
+function refusalText(r) {
+  if (!r) return null;
+  return r.startsWith("Can't ") ? r : "The engine said no: " + r + " Try again.";
+}
+// 0.1.12 (PlayerApi 1.4.0): a source used by sacrificing it reads "Sacrifice Treasure: add {W}".
+function sourceText(p, o) {
+  return o.sacrifices ? "Sacrifice " + optionText(p, o) + ": add " + o.makes : optionText(p, o) + " (" + o.makes + ")";
 }
 function optionText(p, o) {
   if (o.target) return targetText(o.target) + (o.ward ? " (ward " + o.ward + ")" : "");

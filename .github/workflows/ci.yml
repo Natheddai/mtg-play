@@ -12,7 +12,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
       - run: python3 tools/docs-lint.py
+      - name: state-budget files match their SHA256SUMS
+        run: cd tools/state-budget && sha256sum -c SHA256SUMS
+      - name: HANDOFF.md within budget, no open item vanished, archive only grows
+        env:
+          BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base="${PR_BASE:-$BEFORE}"
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$(git rev-parse HEAD~1)"; fi
+          python3 tools/state-budget/state_budget.py --file HANDOFF.md --archive docs/archive/handoff-archive.md --ids 'O-[0-9]+[a-z]?' --base "$base"
 
   build-test-run:
     strategy:
@@ -40,7 +52,7 @@ jobs:
       - name: run 100 games
         if: always()
         run: |
-          dotnet run --project src/MtgPlay.Cli -c Release --no-build -- run --games 100 --seed 0 --parallel 2 --agents random-2,random-2,random-2,random-2 --out out/records.jsonl --summary out/summary.json
+          dotnet run --project src/MtgPlay.Cli -c Release --no-build -- run --games 100 --seed 0 --parallel 2 --agents bot-v1,random-2,random-2,random-2 --out out/records.jsonl --summary out/summary.json
           echo "records.jsonl sha256 ($RUNNER_OS): $(sha256sum out/records.jsonl | cut -d' ' -f1)"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
@@ -52,6 +64,7 @@ jobs:
             out/golden-got.jsonl
             out/golden2-got.jsonl
             out/human-scripted.jsonl
+            out/treasure-page.jsonl
       - name: publish the human seat's page (Windows)
         if: runner.os == 'Windows'
         run: |
@@ -84,4 +97,9 @@ jobs:
         run: |
           sha256sum runs/run-Linux/human-scripted.jsonl runs/run-Windows/human-scripted.jsonl
           cmp runs/run-Linux/human-scripted.jsonl runs/run-Windows/human-scripted.jsonl
+          echo "identical"
+      - name: treasure-page.jsonl byte-identical on Windows and Linux (P3, the Treasure acceptance game)
+        run: |
+          sha256sum runs/run-Linux/treasure-page.jsonl runs/run-Windows/treasure-page.jsonl
+          cmp runs/run-Linux/treasure-page.jsonl runs/run-Windows/treasure-page.jsonl
           echo "identical"

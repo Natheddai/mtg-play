@@ -203,7 +203,8 @@ public sealed class UiServer : IAsyncDisposable
                 ? p.EnumerateArray().Select(x => x.GetInt32()).ToArray() : Array.Empty<int>();
             int[][] pairs = body.TryGetProperty("pairs", out var q) && q.ValueKind == JsonValueKind.Array
                 ? q.EnumerateArray().Select(x => x.EnumerateArray().Select(y => y.GetInt32()).ToArray()).ToArray() : Array.Empty<int[]>();
-            var resp = Prompts.Answer(req, requestId, pick, pairs, out var err);
+            bool back = body.TryGetProperty("cancel", out var c) && c.ValueKind == JsonValueKind.True;
+            var resp = back ? Prompts.Cancel(req, requestId, out var err) : Prompts.Answer(req, requestId, pick, pairs, out err);
             if (resp == null) return Error(err!);
             var result = _game.SubmitExternal(HumanSeat, resp);
             if (!result.Ok)

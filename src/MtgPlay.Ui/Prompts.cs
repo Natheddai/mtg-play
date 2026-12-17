@@ -66,23 +66,16 @@ public static class Prompts
     // ActivateAbility whose engine sentence reads "<cost>: Add …" is a mana ability (Sol Ring, Arcane Signet, a
     // Treasure), and mana alone is nothing to do. The surface has no mana-ability flag (HANDOFF O-8), so this reads
     // the 1.3.0 sentence; with no sentence (read back from a log) the ability counts as something to do, as before.
-    // A dimmed cast or activation still stops the page while a sacrifice-for-mana ability is offered, because the
-    // engine's Affordable leaves such sources out (D68) and the sacrifice might pay it (the Treasure bug, until 0.3.40).
-    public static bool NothingToDo(PriorityActionRequest r)
-    {
-        var real = r.Available.Where(a => a.Type != PriorityActionType.Pass && !IsManaAbility(a)).ToList();
-        if (real.Any(a => a.Payable || a.Affordable)) return false;
-        return real.Count == 0 || !r.Available.Any(SacrificesForMana);
-    }
+    // 0.1.12 (engine 0.3.40, PlayerApi 1.4.0; review a1ce72f "For Play part B" item 4): Affordable now counts a
+    // Treasure, so 0.1.11's exception (stop while a sacrifice-for-mana ability is offered) is dropped. Known limit
+    // (engine O-50): a spell a target could make cheaper may read not affordable and is then passed over.
+    public static bool NothingToDo(PriorityActionRequest r) =>
+        !r.Available.Any(a => a.Type != PriorityActionType.Pass && !IsManaAbility(a) && (a.Payable || a.Affordable));
 
     public static bool IsManaAbility(AvailableAction a) =>
         a.Type == PriorityActionType.ActivateManaAbility
         || (a.Type == PriorityActionType.ActivateAbility && EffectOf(a.Sentence) is { } e
             && e.StartsWith("Add ", StringComparison.Ordinal) && !e.Contains("target", StringComparison.Ordinal));
-
-    private static bool SacrificesForMana(AvailableAction a) =>
-        a.Type == PriorityActionType.ActivateAbility && IsManaAbility(a)
-        && a.Sentence!.Substring(0, a.Sentence!.IndexOf(": ", StringComparison.Ordinal)).Contains("Sacrifice", StringComparison.Ordinal);
 
     private static string? EffectOf(string? sentence)
     {
@@ -98,6 +91,9 @@ public static class Prompts
         w.WriteNumber("requestId", r.RequestId);
         w.WriteString("kind", r.GetType().Name);
         w.WriteString("mode", mode);
+        // PlayerApi 1.4.0 (CR 734.1, engine D75): true only while a cast or activation is staged; the page then shows
+        // Back, which sends a CancelResponse (Cancel below). Never serialized by the engine: false when read back.
+        w.WriteBoolean("cancelable", r.Cancelable);
         int? min = null, max = null;
         w.WriteStartArray("options");
         switch (r)
@@ -140,6 +136,7 @@ public static class Prompts
                                 w.WriteNumber("oid", s.ObjectId);
                                 w.WriteNumber("ability", s.AbilityIndex);
                                 if (s.Choice is ManaColor c) w.WriteString("choice", c.ToString()); else w.WriteNull("choice");
+                                w.WriteBoolean("sacrifices", s.Sacrifices);   // 1.4.0: a Treasure in the plan
                                 w.WriteEndObject();
                             }
                         w.WriteEndArray();
@@ -288,6 +285,8 @@ public static class Prompts
                     var perm = v.Battlefield.FirstOrDefault(x => x.ObjectId == o.ObjectId);
                     if (perm != null) { defs.Add(perm.DefinitionId); w.WriteString("def", perm.DefinitionId); }
                     w.WriteString("makes", PoolText(o.Produced, nameOf));
+                    // 1.4.0: a source used by sacrificing it (a Treasure); the page says "Sacrifice Treasure: add {W}".
+                    w.WriteBoolean("sacrifices", o.Sacrifices);
                     HumanSeatView.WritePool(w, "produced", o.Produced);
                     w.WriteEndObject();
                 }
@@ -549,6 +548,18 @@ public static class Prompts
     /// the answer does not name the pending request or names an option the request does not list (a page bug, never
     /// sent to the engine). Counts are not checked here: the engine decides, and its rejection is shown.
     /// </summary>
+    /// <summary>
+    /// The page's Back (PlayerApi 1.4.0, CR 734.1, engine D75): a CancelResponse to the pending request, only when the
+    /// request is cancelable and is the one the page shows; otherwise null with the reason (never sent to the engine).
+    /// </summary>
+    public static DecisionResponse? Cancel(DecisionRequest r, int requestId, out string? error)
+    {
+        error = null;
+        if (requestId != r.RequestId) { error = $"the page answered request {requestId}, but {r.RequestId} is pending"; return null; }
+        if (!r.Cancelable) { error = $"{r.GetType().Name} {r.RequestId} cannot be backed out of"; return null; }
+        return new CancelResponse(r.RequestId, r.PlayerIndex);
+    }
+
     public static DecisionResponse? Answer(DecisionRequest r, int requestId, int[] pick, int[][] pairs, out string? error)
     {
         error = null;
