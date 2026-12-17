@@ -417,3 +417,11 @@ board (bigger blockers across the table), not a rule to change; the commander-su
   boards lost that two blockers would hold. Each blocker now takes the attacker with the most power that no other
   blocker has taken; only when every attacker it can block is taken does it join one. Without R3, R1 would attack out
   of such boards.
+
+**As built (play 0.2.2, `bot-v1` 1.1.0, profile `default@1.1.0`).** R1-R3 in `BotV1Combat.cs`; trace fields
+`KeepHomeHopeless` and `OneShot`. Profile: version only, no role row changed. Equip guard (O-23) and the 128-preview
+cap kept; R1's all-home check is one more preview inside the keep-home reserve. Practice seeds 2000-2999 (CI, 1,000
+games): bot v1 707 → **764** (76.4%); dain 178 → 190, frodo 224 → 226, slow_samurai 180 → 201, vrondiss 125 → **147**.
+Each rule's share, Vrondiss seat (250 practice games, local, the rule taken out): without R2 138, without R1 and R3 132
+(R1 leans on R3, which changes every keep-home check, so the two were taken out together).
+

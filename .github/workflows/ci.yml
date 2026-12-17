@@ -116,7 +116,9 @@ jobs:
   # line: 20 games ... joined equal one unsplit run"). Pull requests and manual runs only (a push to the branch would
   # run it twice).
   finish-line-shard:
-    if: github.event_name != 'push'
+    # Judging seeds run once (ruling PLAY-2026-12-17-bot-v1-vrondiss §1): when the pull request opens (or reopens),
+    # never again on later pushes to it; manual runs name their own first seed.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action != 'synchronize')
     strategy:
       fail-fast: false
       matrix:
@@ -147,7 +149,7 @@ jobs:
             out/shard/summary.json
 
   finish-line:
-    if: github.event_name != 'push'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action != 'synchronize')
     needs: finish-line-shard
     runs-on: ubuntu-latest
     steps:
