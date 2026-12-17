@@ -1,6 +1,6 @@
 {
   "name": "default",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "mulligan": {
     "keep7MinLands": 2, "keep7MaxLands": 6, "keep7MinSpells": 1,
     "keep6MinLands": 2, "keep6MaxLands": 5,

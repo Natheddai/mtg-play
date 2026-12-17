@@ -412,3 +412,8 @@ board (bigger blockers across the table), not a rule to change; the commander-su
 - **R2, a one-shot attacker is spent either way:** when the unblocked preview shows the attacker itself leaving the
   battlefield, its own leaving is not counted as a loss in any of its attack outcomes (it is spent whenever it deals
   damage, attacking or blocking). Everything else in the gain stays: what it kills, what else of ours dies, damage.
+- **R3, found while testing R1 (not in the diagnosis above):** the keep-home check sent every blocker at the threat's
+  attacker with the most power, so against two equal attackers it blocked one twice and let the other through, calling
+  boards lost that two blockers would hold. Each blocker now takes the attacker with the most power that no other
+  blocker has taken; only when every attacker it can block is taken does it join one. Without R3, R1 would attack out
+  of such boards.

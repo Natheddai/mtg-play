@@ -8,12 +8,13 @@ namespace MtgPlay;
 /// dials and picks the highest; ties break by fixed orders (§6); it never reads <see cref="AgentContext.Rng"/>. The
 /// agent only hands its seat's view, facts and the profile to <see cref="BotV1Core"/>, the pure decision core.
 /// 0.9.0 (step 2a): everything but combat. 1.0.0 (ruling PLAY-2026-12-17-bot-v1-step2b): attacks and blocks by §5
-/// through the engine's combat preview (PlayerApi 1.5.0), asked of its own seat.
+/// through the engine's combat preview (PlayerApi 1.5.0), asked of its own seat. 1.1.0 (ruling
+/// PLAY-2026-12-17-bot-v1-vrondiss): keep-home only when it saves bot v1 (R1); a one-shot attacker is spent either way (R2).
 /// </summary>
 public sealed class BotV1Agent : IAgent, ICoverageReporter
 {
     public const string AgentName = "bot-v1";
-    public const string AgentVersion = "1.0.0";
+    public const string AgentVersion = "1.1.0";
     public string Name => AgentName;
     public string Version => AgentVersion;
     public string? Profile => _core.Profile.Id;
