@@ -195,10 +195,10 @@ public static partial class Program
     {
         var expected = new Dictionary<string, (int standIns, string[] basics)>
         {
-            ["dain"] = (47, new[] { "plains", "mountain" }),      // colorIdentity W,R; decks 87975a7 (card batches 1-2): 14 more in
-            ["frodo"] = (44, new[] { "plains" }),                 // 87975a7: 15 more in
-            ["slow_samurai"] = (48, new[] { "plains" }),          // 87975a7: 9 more in
-            ["vrondiss"] = (51, new[] { "mountain", "forest" }),  // colorIdentity R,G; 87975a7: 7 more in
+            ["dain"] = (39, new[] { "plains", "mountain" }),      // colorIdentity W,R; decks cfe9a2f (card batch 3): 8 more in
+            ["frodo"] = (43, new[] { "plains" }),                 // cfe9a2f: 1 more in
+            ["slow_samurai"] = (46, new[] { "plains" }),          // cfe9a2f: 2 more in
+            ["vrondiss"] = (47, new[] { "mountain", "forest" }),  // colorIdentity R,G; cfe9a2f: 4 more in
         };
         foreach (var (name, (count, basics)) in expected)
         {
