@@ -1,0 +1,32 @@
+# Engine review — E6c checker gaps, PR 28 head `e6dc897` (0.3.52, DSL v0.35 unchanged, PlayerApi 1.9.0 unchanged)
+
+Date: 2026-12-19. **Builder model: Sonnet. Reviewer model: Opus** (as `ENGINE-2026-12-19-checker-gaps.md` names; run as a thread here at the user's request, before the two-system week starts). Read: the ruling, the diff (`origin/main...e6dc897`), `E6cCheckerTests.cs` outline, the H1 test, report `reports/2026-12-19-ce7f7c6.md`.
+
+**In plain terms:** the engine's card self-check was blaming 22 cards for its own gaps. After this slice 20 of them pass (Opt, Preordain, Shatter, Careful Study, Whitemane Lion and others). Two still fail, for a smaller checker bug found in this review; the next engine slice fixes it. Nothing about how a game plays changed. Nothing is needed from the user.
+
+**Verdict: approved.** CI green on the head: `test` success (runs 50525987887 push and 50525989605 pull_request, full suite + 1000-game fuzz), `dist-check` ×2, `lint` ×2: https://github.com/Natheddai/mtg-engine/actions/runs/50525987887 . **Merged by this review thread** 2026-12-19 19:46 UTC (merge commit `e66301f`, tree equal to `e6dc897`). Relay `engine-player-0.3.52/` added for Play.
+
+## Checked
+- **Commits:** ruling verbatim first (`92e5dea`); code `530d996`; release `ce7f7c6`; `dist/` from `ce7f7c6` (`fcac544`, rotates `0.3.51` → `0.3.52` as PR 27 did); report + HANDOFF (`e6dc897`).
+- **Item 1, spell scry (701.22a):** the loader's single-effect path refused a spell list starting with `scry` while the manifest advertised it (I12 mismatch). Now a scry-first or scry-only spell loads as an effect list; manifest `effectsImplemented` +`scry`, `effectLists.singles.spell` +`scry.you`, `effectsImplementedSince.scry` = 0.34. Tests `Test_E6c_SpellScryFirstList_And_ScryAlone_Pass` (ablation `TestE6cNoScrySpellList`), `Test_E6c_Manifest_SpellScryImplemented`. Capabilities diff is exactly that plus the version: as the ruling expected.
+- **Items 2–4, check-card smoke:** target helper of the selector's type (115.1a, 601.2c), graveyard card for an activated return (115.1c, 602.2b), hand count summed over the effect list (draw then discard, 121.1, 701.9a), second creature for an enter-return. General rules from the selector and effect list, no card names (I9). Each has a test and an ablation bit (`TestE6cAblation` 1/2/4/8).
+- **Item 5, H1:** `Test_B6b_Hammer_CompareFalse_NoDraw`: a 9/9 elsewhere, compare false while the creature stays on the battlefield, no draw; ablation `IfIgnored` fails it. Done.
+- **Item 6, H2:** CI link given as the PR checks page, not the run URL; corpus and deck lines "quote `6932ea9`" without the numbers. Minor; carried (§ next ruling).
+- **Item 7, per-card verdicts (builder could not; reviewer ran them):** compiled each named card with the compiler at `main` (`compile_card`, oracle `20261127`, manifest 0.3.51) and ran both published checkers (`dist/engine-checkcard-0.3.51` at `main`, `dist/engine-checkcard-0.3.52` at `e6dc897`):
+  - scry (was "spell effect node 'scry' unknown") → **pass**: Opt, Preordain, Foresee, Deliberate, Introduction to Prophecy, Tamiyo's Epiphany, Young Blue Dragon // Sand Augury (both halves).
+  - no legal target (was fail) → **pass**: Shatter, Smelt, Demystify, Verdigris, Quiet Purity, Skull of Orm, Protomatter Powder, Phyrexian Reclamation. Battle Display: not in the oracle file (`20261127`), so not checked.
+  - draw then discard (was "draw count mismatch") → **pass**: Careful Study, Prying Eyes, Thoughtflare.
+  - enter-return (was "did not enter") → **pass**: Whitemane Lion, Shrieking Drake. **Still fail: Keymaster Rogue, Storm Sculptor** ("DrawUntilHas(fleeing_scout): game over with 0/1") → finding F1.
+- **No regression:** the four relayed decks (`compiler-decks-6932ea9`) give identical verdicts on both checkers (Dain 53 pass / 1 fail before and after, Frodo 53, Slow Samurai 39, Vrondiss 56 pass).
+
+## Findings
+- **F1 (checker bug, not blocking):** `CheckCard` builds the probe deck in an `if / else if` chain; a card with a static ability (both cards have "can't be blocked") takes the statics branch first, so the `ReturnsAnotherCreature` branch never adds the helper creature, yet `SetupPaid(eng, 0, EquipHelper)` still asks for it. The E6c test covers only a card with no static (Lion). Fix: add the helper in every branch when `ReturnsAnotherCreature(def)`, with a test on a creature that has a static and an enter-return. No `O-n` was opened because the builder had no card JSON.
+- **F2 (report, minor):** H2's run URL and the quoted corpus/deck numbers missing (item 6).
+
+## Next ruling (decisions the next slice needs)
+Per `REVIEWER_STATUS.md` "Next 3 slices", the compiler's batch 8 waits for an engine slice that takes cycling, "choose one" modes and a chosen target in a trigger (`notes/engine-asks-batch7.md`), so the next slice that can start is **Play P6** (milestone 3 plan row P6). Decisions:
+1. **Model Sonnet**, Play builder thread here (START §7.8). One slice, no walkthrough for the re-pin; the scry rule below is the reviewer's decision, so no walkthrough for it either.
+2. **Re-pin to engine 0.3.52** (relay `engine-player-0.3.52/`, PlayerApi 1.9.0), not 0.3.51: same surface plus the checker fixes. Decks: relay `compiler-decks-6932ea9/`.
+3. **ScryRequest (new to Play since 1.5.0):** bot-v1 keeps a card on top if it is a land and the bot has fewer than 5 lands on the battlefield and in hand together, or a nonland whose mana value is at most its lands on the battlefield + 1; every other card goes to the bottom; kept cards stay in library order. random agents answer with a seeded random split. Bump bot-v1 to 1.2.0 (behaviour change). The human page shows the scried cards with top/bottom buttons. The other requests added since Play's pin (1.6.0 `AttackCostRequest`, `ChooseSourceRequest`; 1.7.0 `ChooseObjectsRequest`; 1.8.0 target `Min`/`Max`; `PLAYER_API.md` §4d–§4f): every agent answers them, using the request's suggested answer where it has one and a seeded legal choice where not; the page offers each as a plain click choice. The report lists which of them the decks actually met.
+4. **Judging seeds 6000–6999** (fresh; set as the PR default). Report win rate and slow-game share against milestone 2 (784/1000), plus two or three plain-language game summaries, as the plan row asks. UI-3 (one-click start on Windows) rides along.
+5. The engine's F1 and F2 go into the next engine ruling (E7a), which is written from a fresh triage when its turn comes.
