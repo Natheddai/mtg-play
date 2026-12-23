@@ -171,7 +171,7 @@ public abstract class RandomTable : IAgent
                     int who = a.CanAttackPlayerIndices[rng.NextInt(a.CanAttackPlayerIndices.Length)];
                     list.Add(new AttackAssignment(a.CreatureId, who));
                 }
-                return new DeclareAttackersResponse(id, p, list.ToImmutable());
+                return new DeclareAttackersResponse(id, p, AttackCosts.Affordable(r, list.ToImmutable(), ctx.Me));
             }
 
             case DeclareBlockersRequest r:

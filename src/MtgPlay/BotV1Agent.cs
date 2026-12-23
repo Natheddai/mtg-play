@@ -27,7 +27,7 @@ public sealed class BotV1Agent : IAgent, ICoverageReporter
     public RoleCoverage Coverage => _core.Coverage;
 
     public DecisionResponse Decide(DecisionRequest request, AgentContext ctx) =>
-        _core.Decide(request, ctx.Seat, ctx.Me.View(), ctx.Me.CardFacts, new SeatCombatPreview(ctx.Me), ctx.Rng);
+        _core.Decide(request, ctx.Seat, ctx.Me.View(), ctx.Me.CardFacts, new SeatCombatPreview(ctx.Me));
 
     public DecisionResponse? FollowUp(DecisionRequest request, DecisionResponse rejected, string reason, int attempt, AgentContext ctx) =>
         _core.FollowUp(request, rejected, attempt);
@@ -115,7 +115,7 @@ public sealed partial class BotV1Core
     private Func<string, CardFactsView?> _facts = null!;
 
     public DecisionResponse Decide(DecisionRequest request, int seat, PlayerView view, Func<string, CardFactsView?> facts,
-        ICombatPreview? preview = null, SplitMix64? rng = null)
+        ICombatPreview? preview = null)
     {
         _seat = seat;
         _preview = preview ?? NoCombatPreview.Instance;
@@ -140,13 +140,13 @@ public sealed partial class BotV1Core
             case AttackCostRequest r:
                 return new AttackCostResponse(id, p, r.Suggested);
             case ChooseSourceRequest r:
-                return new ChooseSourceResponse(id, p, r.Options[Seeded(rng).NextInt(r.Options.Length)]);
+                return new ChooseSourceResponse(id, p, r.Options[0]);
             case ChooseObjectsRequest r:
-                return new ChooseObjectsResponse(id, p, Seeded(rng).Subset(r.Options, r.Count).ToImmutableArray());
+                return new ChooseObjectsResponse(id, p, r.Options.Take(r.Count).ToImmutableArray());
             case TargetSelectionRequest r when !OneTargetFits(r.Min, r.Max):
-                return new TargetSelectionResponse(id, p, RandomTable.PickTargets(r.Options, r.Min, r.Max, Seeded(rng)));
+                return new TargetSelectionResponse(id, p, FirstTargets(r.Options, r.Min));
             case AbilityTargetsRequest r when !OneTargetFits(r.Min, r.Max):
-                return new AbilityTargetsResponse(id, p, RandomTable.PickTargets(r.Options, r.Min, r.Max, Seeded(rng)));
+                return new AbilityTargetsResponse(id, p, FirstTargets(r.Options, r.Min));
             case DeclareBlockersRequest r when r.MustObey > 0 && r.Suggested != null:
                 return new DeclareBlockersResponse(id, p, r.Suggested.Value);
             case TargetSelectionRequest r:
@@ -186,7 +186,12 @@ public sealed partial class BotV1Core
             case OptionalEffectRequest r:
                 return new OptionalEffectResponse(id, p, OptionalAnswer(r));
             case DeclareAttackersRequest r:
-                return Attack(r);
+                {
+                var chosen = Attack(r);
+                return chosen is DeclareAttackersResponse d
+                    ? d with { Assignments = AttackCosts.Affordable(r, d.Assignments, a => _preview.PreviewCombat(AttackCosts.Proposal(r.PlayerIndex, a)).Legal) }
+                    : chosen;
+            }
             case DeclareBlockersRequest r:
                 return Block(r);
             default:
@@ -194,8 +199,9 @@ public sealed partial class BotV1Core
         }
     }
 
-    private static SplitMix64 Seeded(SplitMix64? rng) =>
-        rng ?? throw new AgentFailure("bot-v1: a seeded choice was asked for and no stream was given");
+    // bot v1 never reads its stream (§9.21): where no rule picks, it takes the first options in the engine's order.
+    private static ImmutableArray<Target> FirstTargets(ImmutableArray<TargetOption> options, int? min) =>
+        options.Take(min ?? 1).Select(o => new Target(o.Type, o.Id)).ToImmutableArray();
 
     private static bool OneTargetFits(int? min, int? max) => (min ?? 1) <= 1 && (max ?? 1) >= 1;
 
