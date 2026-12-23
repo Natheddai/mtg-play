@@ -29,7 +29,8 @@ public static class Prompts
         nameof(OrderBlockersRequest), nameof(OptionalEffectRequest), nameof(CommanderZoneChoiceRequest),
         nameof(SearchLibraryRequest), nameof(ArrangeLibraryTopRequest), nameof(AssignFoundCardsRequest),
         nameof(DeclareAttackersRequest), nameof(DeclareBlockersRequest), nameof(ManaSourcesRequest),
-        nameof(EntryChoiceRequest));
+        nameof(EntryChoiceRequest), nameof(ScryRequest), nameof(AttackCostRequest), nameof(ChooseSourceRequest),
+        nameof(ChooseObjectsRequest));
 
     public static string ModeOf(DecisionRequest r) => r switch
     {
@@ -37,12 +38,13 @@ public static class Prompts
             or AbilityManaPaymentRequest or ManaChoiceRequest or OptionalEffectRequest or CommanderZoneChoiceRequest
             or EntryChoiceRequest => "choice",
         BottomCardsRequest or DiscardRequest or TargetSelectionRequest or AbilityTargetsRequest
-            or ChooseCopyTargetsRequest or SearchLibraryRequest => "select",
+            or ChooseCopyTargetsRequest or SearchLibraryRequest or ChooseSourceRequest or ChooseObjectsRequest => "select",
         TriggerOrderRequest or ReplacementOrderRequest or OrderBlockersRequest or ArrangeLibraryTopRequest
             or AssignFoundCardsRequest => "order",
         DeclareAttackersRequest => "attack",
         DeclareBlockersRequest => "block",
-        ManaSourcesRequest => "sources",
+        ManaSourcesRequest or AttackCostRequest => "sources",
+        ScryRequest => "scry",
         _ => "unsupported",
     };
 
@@ -134,10 +136,10 @@ public static class Prompts
                 break;
             case TargetSelectionRequest t:
                 defs.Add(t.DefinitionId);
-                TargetOptions(w, t.Options); min = 1; max = t.Options.Length;
+                TargetOptions(w, t.Options); min = t.Min ?? 1; max = t.Max ?? t.Options.Length;
                 break;
             case AbilityTargetsRequest t:
-                TargetOptions(w, t.Options); min = 1; max = t.Options.Length;
+                TargetOptions(w, t.Options); min = t.Min ?? 1; max = t.Max ?? t.Options.Length;
                 break;
             case ChooseCopyTargetsRequest t:
                 defs.Add(t.CopiedDefinitionId);
@@ -146,6 +148,11 @@ public static class Prompts
             case ManaPaymentRequest m:
                 defs.Add(m.DefinitionId);
                 Opt(w, 0, "Pay " + HumanSeatView.CostText(m.Cost) + " automatically");
+                if (m.Cost.HasPhyrexian)   // 107.4f, 1.6.0
+                {
+                    Opt(w, 1, "Pay with mana for each Phyrexian symbol");
+                    Opt(w, 2, "Pay with 2 life for each Phyrexian symbol");
+                }
                 break;
             case AbilityCostChoiceRequest c:
                 for (int i = 0; i < c.Options.Length; i++)
@@ -153,7 +160,7 @@ public static class Prompts
                     w.WriteStartObject();
                     w.WriteNumber("i", i);
                     w.WriteStartArray("cards");
-                    foreach (var id in c.Options[i]) WriteHandCard(w, id, v, defs);
+                    foreach (var id in c.Options[i]) WriteCard(w, id, v, defs);
                     w.WriteEndArray();
                     w.WriteEndObject();
                 }
@@ -261,12 +268,14 @@ public static class Prompts
                     w.WriteEndObject();
                 }
                 break;
-            case ManaSourcesRequest ms:
+            case ManaSourcesRequest or AttackCostRequest:
                 // PlayerApi 1.1.0 (CR 601.2g, 605.3a; ruling PLAY-2026-12-10-repin-0.3.34 §2): one option per way of
-                // using a source; the page glows each source and toggles it (one option per permanent).
-                for (int i = 0; i < ms.Options.Length; i++)
+                // using a source; the page glows each source and toggles it (one option per permanent). An attack cost
+                // (1.6.0, 508.1h-j) is paid the same way.
+                var sources = r is ManaSourcesRequest s0 ? s0.Options : ((AttackCostRequest)r).Options;
+                for (int i = 0; i < sources.Length; i++)
                 {
-                    var o = ms.Options[i];
+                    var o = sources[i];
                     w.WriteStartObject();
                     w.WriteNumber("i", i);
                     w.WriteNumber("oid", o.ObjectId);
@@ -278,6 +287,17 @@ public static class Prompts
                     HumanSeatView.WritePool(w, "produced", o.Produced);
                     w.WriteEndObject();
                 }
+                break;
+            case ScryRequest sc:
+                FoundCards(w, sc.Cards, sc.CardDefinitions, defs);
+                break;
+            case ChooseSourceRequest cs:
+                for (int i = 0; i < cs.Options.Length; i++) ObjectOption(w, i, cs.Options[i], v, defs);
+                min = max = 1;
+                break;
+            case ChooseObjectsRequest co:
+                for (int i = 0; i < co.Options.Length; i++) ObjectOption(w, i, co.Options[i], v, defs);
+                min = max = co.Count;
                 break;
             case DeclareBlockersRequest db:
                 for (int i = 0; i < db.LegalBlockers.Length; i++)
@@ -332,7 +352,11 @@ public static class Prompts
             case ReplacementOrderRequest rr: w.WriteString("description", rr.Description); break;
             case OrderBlockersRequest ob:
                 w.WriteStartObject("attacker"); w.WriteNumber("oid", ob.AttackerId); w.WriteEndObject(); break;
-            case OptionalEffectRequest o: w.WriteString("description", o.Description); break;
+            case OptionalEffectRequest o:
+                w.WriteString("description", o.Description);
+                if (o.ForPlayer is int against) w.WriteNumber("forPlayer", against);   // myriad, 702.116a
+                break;
+            case DiscardRequest d: if (d.Reason != null) w.WriteString("reason", d.Reason); break;
             case CommanderZoneChoiceRequest c:
                 w.WriteStartObject("commander"); w.WriteNumber("oid", c.ObjectId); w.WriteEndObject();
                 w.WriteString("rule", c.Rule); w.WriteString("description", c.Description); break;
@@ -343,6 +367,18 @@ public static class Prompts
                 w.WriteBoolean("named", s.Sentence != null);
                 break;
             case AssignFoundCardsRequest a: HumanSeatView.WriteStrings(w, "slots", a.Slots); break;
+            case AttackCostRequest ac:
+                w.WriteString("cost", HumanSeatView.CostText(ac.Cost));
+                HumanSeatView.WritePool(w, "pool", ac.Pool, defs);
+                w.WriteString("poolText", PoolText(ac.Pool, nameOf));
+                w.WriteStartArray("suggested");
+                foreach (var i in ac.Suggested) w.WriteNumberValue(i);
+                w.WriteEndArray();
+                w.WriteBoolean("phyrexian", ac.Cost.HasPhyrexian);
+                break;
+            case ScryRequest sc: w.WriteString("sentence", sc.Description); break;
+            case ChooseSourceRequest cs: w.WriteString("sentence", cs.Description); break;
+            case ChooseObjectsRequest co: w.WriteString("sentence", co.Description); break;
             case ManaSourcesRequest ms:
                 w.WriteString("cost", HumanSeatView.CostText(ms.Cost));
                 HumanSeatView.WritePool(w, "pool", ms.Pool, defs);
@@ -371,8 +407,43 @@ public static class Prompts
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
+                // 509.1c (1.6.0): the required blocks and the engine's declaration that obeys them.
+                if (db.MustObey > 0 && db.Suggested != null)
+                {
+                    w.WriteNumber("mustObey", db.MustObey);
+                    w.WriteStartArray("suggested");
+                    foreach (var b in db.Suggested.Value)
+                    {
+                        int k = 0;
+                        while (db.LegalBlockers[k].CreatureId != b.BlockerId) k++;
+                        w.WriteStartArray();
+                        w.WriteNumberValue(k);
+                        w.WriteNumberValue(db.LegalBlockers[k].CanBlockAttackerIds.IndexOf(b.AttackerId));
+                        w.WriteEndArray();
+                    }
+                    w.WriteEndArray();
+                }
                 break;
         }
+        w.WriteEndObject();
+    }
+
+    /// <summary>One half per hybrid symbol of <paramref name="cost"/>, in its order: for a Phyrexian symbol "P" (2
+    /// life) or its colour, for any other hybrid its first half.</summary>
+    public static ImmutableArray<string> HybridHalves(ManaCost cost, bool life) => cost.HybridSymbols.Select(s =>
+    {
+        var halves = s.Item1.Trim('{', '}').Split('/');
+        return life && halves.Contains("P") ? "P" : halves[0];
+    }).ToImmutableArray();
+
+    private static void ObjectOption(Utf8JsonWriter w, int i, int id, PlayerView v, SortedSet<string> defs)
+    {
+        w.WriteStartObject();
+        w.WriteNumber("i", i);
+        w.WriteNumber("oid", id);
+        var def = v.Battlefield.FirstOrDefault(x => x.ObjectId == id)?.DefinitionId
+            ?? v.Seats.SelectMany(s => s.CommandZone).FirstOrDefault(c => c.ObjectId == id)?.DefinitionId;
+        if (def != null) { defs.Add(def); w.WriteString("def", def); }
         w.WriteEndObject();
     }
 
@@ -397,12 +468,14 @@ public static class Prompts
         }
     }
 
-    private static void WriteHandCard(Utf8JsonWriter w, int id, PlayerView v, SortedSet<string> defs)
+    /// <summary>A card a cost names: from your hand (a discard) or one of your permanents (a sacrifice, PlayerApi 1.8.0).</summary>
+    private static void WriteCard(Utf8JsonWriter w, int id, PlayerView v, SortedSet<string> defs)
     {
         w.WriteStartObject();
         w.WriteNumber("oid", id);
-        var c = v.Self.Hand.FirstOrDefault(h => h.ObjectId == id);
-        if (c != null) { defs.Add(c.DefinitionId); w.WriteString("def", c.DefinitionId); }
+        var def = v.Self.Hand.FirstOrDefault(h => h.ObjectId == id)?.DefinitionId
+            ?? v.Battlefield.FirstOrDefault(b => b.ObjectId == id)?.DefinitionId;
+        if (def != null) { defs.Add(def); w.WriteString("def", def); }
         w.WriteEndObject();
     }
 
@@ -557,6 +630,7 @@ public static class Prompts
         int count = OptionCount(r);
         if (pick.Any(i => i < 0 || i >= count)) { error = "an index names no listed option"; return null; }
         if (pick.Distinct().Count() != pick.Length) { error = "an option is named twice"; return null; }
+        if (r is ChooseSourceRequest && pick.Length != 1) { error = "choose exactly one"; return null; }
         if (mode == "choice" && pick.Length != 1) { error = "choose exactly one option"; return null; }
         if (mode == "order" && pick.Length != count) { error = "order every option"; return null; }
 
@@ -573,7 +647,8 @@ public static class Prompts
             case TargetSelectionRequest t: return new TargetSelectionResponse(id, p, Targets(t.Options, pick));
             case AbilityTargetsRequest t: return new AbilityTargetsResponse(id, p, Targets(t.Options, pick));
             case ChooseCopyTargetsRequest t: return new ChooseCopyTargetsResponse(id, p, Targets(t.Options, pick));
-            case ManaPaymentRequest: return new ManaPaymentResponse(id, p, null!);   // the engine pays (as the bots do)
+            case ManaPaymentRequest m:   // 0: the engine pays (as the bots do); 1 mana, 2 life for the Phyrexian halves
+                return new ManaPaymentResponse(id, p, null!, pick[0] == 0 ? null : HybridHalves(m.Cost, life: pick[0] == 2));
             case AbilityCostChoiceRequest: return new AbilityCostChoiceResponse(id, p, pick[0]);
             case AbilityManaPaymentRequest: return new AbilityManaPaymentResponse(id, p, pick[0]);
             case ManaChoiceRequest: return new ManaChoiceResponse(id, p, pick[0]);
@@ -605,6 +680,18 @@ public static class Prompts
                 if (oids.Distinct().Count() != oids.Count) { error = "one way of tapping per permanent"; return null; }
                 return new ManaSourcesResponse(id, p, pick.ToImmutableArray());
             }
+            case ScryRequest sc:
+                // The page names the cards that go to the bottom; both piles keep library order.
+                return new ScryResponse(id, p, sc.Cards.Where((_, i) => !pick.Contains(i)).ToImmutableArray(),
+                    sc.Cards.Where((_, i) => pick.Contains(i)).ToImmutableArray());
+            case ChooseSourceRequest cs: return new ChooseSourceResponse(id, p, cs.Options[pick[0]]);
+            case ChooseObjectsRequest co: return new ChooseObjectsResponse(id, p, pick.Select(i => co.Options[i]).ToImmutableArray());
+            case AttackCostRequest ac:
+            {
+                var oids = pick.Select(i => ac.Options[i].ObjectId).ToList();
+                if (oids.Distinct().Count() != oids.Count) { error = "one way of tapping per permanent"; return null; }
+                return new AttackCostResponse(id, p, pick.ToImmutableArray(), null, pairs.Length > 0 ? HybridHalves(ac.Cost, life: true) : null);
+            }
             case DeclareBlockersRequest db:
             {
                 var list = ImmutableArray.CreateBuilder<BlockAssignment>();
@@ -631,7 +718,7 @@ public static class Prompts
         TargetSelectionRequest t => t.Options.Length,
         AbilityTargetsRequest t => t.Options.Length,
         ChooseCopyTargetsRequest t => t.Options.Length,
-        ManaPaymentRequest => 1,
+        ManaPaymentRequest m => m.Cost.HasPhyrexian ? 3 : 1,
         AbilityCostChoiceRequest c => c.Options.Length,
         AbilityManaPaymentRequest a => a.Options.Length,
         ManaChoiceRequest m => RandomTable.ChoiceCount(m),
@@ -647,6 +734,10 @@ public static class Prompts
         DeclareAttackersRequest da => da.LegalAttackers.Length,
         DeclareBlockersRequest db => db.LegalBlockers.Length,
         ManaSourcesRequest ms => ms.Options.Length,
+        ScryRequest sc => sc.Cards.Length,
+        ChooseSourceRequest cs => cs.Options.Length,
+        ChooseObjectsRequest co => co.Options.Length,
+        AttackCostRequest ac => ac.Options.Length,
         _ => 0,
     };
 

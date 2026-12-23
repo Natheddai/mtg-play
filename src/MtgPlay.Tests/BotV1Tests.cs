@@ -15,9 +15,10 @@ namespace MtgPlay.Tests;
 /// </summary>
 public static partial class Program
 {
-    /// <summary>SHA-256 of profiles/default.json as committed for default@1.1.0 (test 22; 1.0.1 added the two Metzali rows,
-    /// decks cfe9a2f; 1.1.0 changes only the version, for bot v1.1's rules R1 and R2).</summary>
-    public const string DefaultProfileSha256 = "5d06a896ae428358637b403c19077de5dd6f2324d2736769ab4f68508939da55";
+    /// <summary>SHA-256 of profiles/default.json as committed for default@1.2.0 (test 22; 1.0.1 added the two Metzali rows,
+    /// decks cfe9a2f; 1.1.0 changed only the version, for bot v1.1's rules R1 and R2; 1.2.0 added rows for Cloudshift and
+    /// Rile).</summary>
+    public const string DefaultProfileSha256 = "59f150008f15a9dd0ef5c8e6f2eed2f275b15133d6b689a07bb5ccb64a11c894";
     private const int BotGamesPerSeat = 6;
 
     private static void BotV1Tests()
@@ -1069,7 +1070,7 @@ public static partial class Program
     {
         var path = Path.Combine(Root, BotProfile.DefaultPath);
         var p = BotProfile.Load(path);
-        Assert(p.Id == "default@1.1.0", p.Id);
+        Assert(p.Id == "default@1.2.0", p.Id);
         Assert(p.Sha256 == DefaultProfileSha256, $"profiles/default.json sha256 {p.Sha256}, pinned {DefaultProfileSha256}");
         var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
         foreach (var key in p.Roles.Keys)

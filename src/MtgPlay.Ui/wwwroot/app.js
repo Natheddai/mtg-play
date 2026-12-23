@@ -125,7 +125,9 @@ function offers() {
   if (p.kind === "PriorityActionRequest") {
     for (const a of p.options) {
       if (a.action === "Pass") continue;
-      if (findObj(a.oid)) add(o.byOid, a.oid, a); else o.loose.push(a);
+      // An ability of a card in your graveyard (PlayerApi 1.8.0) has no card on the board: it gets a button.
+      const inYard = view().seats[view().you.seat].graveyard.some(c => c.oid === a.oid);
+      if (findObj(a.oid) && !inYard) add(o.byOid, a.oid, a); else o.loose.push(a);
     }
   } else if (p.mode === "select") {
     for (const opt of p.options) {
@@ -313,7 +315,8 @@ function render() {
       el("span", { class: "who" }, "Priority: ", el("b", {}, prio)),
       el("span", { class: "spacer" }),
       el("span", { class: "meta" }, "Game " + S.game.id + ", seed " + S.game.seed + " · " + buildText()),
-      el("button", { class: "btn warn", on: { click: concede } }, "Concede")),
+      el("button", { class: "btn warn", on: { click: concede } }, "Concede"),
+      el("button", { class: "btn quiet", on: { click: quit } }, "Quit")),
     el("section", { class: "board" },
       el("div", { class: "opps" }, opps.map(s => seatPanel(s))),
       el("div", { class: "mine" + (OFF.bySeat.has(me) ? " seat offer" : "") + (sel.picks.some(i => isSeatPick(i, me)) ? " seat picked" : "") + (v.battlefield.some(q => q.attacking === me) ? " attacked" : ""),
@@ -542,7 +545,7 @@ function promptBar(p) {
       ask = "Put " + p.min + " card" + (p.min === 1 ? "" : "s") + " from your hand on the bottom of your library";
       hint = "Click cards in your hand."; btns = [confirmBtn(p, "Put on the bottom")]; break;
     case "DiscardRequest":
-      ask = "Discard " + p.min + " card" + (p.min === 1 ? "" : "s"); hint = "Click cards in your hand."; btns = [confirmBtn(p, "Discard")]; break;
+      ask = "Discard " + p.min + " card" + (p.min === 1 ? "" : "s"); hint = (p.reason ? p.reason + " " : "") + "Click cards in your hand."; btns = [confirmBtn(p, "Discard")]; break;
     case "PriorityActionRequest": {
       ask = v.activePlayer === v.you.seat ? "Your move" : "You may respond";
       const n = p.options.filter(o => o.action !== "Pass").length;
@@ -567,7 +570,7 @@ function promptBar(p) {
       break;
     }
     case "ManaPaymentRequest":
-      ask = "Pay " + p.cost + " for " + nameOf(p.def); btns = [btn(p.options[0].label, () => answer([0]), "primary")]; break;
+      ask = "Pay " + p.cost + " for " + nameOf(p.def); btns = p.options.map(o => btn(o.label, () => answer([o.i]), o.i === 0 ? "primary" : "")); break;
     case "ManaSourcesRequest": {
       const what = p.def ? nameOf(p.def) : p.source ? objName(p.source.oid) : "it";
       ask = "Pay " + p.cost + " for " + what + ": your pool has " + p.poolText + ". Tap mana:";
@@ -592,7 +595,7 @@ function promptBar(p) {
       ask = "As " + nameOf(p.def) + " enters"; hint = p.description || "";
       btns = p.options.map(o => cardBtn(o.def, optionText(p, o), () => answer([o.i]))); break;
     case "OptionalEffectRequest":
-      ask = p.description || "Use this optional effect?"; btns = [btn("Yes", () => answer([0]), "primary"), btn("No", () => answer([1]))]; break;
+      ask = (p.description || "Use this optional effect?") + (p.forPlayer !== undefined ? " (against " + seatName(p.forPlayer) + ")" : ""); btns = [btn("Yes", () => answer([0]), "primary"), btn("No", () => answer([1]))]; break;
     case "CommanderZoneChoiceRequest":
       ask = "Move " + objName(p.commander.oid) + " to the command zone?"; hint = p.description || "";
       btns = [btn("Yes, command zone", () => answer([0]), "primary"), btn("No", () => answer([1]))]; break;
@@ -600,6 +603,31 @@ function promptBar(p) {
       ask = p.heading;
       hint = p.purpose ? cap(p.purpose) + "." : "";
       btns = [searchBtn(p)].concat(listButtons(p)); break;
+    case "ScryRequest":
+      ask = p.sentence || "Scry: choose what stays on top";
+      hint = "Top of your library first. Choose Top or Bottom for each card, then press Done.";
+      btns = p.options.map(o => {
+        const down = sel.picks.includes(o.i);
+        const set = bottom => { sel.picks = sel.picks.filter(x => x !== o.i); if (bottom) sel.picks.push(o.i); render(); };
+        return el("span", { class: "scry" }, cardBtn(o.def, optionText(p, o), () => showDetail(o.def)),
+          btn("Top", () => set(false), down ? "" : "picked"), btn("Bottom", () => set(true), down ? "picked" : ""));
+      }).concat([btn("Done", () => answer(sel.picks.slice()), "primary")]);
+      break;
+    case "ChooseSourceRequest":
+    case "ChooseObjectsRequest":
+      ask = p.sentence || "Choose " + (p.max === 1 ? "one" : p.max);
+      hint = "Click the highlighted cards or the buttons.";
+      btns = [confirmBtn(p, "Confirm")].concat(listButtons(p)); break;
+    case "AttackCostRequest":
+      ask = "Pay " + p.cost + " to attack: your pool has " + p.poolText + ". Tap mana:";
+      hint = sel.picks.length ? "Using: " + sel.picks.map(i => sourceText(p, p.options[i])).join(", ") + ". Press “Pay”."
+        : "Click the glowing sources, then “Pay”, or press “Tap for me”. “Back” lets you declare attackers again.";
+      btns = [btn("Tap for me", () => answer(p.suggested.slice()), "primary"),
+        btn("Pay" + (sel.picks.length ? " (" + sel.picks.length + ")" : ""), () => answer(sel.picks.slice()), "", !sel.picks.length)]
+        .concat(p.options.filter(o => !findObj(o.oid)).map(o => el("button", { class: "btn" + (sel.picks.includes(o.i) ? " picked" : ""), on: { click: () => toggleSource(o.i) } }, sourceText(p, o))));
+      // 107.4f: a Phyrexian half may be paid with 2 life instead of mana.
+      if (p.phyrexian) btns.push(btn("Pay, with 2 life for each Phyrexian symbol", () => answer(sel.picks.slice(), [[1]])));
+      break;
     case "DeclareAttackersRequest": {
       ask = "Declare attackers";
       hint = sel.armed !== null ? "Now click the player " + objName(p.options[sel.armed].oid) + " attacks." : "Click a glowing creature, then the player it attacks. Click it again to take it back.";
@@ -615,6 +643,10 @@ function promptBar(p) {
       const list = sel.pairs.map(([i, k]) => objName(p.options[i].oid) + " blocks " + objName(p.options[i].attackers[k].oid));
       if (list.length) hint += " Blocking: " + list.join("; ") + ".";
       btns = [btn(sel.pairs.length ? "Block" : "No blocks", () => answer([], sel.pairs), "primary")];
+      if (p.mustObey) {
+        hint += " A card requires blocks here (at least " + p.mustObey + ").";
+        btns.push(btn("Use the required blocks", () => answer([], p.suggested)));
+      }
       break;
     }
     case "TriggerOrderRequest":
@@ -772,6 +804,15 @@ async function concede() {
   try { await post("/api/concede"); await load(); } finally { busy = false; }
 }
 
+// UI-3: stops the program. The page stays; there is nothing more it can do.
+async function quit() {
+  if (S.game && !S.game.end && !confirm("Quit now? The game in progress is not saved.")) return;
+  try { await post("/api/quit"); } catch (e) { /* the program may stop before the answer arrives */ }
+  S = null;
+  app.replaceChildren(el("div", { class: "start" }, el("h1", {}, "The game has stopped."), el("p", { class: "lede" }, "You can close this window.")));
+  window.close();
+}
+
 // Which build is running (the user's ask, 2026-12-10: a way to see that an update reached the PC).
 function buildText() { return "version " + S.play + " (engine " + S.engine + ")"; }
 
@@ -786,6 +827,7 @@ function renderStart() {
     el("div", { class: "seedrow" }, el("label", { for: "seed" }, "Seed"), seedInput,
       el("button", { class: "btn quiet", on: { click: () => { chosenSeed += 1; renderStart(); } } }, "New seed")),
     el("button", { class: "btn primary", on: { click: start } }, "Start the game"),
+    el("button", { class: "btn quiet", on: { click: quit } }, "Quit"),
     el("p", { class: "meta build" }, buildText())));
 }
 async function start() {

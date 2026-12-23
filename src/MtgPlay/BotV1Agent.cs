@@ -14,7 +14,7 @@ namespace MtgPlay;
 public sealed class BotV1Agent : IAgent, ICoverageReporter
 {
     public const string AgentName = "bot-v1";
-    public const string AgentVersion = "1.1.0";
+    public const string AgentVersion = "1.2.0";
     public string Name => AgentName;
     public string Version => AgentVersion;
     public string? Profile => _core.Profile.Id;
@@ -134,6 +134,21 @@ public sealed partial class BotV1Core
                 return new BottomCardsResponse(id, p, BottomOrder(r.HandCardIds, r.CountToBottom).ToImmutableArray());
             case PriorityActionRequest r:
                 return Priority(r);
+            // 1.2.0 (ruling ENGINE-2026-12-19-e6dc897-review, "Next ruling" 3).
+            case ScryRequest r:
+                return Scry(r);
+            case AttackCostRequest r:
+                return new AttackCostResponse(id, p, r.Suggested);
+            case ChooseSourceRequest r:
+                return new ChooseSourceResponse(id, p, r.Options[0]);
+            case ChooseObjectsRequest r:
+                return new ChooseObjectsResponse(id, p, r.Options.Take(r.Count).ToImmutableArray());
+            case TargetSelectionRequest r when !OneTargetFits(r.Min, r.Max):
+                return new TargetSelectionResponse(id, p, FirstTargets(r.Options, r.Min));
+            case AbilityTargetsRequest r when !OneTargetFits(r.Min, r.Max):
+                return new AbilityTargetsResponse(id, p, FirstTargets(r.Options, r.Min));
+            case DeclareBlockersRequest r when r.MustObey > 0 && r.Suggested != null:
+                return new DeclareBlockersResponse(id, p, r.Suggested.Value);
             case TargetSelectionRequest r:
                 return new TargetSelectionResponse(id, p, ImmutableArray.Create(CastTarget(r)));
             case AbilityTargetsRequest r:
@@ -171,12 +186,43 @@ public sealed partial class BotV1Core
             case OptionalEffectRequest r:
                 return new OptionalEffectResponse(id, p, OptionalAnswer(r));
             case DeclareAttackersRequest r:
-                return Attack(r);
+                {
+                var chosen = Attack(r);
+                return chosen is DeclareAttackersResponse d
+                    ? d with { Assignments = AttackCosts.Affordable(r, d.Assignments, a => _preview.PreviewCombat(AttackCosts.Proposal(r.PlayerIndex, a)).Legal) }
+                    : chosen;
+            }
             case DeclareBlockersRequest r:
                 return Block(r);
             default:
                 throw new UnknownRequestKind(request.Kind ?? request.GetType().Name);
         }
+    }
+
+    // bot v1 never reads its stream (§9.21): where no rule picks, it takes the first options in the engine's order.
+    private static ImmutableArray<Target> FirstTargets(ImmutableArray<TargetOption> options, int? min) =>
+        options.Take(min ?? 1).Select(o => new Target(o.Type, o.Id)).ToImmutableArray();
+
+    private static bool OneTargetFits(int? min, int? max) => (min ?? 1) <= 1 && (max ?? 1) >= 1;
+
+    /// <summary>
+    /// 701.22a, ruling ENGINE-2026-12-19-e6dc897-review: keep a land while lands on the battlefield and in hand are
+    /// fewer than 5; keep a nonland whose mana value is at most the lands on the battlefield + 1; bottom the rest.
+    /// Kept (and bottomed) cards stay in library order.
+    /// </summary>
+    private ScryResponse Scry(ScryRequest r)
+    {
+        int onBoard = _view.Battlefield.Count(b => b.Controller == _seat && IsLand(b));
+        int inHand = _view.Self.Hand.Count(h => IsLandCard(h.DefinitionId));
+        var top = ImmutableArray.CreateBuilder<int>();
+        var bottom = ImmutableArray.CreateBuilder<int>();
+        for (int i = 0; i < r.Cards.Length; i++)
+        {
+            string def = r.CardDefinitions[i];
+            bool keep = IsLandCard(def) ? onBoard + inHand < 5 : ManaValue(def) <= onBoard + 1;
+            (keep ? top : bottom).Add(r.Cards[i]);
+        }
+        return new ScryResponse(r.RequestId, r.PlayerIndex, top.ToImmutable(), bottom.ToImmutable());
     }
 
     // ---------------------------------------------------------------- facts and values (§3b)

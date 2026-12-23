@@ -4,21 +4,20 @@
 Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/handoff-archive.md` (history; read a block only when a line here points at it).
 
 ## State <!-- budget 2000 -->
-- **Version:** play 0.2.3. **Code head:** `4f58110` on `claude/project-thread-dic2ci` (the open PR); `main` `a395c79`
-  = play 0.2.2 (bot v1.1, milestone 2 met).
-- **Current ruling:** `rulings/PLAY-2026-12-17-finish-line-opened.md` (done; stop for review), with the state rules
-  `PLAY-2026-12-17-credit-rules.md`. No Windows zip since 0.1.11
-  (user, 2026-12-17: wait for a larger update).
-- **Engine pin:** 0.3.41, `PlayerApi` 1.5.0 (combat preview; `engine/0.3.41/PLAYER_API.md`).
-  **Decks pin:** compiler `cfe9a2f` (`decks/`): dain, frodo, slow_samurai, vrondiss.
-- **Agents:** random-1 1.2.0, random-2 1.2.0, human (version = play version), **bot-v1 1.1.0** with profile
-  `default@1.1.0` (combat through the engine's previews; `docs/BOT_V1.md` §10-§12).
-- **Seeds:** practice 2000-2999 (free); judging 5000-5999 used up (this PR's open re-ran it: 784 again, same per deck);
-  old 0-999. CI runs the finish line only on `workflow_dispatch` (names its first seed) or a PR's `opened`. Every ruling
-  that changes the bot names a fresh judging range and sets it as the PR default in that change.
+- **Version:** play 0.3.0 (P6), in its open PR from `claude/project-thread-9e6wdz`, code head `b801acd`; waits for
+  review. `main` `ec03bd5` = play 0.2.3.
+- **Current ruling:** `rulings/PLAY-2026-12-23-p6-repin-0.3.52.md`. No Windows zip since 0.1.11 (user, 2026-12-17:
+  wait for a larger update).
+- **Engine pin:** 0.3.52, `PlayerApi` 1.9.0 (`engine/0.3.52/PLAYER_API.md`).
+  **Decks pin:** compiler `6932ea9` (`decks/`): dain, frodo, slow_samurai, vrondiss.
+- **Agents:** random-1 and random-2 1.3.0, human (version = play version), **bot-v1 1.2.0** with profile
+  `default@1.2.0` (`docs/BOT_V1.md` §13).
+- **Seeds:** practice 2000-2999 (free); judging **6000-6999** run once on this PR's open; 5000-5999 and 0-999 used.
+  CI runs the finish line only on `workflow_dispatch` or a PR's `opened`. Every ruling that changes the bot names a
+  fresh judging range and sets it as the PR default in that change.
 - **User decision (2026-12-05):** bot v1 mulligan keeps 7 with 2-6 lands and a spell while the decks are stand-in heavy.
 - **Record schema:** play-record/2, summary play-summary/4, join play-join/1 (`docs/RECORD.md`); goldens in `tests/golden/`.
-- **Last CI:** in `reports/2026-12-17-4f58110.md`.
+- **Last local evidence:** `reports/2026-12-23-b801acd.md`.
 - Interface, way of working, caps, workflows and toolchain notes: archive block "2026-12-17, from 5860fb9".
 
 ## Open items <!-- budget 5500 -->
@@ -73,5 +72,7 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
   stays until the user rules on it.
 
 ## Next <!-- budget 1200 -->
-- Review of this PR (finish line on open only, state-budget re-vendor). Milestone 3 waits for the user's go.
-- After that, as ruled: UI-3 (O-14), the random-2 minor (O-8), Windows zip with the next larger update.
+- **P6 review:** win rate and slow-game share come from the CI finish-line run on the PR (bar 70%; under it is a
+  finding, not a retune).
+- UI-3 (own window, no terminal, Quit) is untested on real Windows.
+- `§2.7 menus, live` takes about 10 minutes alone: a test to make cheaper in a later slice.

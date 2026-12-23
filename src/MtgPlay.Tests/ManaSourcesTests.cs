@@ -206,6 +206,7 @@ public static partial class Program
         public bool Answer(int rid, int[] pick, int[][]? pairs = null) =>
             _ui.Post("/api/answer", new { requestId = rid, pick, pairs = pairs ?? Array.Empty<int[]>() }).GetProperty("ok").GetBoolean();
         public string? LastRecordLine => _ui.Server.LastRecordLine;
+        public bool Stopped(TimeSpan t) => _ui.Server.WaitForShutdownAsync().Wait(t);
         public int PlayOut() => Program.PlayOut(_ui);
         public void Dispose() => _ui.Dispose();
     }

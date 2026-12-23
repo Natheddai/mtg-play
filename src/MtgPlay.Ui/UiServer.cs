@@ -96,6 +96,12 @@ public sealed class UiServer : IAsyncDisposable
         app.MapPost("/api/new", async (HttpRequest rq) => Json(NewGame(await ReadBody(rq))));
         app.MapPost("/api/answer", async (HttpRequest rq) => Json(AnswerReq(await ReadBody(rq))));
         app.MapPost("/api/concede", () => Json(Concede()));
+        // UI-3: the Quit button. The answer goes out first, then the program stops.
+        app.MapPost("/api/quit", (HttpContext ctx) =>
+        {
+            ctx.Response.OnCompleted(() => { app.Lifetime.StopApplication(); return Task.CompletedTask; });
+            return Json("{\"ok\":true}");
+        });
 
         await app.StartAsync();
         _app = app;

@@ -425,3 +425,17 @@ games): bot v1 707 → **764** (76.4%); dain 178 → 190, frodo 224 → 226, slo
 Each rule's share, Vrondiss seat (250 practice games, local, the rule taken out): without R2 138, without R1 and R3 132
 (R1 leans on R3, which changes every keep-home check, so the two were taken out together).
 
+## 13. 1.2.0 (P6: engine 0.3.52, decks 6932ea9)
+
+Rulings: `rulings/ENGINE-2026-12-19-e6dc897-review.md` and `rulings/PLAY-2026-12-23-p6-repin-0.3.52.md`. Profile
+`default@1.2.0`. No new decision rule beyond the ruled ones:
+
+- **Scry (CR 701.22a):** each card judged alone against the board when asked. Keep a land while lands on the battlefield
+  plus in hand are fewer than 5; keep a nonland if its mana value is at most lands on the battlefield + 1; bottom the
+  rest. Kept and bottomed cards stay in library order.
+- **Attack cost, block requirements:** the request's suggested answer. A costed attack the seat can't pay is found with
+  `PreviewCombat` and those attackers are dropped, last first (`AttackCosts.cs`, CR 508.1h).
+- **Choose source, choose objects, targets with `Min` above 1 or `Max` 0:** the first options in the engine's order
+  (bot v1 never reads its seeded stream, §9 test 21).
+- **Profile rows:** the new deck cards got roles by the rules of §3 (`profiles/default.json`). `cloudshift` and `rile`
+  are `protect`, so the bot never casts them in its own turn's plan.

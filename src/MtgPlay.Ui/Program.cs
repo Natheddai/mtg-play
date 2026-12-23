@@ -1,12 +1,15 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 
 namespace MtgPlay.Ui;
 
 /// <summary>
 /// `dotnet run --project src/MtgPlay.Ui -c Release [-- --port 5170] [--no-browser]`: serves the human seat's page on
-/// http://127.0.0.1:&lt;port&gt; only, prints the address and opens the default browser.
+/// http://127.0.0.1:&lt;port&gt; only and prints the address. UI-3 (one-click start, ruling PLAY-2026-12-23 §6): the page
+/// opens in its own window (Microsoft Edge's app mode on Windows, else the default browser), the Quit button stops the
+/// program, and starting it a second time opens the running game.
 /// </summary>
 public static class Program
 {
@@ -43,14 +46,16 @@ public static class Program
         try { await server.StartAsync(); }
         catch (IOException e)
         {
-            Console.Error.WriteLine($"could not listen on 127.0.0.1:{port} ({e.Message}). Is it already running? Try --port {port + 1}.");
+            string url = "http://127.0.0.1:" + port.ToString(CultureInfo.InvariantCulture);
+            if (await IsRunningGame(url)) { if (browser && HasDesktop()) Open(url); return 0; }
+            Fail($"could not listen on 127.0.0.1:{port} ({e.Message}). Another program uses the port; try --port {port + 1}.");
             return 1;
         }
-        Console.WriteLine($"MTG play version {PlayVersion.Current} (engine {MtgEngine.EngineVersion.Current}): open {server.Url} in your browser. Close this window to stop.");
+        Console.WriteLine($"MTG play version {PlayVersion.Current} (engine {MtgEngine.EngineVersion.Current}): open {server.Url} in your browser. Press Quit on the page to stop.");
         Console.WriteLine($"Finished games are written to {o.RecordsPath}");
-        if (browser && HasDesktop()) OpenBrowser(server.Url);
+        if (browser && HasDesktop()) Open(server.Url);
 
-        await server.WaitForShutdownAsync();   // Ctrl+C or closing the window
+        await server.WaitForShutdownAsync();   // the Quit button or Ctrl+C
         return 0;
     }
 
@@ -71,6 +76,75 @@ public static class Program
         return !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")) ||
                !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"));
     }
+
+    /// <summary>True when the program listening at <paramref name="url"/> is this game (its state names a play version
+    /// and an engine).</summary>
+    public static async Task<bool> IsRunningGame(string url)
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+        try
+        {
+            using var doc = JsonDocument.Parse(await http.GetStringAsync(url + "/api/state"));
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("play", out _) && doc.RootElement.TryGetProperty("engine", out _);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException) { return false; }
+    }
+
+    private static void Open(string url)
+    {
+        if (!OpenWindow(url)) OpenBrowser(url);
+    }
+
+    /// <summary>The page as its own window: Edge's app mode, when Edge is installed (Windows).</summary>
+    private static bool OpenWindow(string url)
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        string? edge = new[] { "ProgramFiles(x86)", "ProgramFiles", "LocalAppData" }
+            .Select(Environment.GetEnvironmentVariable).Where(d => !string.IsNullOrEmpty(d))
+            .Select(d => Path.Combine(d!, "Microsoft", "Edge", "Application", "msedge.exe"))
+            .FirstOrDefault(File.Exists);
+        if (edge == null) return false;
+        var start = new ProcessStartInfo(edge) { UseShellExecute = false };
+        start.ArgumentList.Add("--app=" + url);
+        try { return Process.Start(start) != null; }
+        catch (Exception e) { Console.WriteLine($"(could not open the window: {e.Message})"); return false; }
+    }
+
+    /// <summary>The published Windows program has no console, so a failure is also shown in a message box.</summary>
+    private static void Fail(string text)
+    {
+        Console.Error.WriteLine(text);
+        if (!OperatingSystem.IsWindows()) return;
+        nint handle = GetStdHandle(StdErrorHandle);
+        uint type = handle is 0 or -1 ? FileTypeUnknown : GetFileType(handle);
+        if (ShowErrorBox(Console.IsErrorRedirected, type)) Message(text);
+    }
+
+    /// <summary>
+    /// Whether nobody would otherwise see the error. .NET reports <see cref="Console.IsErrorRedirected"/> true both for
+    /// real redirection (a file, a pipe, NUL) and when there is no stream at all, as for a double-clicked program; only
+    /// the latter has Win32 file type "unknown".
+    /// </summary>
+    public static bool ShowErrorBox(bool errorRedirected, uint errorFileType) =>
+        !errorRedirected || errorFileType == FileTypeUnknown;
+
+    private const int StdErrorHandle = -12;
+    private const uint FileTypeUnknown = 0;
+
+    [DllImport("kernel32.dll")]
+    private static extern nint GetStdHandle(int which);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetFileType(nint handle);
+
+    private static void Message(string text)
+    {
+        if (OperatingSystem.IsWindows()) MessageBoxW(IntPtr.Zero, text, "MTG play", 0);
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int MessageBoxW(IntPtr window, string text, string caption, uint type);
 
     private static void OpenBrowser(string url)
     {

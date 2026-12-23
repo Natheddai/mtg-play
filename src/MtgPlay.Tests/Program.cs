@@ -94,6 +94,7 @@ public static partial class Program
         ManaSourcesTests();
         EquipAttachTests();
         TriggerTargetTests();
+        P6Tests();
 
         Console.WriteLine($"RESULT: {_pass} passed, {_fail} failed");
         return _fail == 0 ? 0 : 1;
@@ -195,10 +196,10 @@ public static partial class Program
     {
         var expected = new Dictionary<string, (int standIns, string[] basics)>
         {
-            ["dain"] = (39, new[] { "plains", "mountain" }),      // colorIdentity W,R; decks cfe9a2f (card batch 3): 8 more in
-            ["frodo"] = (43, new[] { "plains" }),                 // cfe9a2f: 1 more in
-            ["slow_samurai"] = (46, new[] { "plains" }),          // cfe9a2f: 2 more in
-            ["vrondiss"] = (47, new[] { "mountain", "forest" }),  // colorIdentity R,G; cfe9a2f: 4 more in
+            ["dain"] = (33, new[] { "plains", "mountain" }),      // colorIdentity W,R; decks 6932ea9: 46 of 79 supported
+            ["frodo"] = (26, new[] { "plains" }),                 // 6932ea9: 50 of 76
+            ["slow_samurai"] = (36, new[] { "plains" }),           // 6932ea9: 37 of 73
+            ["vrondiss"] = (29, new[] { "mountain", "forest" }),  // colorIdentity R,G; 6932ea9: 48 of 77
         };
         foreach (var (name, (count, basics)) in expected)
         {

@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       base_seed:
-        description: "first game seed of the finish-line run (pull requests use 5000, the judging seeds of ruling PLAY-2026-12-17-bot-v1-vrondiss; practice 2000, old 0)"
+        description: "first game seed of the finish-line run (pull requests use 6000, the judging seeds of ruling PLAY-2026-12-23-p6-repin-0.3.52; used up: 5000, practice 2000, old 0)"
         required: true
 
 permissions:
@@ -76,8 +76,8 @@ jobs:
           cp -r decks out/ui/decks
           printf '%s\r\n' \
             '1. Install Microsoft'"'"'s free "ASP.NET Core Runtime 10.0" (x64, the Windows "Hosting Bundle" or "x64" installer) once, from https://dotnet.microsoft.com/download/dotnet/10.0' \
-            '2. Double-click MtgPlay.Ui.exe: a small black window opens and your browser shows the game (or open http://127.0.0.1:5170).' \
-            '3. To stop, close the black window. Finished games are saved in the out folder next to MtgPlay.Ui.exe.' > out/ui/START.txt
+            '2. Double-click MtgPlay.Ui.exe: the game opens in its own window (the address is http://127.0.0.1:5170).' \
+            '3. To stop, press Quit on the page (closing the window alone leaves it running). Finished games are saved in the out folder next to MtgPlay.Ui.exe.' > out/ui/START.txt
           ls out/ui
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: runner.os == 'Windows'
@@ -108,7 +108,7 @@ jobs:
           cmp runs/run-Linux/treasure-page.jsonl runs/run-Windows/treasure-page.jsonl
           echo "identical"
 
-  # Ruling PLAY-2026-12-17-bot-v1-vrondiss §1/§4: pull requests judge on seeds 5000-5999 (BASE below); a manual run
+  # Ruling PLAY-2026-12-23-p6-repin-0.3.52 §5: pull requests judge on seeds 6000-6999 (BASE below); a manual run
   # names its first seed (practice 2000, old finish line 0). The shards don't wait for the suite.
   # Ruling PLAY-2026-12-17-bot-v1-step2b §3, the finish line: bot-v1 against three random-2, 1,000 games, the bot
   # rotated through the four deck seats by seed (250 each), 60 turns per player. Cut into eight seed ranges of 125
@@ -134,7 +134,7 @@ jobs:
         run: dotnet build src/MtgPlay.Cli -c Release
       - name: games BASE+${{ matrix.shard }}*125 to BASE+${{ matrix.shard }}*125+124
         env:
-          BASE: ${{ github.event.inputs.base_seed || '5000' }}
+          BASE: ${{ github.event.inputs.base_seed || '6000' }}
         run: |
           seed=$(( BASE + ${{ matrix.shard }} * 125 ))
           echo "first seed $seed"
@@ -163,7 +163,7 @@ jobs:
           path: shards
       - name: join the eight shards; win rate with 95% Wilson range, overall and per deck (bar 70%)
         env:
-          BASE: ${{ github.event.inputs.base_seed || '5000' }}
+          BASE: ${{ github.event.inputs.base_seed || '6000' }}
         run: |
           dotnet build src/MtgPlay.Cli -c Release
           dotnet run --project src/MtgPlay.Cli -c Release --no-build -- join --out out/finish/records.jsonl --summary out/finish/summary.json shards/*/summary.json
