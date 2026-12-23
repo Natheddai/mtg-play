@@ -17,7 +17,7 @@ public static partial class Program
 {
     /// <summary>SHA-256 of profiles/default.json as committed for default@1.2.0 (test 22; 1.0.1 added the two Metzali rows,
     /// decks cfe9a2f; 1.1.0 changes only the version, for bot v1.1's rules R1 and R2).</summary>
-    public const string DefaultProfileSha256 = "8d1a101e78d3810f65df2f099dbc0b8a4c94dd7b713cc48c9a5adf239a179cfe";
+    public const string DefaultProfileSha256 = "59f150008f15a9dd0ef5c8e6f2eed2f275b15133d6b689a07bb5ccb64a11c894";
     private const int BotGamesPerSeat = 6;
 
     private static void BotV1Tests()

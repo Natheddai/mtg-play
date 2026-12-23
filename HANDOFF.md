@@ -4,7 +4,7 @@
 Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/handoff-archive.md` (history; read a block only when a line here points at it).
 
 ## State <!-- budget 2000 -->
-- **IN PROGRESS (2026-12-23), P6, `rulings/PLAY-2026-12-23-p6-repin-0.3.52.md`:** re-pin, new requests, scry, UI-3 coded on `claude/project-thread-9e6wdz`. Left: tests, goldens, ci.yml seeds 6000, docs, report, PR.
+- **IN PROGRESS, P6** (`rulings/PLAY-2026-12-23-p6-repin-0.3.52.md`), branch `claude/project-thread-9e6wdz`, no PR yet. Code and tests in; what is left is in "Next".
 - **Version:** play 0.2.3. **Code head:** `4f58110` on `claude/project-thread-dic2ci` (the open PR); `main` `a395c79`
   = play 0.2.2 (bot v1.1, milestone 2 met).
 - **Current ruling:** `rulings/PLAY-2026-12-17-finish-line-opened.md` (done; stop for review), with the state rules
@@ -74,5 +74,13 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
   stays until the user rules on it.
 
 ## Next <!-- budget 1200 -->
-- Review of this PR (finish line on open only, state-budget re-vendor). Milestone 3 waits for the user's go.
-- After that, as ruled: UI-3 (O-14), the random-2 minor (O-8), Windows zip with the next larger update.
+- **P6 left to do:** (1) `§2.7 menus, live` (30 random-2 games) ran past 560 s on a busy machine: let CI judge it, or
+  time it alone. (2) Practice run, seeds 2000+, bot-v1 vs 3 random-2: no agent error before the PR opens (judging
+  seeds 6000 run once, on open); take 2-3 whole-game summaries from it. (3) `docs/BOT_V1.md` (1.2.0: scry, profile
+  `default@1.2.0` rows), `README.md` (Quit, own window), report, this file. (4) Open the PR; win rate and slow-game
+  share come from the CI finish-line run.
+- **Deviations to report:** bot-v1 never reads its stream, so its source / chosen objects / Min targets are first
+  in engine order, not seeded. Unaffordable attack taxes: agents ask `PreviewCombat` and drop costed attackers
+  (`AttackCosts.cs`). UI-3 window is untested on real Windows. `cloudshift`, `rile` are `protect` (never cast).
+- **Tests:** full run on the first re-pin had 12 failures, each then fixed and re-run alone except `§2.7 menus, live`
+  and `bot-v1 v1.1` after the last profile rows. 11 new tests in `P6Tests.cs` pass. Page-game seed is now 14.
