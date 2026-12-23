@@ -115,8 +115,28 @@ public static class Program
     private static void Fail(string text)
     {
         Console.Error.WriteLine(text);
-        if (OperatingSystem.IsWindows() && !Console.IsErrorRedirected) Message(text);
+        if (!OperatingSystem.IsWindows()) return;
+        nint handle = GetStdHandle(StdErrorHandle);
+        uint type = handle is 0 or -1 ? FileTypeUnknown : GetFileType(handle);
+        if (ShowErrorBox(Console.IsErrorRedirected, type)) Message(text);
     }
+
+    /// <summary>
+    /// Whether nobody would otherwise see the error. .NET reports <see cref="Console.IsErrorRedirected"/> true both for
+    /// real redirection (a file, a pipe, NUL) and when there is no stream at all, as for a double-clicked program; only
+    /// the latter has Win32 file type "unknown".
+    /// </summary>
+    public static bool ShowErrorBox(bool errorRedirected, uint errorFileType) =>
+        !errorRedirected || errorFileType == FileTypeUnknown;
+
+    private const int StdErrorHandle = -12;
+    private const uint FileTypeUnknown = 0;
+
+    [DllImport("kernel32.dll")]
+    private static extern nint GetStdHandle(int which);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetFileType(nint handle);
 
     private static void Message(string text)
     {

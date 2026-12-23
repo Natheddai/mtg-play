@@ -22,6 +22,7 @@ public static partial class Program
         Test("P6 required blocks: agents give the suggested declaration, the page offers it", P6MustObey);
         Test("P6 Phyrexian mana on the page: pay with mana or with 2 life (107.4f)", P6Phyrexian);
         Test("P6 page: a sacrifice cost names the permanent, a discard says why, a second start finds the game, Quit stops it", P6PageRest);
+        Test("P6 start failure: the error box shows with a console or with no stream, not when output is redirected", P6ErrorBox);
     }
 
     private static JsonElement P6Prompt(DecisionRequest r, PlayerView v)
@@ -222,6 +223,16 @@ public static partial class Program
         Assert(P6Answer<ManaPaymentResponse>(r, new[] { 0 }).HybridAs == null, "auto");
         Assert(P6Answer<ManaPaymentResponse>(r, new[] { 1 }).HybridAs!.Value.SequenceEqual(new[] { "W" }), "mana");
         Assert(P6Answer<ManaPaymentResponse>(r, new[] { 2 }).HybridAs!.Value.SequenceEqual(new[] { "P" }), "life");
+    }
+
+    private static void P6ErrorBox()
+    {
+        const uint unknown = 0, disk = 1, character = 2, pipe = 3;
+        Assert(MtgPlay.Ui.Program.ShowErrorBox(false, character), "a console: box, as before");
+        Assert(MtgPlay.Ui.Program.ShowErrorBox(true, unknown), "double-clicked, no stream: box");
+        Assert(!MtgPlay.Ui.Program.ShowErrorBox(true, disk), "redirected to a file (START.bat): no box");
+        Assert(!MtgPlay.Ui.Program.ShowErrorBox(true, pipe), "piped (CI): no box");
+        Assert(!MtgPlay.Ui.Program.ShowErrorBox(true, character), "redirected to NUL: no box");
     }
 
     private static void P6PageRest()
