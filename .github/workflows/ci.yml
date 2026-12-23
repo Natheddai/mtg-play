@@ -77,7 +77,7 @@ jobs:
           printf '%s\r\n' \
             '1. Install Microsoft'"'"'s free "ASP.NET Core Runtime 10.0" (x64, the Windows "Hosting Bundle" or "x64" installer) once, from https://dotnet.microsoft.com/download/dotnet/10.0' \
             '2. Double-click MtgPlay.Ui.exe: the game opens in its own window (the address is http://127.0.0.1:5170).' \
-            '3. To stop, close that window. Finished games are saved in the out folder next to MtgPlay.Ui.exe.' > out/ui/START.txt
+            '3. To stop, press Quit on the page (closing the window alone leaves it running). Finished games are saved in the out folder next to MtgPlay.Ui.exe.' > out/ui/START.txt
           ls out/ui
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: runner.os == 'Windows'

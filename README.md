@@ -11,5 +11,7 @@ dotnet run --project src/MtgPlay.Ui -c Release                 # play seat 0 you
 ```
 
 On Windows without the SDK: download the `mtg-play-ui-windows` artifact of a green CI run, install Microsoft's "ASP.NET Core
-Runtime 10.0" (x64) once, and double-click `MtgPlay.Ui.exe` (see its `START.txt`). Finished games are appended
-to `out/human-games.jsonl` (play-record/2, agent `human`).
+Runtime 10.0" (x64) once, and double-click `MtgPlay.Ui.exe` (see its `START.txt`). No terminal window opens; the page
+opens in its own window (Microsoft Edge's app mode, else your default browser). The page's Quit button stops the
+program, and double-clicking again while it runs opens the running game. Finished games are appended to
+`out/human-games.jsonl` (play-record/2, agent `human`).
