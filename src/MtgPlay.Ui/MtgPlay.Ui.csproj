@@ -2,7 +2,8 @@
   <!-- P7 (ruling PLAY-2026-12-05-human-seat-interface): the Web SDK and its shared framework Microsoft.AspNetCore.App
        ship inside the .NET SDK; no package is referenced, nuget.config stays cleared. -->
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <!-- UI-3: no console window when the Windows program is double-clicked (same as Exe elsewhere). -->
+    <OutputType>WinExe</OutputType>
     <RootNamespace>MtgPlay.Ui</RootNamespace>
     <!-- The page is served from embedded resources (below), not from a wwwroot folder on disk. -->
     <EnableDefaultContentItems>false</EnableDefaultContentItems>

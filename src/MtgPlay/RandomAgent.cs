@@ -51,6 +51,36 @@ public abstract class RandomTable : IAgent
             case PriorityActionRequest r:
                 return Priority(r, ctx);
 
+            // Play 0.3.0 (ruling ENGINE-2026-12-19-e6dc897-review, "Next ruling" 3): the requests of PlayerApi 1.6.0-1.9.0.
+            case ScryRequest r:
+            {
+                // 701.22a. Draws: one Chance(50) per card, top card first; both piles keep library order.
+                var top = ImmutableArray.CreateBuilder<int>();
+                var bottom = ImmutableArray.CreateBuilder<int>();
+                foreach (var c in r.Cards) (rng.Chance(50) ? top : bottom).Add(c);
+                return new ScryResponse(id, p, top.ToImmutable(), bottom.ToImmutable());
+            }
+
+            case AttackCostRequest r:
+                // 508.1h-j: no draws, the engine's plan.
+                return new AttackCostResponse(id, p, r.Suggested);
+
+            case ChooseSourceRequest r:
+                return new ChooseSourceResponse(id, p, r.Options[rng.NextInt(r.Options.Length)]);
+
+            case ChooseObjectsRequest r:
+                return new ChooseObjectsResponse(id, p, rng.Subset(r.Options, r.Count).ToImmutableArray());
+
+            case TargetSelectionRequest r when r.Min != null || r.Max != null:
+                return new TargetSelectionResponse(id, p, PickTargets(r.Options, r.Min, r.Max, rng));
+
+            case AbilityTargetsRequest r when r.Min != null || r.Max != null:
+                return new AbilityTargetsResponse(id, p, PickTargets(r.Options, r.Min, r.Max, rng));
+
+            case DeclareBlockersRequest r when r.MustObey > 0 && r.Suggested != null:
+                // 509.1c: no draws, the engine's declaration that obeys the requirements.
+                return new DeclareBlockersResponse(id, p, r.Suggested.Value);
+
             case TargetSelectionRequest r:
                 // Draws: one NextInt over the options, or over those without a ward cost when the request lists both
                 // (1.2.0, ruling PLAY-2026-12-12-repin-0.3.39 §6 item 4).
@@ -170,6 +200,15 @@ public abstract class RandomTable : IAgent
     /// <summary>How many answers a mana choice lists: its colours, or its combinations when it lists no colour.</summary>
     public static int ChoiceCount(ManaChoiceRequest r) =>
         r.Options.IsDefaultOrEmpty && r.Combinations is { IsDefault: false } c ? c.Length : r.Options.Length;
+
+    /// <summary>A target count between Min and Max (601.2c): draws NextInt for the count, then Subset.</summary>
+    internal static ImmutableArray<Target> PickTargets(ImmutableArray<TargetOption> options, int? min, int? max, SplitMix64 rng)
+    {
+        int hi = Math.Min(max ?? min ?? 1, options.Length);
+        int lo = Math.Min(min ?? 1, hi);
+        int k = lo + rng.NextInt(hi - lo + 1);
+        return rng.Subset(options, k).Select(o => new Target(o.Type, o.Id)).ToImmutableArray();
+    }
 
     private static Target PickTarget(ImmutableArray<TargetOption> options, SplitMix64 rng)
     {
@@ -296,7 +335,7 @@ public sealed class RandomAgent : RandomTable
 {
     public const string AgentName = "random-1";
     public override string Name => AgentName;
-    public override string Version => "1.2.0";
+    public override string Version => "1.3.0";
 
     protected override DecisionResponse Priority(PriorityActionRequest r, AgentContext ctx)
     {

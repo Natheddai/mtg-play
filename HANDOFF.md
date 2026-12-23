@@ -4,6 +4,7 @@
 Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/handoff-archive.md` (history; read a block only when a line here points at it).
 
 ## State <!-- budget 2000 -->
+- **IN PROGRESS (2026-12-23), P6, `rulings/PLAY-2026-12-23-p6-repin-0.3.52.md`:** re-pin, new requests, scry, UI-3 coded on `claude/project-thread-9e6wdz`. Left: tests, goldens, ci.yml seeds 6000, docs, report, PR.
 - **Version:** play 0.2.3. **Code head:** `4f58110` on `claude/project-thread-dic2ci` (the open PR); `main` `a395c79`
   = play 0.2.2 (bot v1.1, milestone 2 met).
 - **Current ruling:** `rulings/PLAY-2026-12-17-finish-line-opened.md` (done; stop for review), with the state rules

@@ -1,6 +1,6 @@
 {
-  "engine": "0.3.38",
-  "dsl": "0.27",
+  "engine": "0.3.51",
+  "dsl": "0.35",
   "deck": "dain",
   "commander": "Dáin of the Ancient Halls",
   "colorIdentity": [
@@ -59,9 +59,7 @@
     {
       "name": "Blade of Selves",
       "count": 1,
-      "status": "residue",
-      "blocker": "Equipped creature has myriad.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Bofur, Reliable Guardian // Concerted Care",
@@ -152,9 +150,7 @@
     {
       "name": "Duergar Hedge-Mage",
       "count": 1,
-      "status": "residue",
-      "blocker": "When this creature enters, if you control two or more Mountains, you may destroy target artifact.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Duergar Mine-Captain",
@@ -237,9 +233,7 @@
     {
       "name": "Genji Glove",
       "count": 1,
-      "status": "residue",
-      "blocker": "Whenever equipped creature attacks, if it's the first combat phase of the turn, untap it.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Gimli of the Glittering Caves",
@@ -432,16 +426,14 @@
     {
       "name": "The Lonely Mountain",
       "count": 1,
-      "status": "residue",
-      "blocker": "{4}{R}, {T}: Create a 2/2 red Dwarf creature token.",
-      "refusal": null
+      "status": "compiler_unsupported",
+      "blocker": "Slot",
+      "refusal": "Slot"
     },
     {
       "name": "The Reaver Cleaver",
       "count": 1,
-      "status": "residue",
-      "blocker": "Equipped creature gets +1/+1 and has trample and \"Whenever this creature deals combat damage to a player or planeswalker, create that many Treasure tokens.\".",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Thorin Oakenshield",
@@ -459,22 +451,18 @@
       "name": "Thorin, King of Durin's Folk",
       "count": 1,
       "status": "residue",
-      "blocker": "Whenever ~ or another Dwarf you control enters, create a Treasure token.",
+      "blocker": "Other Dwarves you control get +1/+0 for each artifact token you control.",
       "refusal": null
     },
     {
       "name": "Thorin, Mountain-king",
       "count": 1,
-      "status": "residue",
-      "blocker": "When ~ enters, attach any number of target Equipment you control to target creature you control.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Torbran, Thane of Red Fell",
       "count": 1,
-      "status": "residue",
-      "blocker": "If a red source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus 2 instead.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Trailblazer's Boots",
@@ -634,6 +622,44 @@
             {
               "cost": "mana",
               "amount": "{2}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blade_of_selves",
+      "oracleId": "9c329f3d-4d0a-4012-8aa6-92afdd120a52",
+      "name": "Blade of Selves",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature has myriad. (Whenever it attacks, for each opponent other than defending player, you may create a token copy that's tapped and attacking that player or a planeswalker they control. Exile the tokens at end of combat.)\nEquip {4}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "grantAbility",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "ability": {
+            "kind": "keyword",
+            "keyword": "myriad"
+          }
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{4}"
             }
           ]
         }
@@ -996,6 +1022,92 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "duergar_hedge_mage",
+      "oracleId": "ecb2fd58-b880-4d9e-93cb-c4d2b28233c9",
+      "name": "Duergar Hedge-Mage",
+      "manaCost": "{2}{R/W}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dwarf",
+        "Shaman"
+      ],
+      "colorIdentity": [
+        "R",
+        "W"
+      ],
+      "power": 2,
+      "toughness": 2,
+      "text": "When this creature enters, if you control two or more Mountains, you may destroy target artifact.\nWhen this creature enters, if you control two or more Plains, you may destroy target enchantment.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "destroy",
+              "target": {
+                "mode": "target",
+                "of": "permanent",
+                "types": [
+                  "Artifact"
+                ]
+              },
+              "optional": true
+            }
+          ],
+          "interveningIf": {
+            "condition": "controls",
+            "selector": {
+              "of": "permanent",
+              "subtypes": [
+                "Mountain"
+              ]
+            },
+            "atLeast": 2
+          }
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "destroy",
+              "target": {
+                "mode": "target",
+                "of": "permanent",
+                "types": [
+                  "Enchantment"
+                ]
+              },
+              "optional": true
+            }
+          ],
+          "interveningIf": {
+            "condition": "controls",
+            "selector": {
+              "of": "permanent",
+              "subtypes": [
+                "Plains"
+              ]
+            },
+            "atLeast": 2
+          }
         }
       ]
     },
@@ -1557,6 +1669,66 @@
                 "controller": "you",
                 "of": "player"
               }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "genji_glove",
+      "oracleId": "8242cd78-6675-43b5-8924-0a88c3aa6f76",
+      "name": "Genji Glove",
+      "manaCost": "{5}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature has double strike.\nWhenever equipped creature attacks, if it's the first combat phase of the turn, untap it. After this phase, there is an additional combat phase.\nEquip {3}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "double_strike"
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            }
+          },
+          "effects": [
+            {
+              "node": "untap",
+              "target": {
+                "of": "permanent",
+                "ref": "triggerObject"
+              }
+            },
+            {
+              "node": "additionalCombatPhase"
+            }
+          ],
+          "interveningIf": {
+            "condition": "firstCombatPhase"
+          }
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}"
             }
           ]
         }
@@ -2595,6 +2767,104 @@
       ]
     },
     {
+      "id": "the_reaver_cleaver",
+      "oracleId": "37a2a31d-51e6-4c07-b4c2-b206ad40eb42",
+      "name": "The Reaver Cleaver",
+      "manaCost": "{2}{R}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "text": "Equipped creature gets +1/+1 and has trample and \"Whenever this creature deals combat damage to a player or planeswalker, create that many Treasure tokens.\"\nEquip {3}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "power": 1,
+          "toughness": 1,
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "trample",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "grantAbility",
+          "ability": {
+            "kind": "triggered",
+            "trigger": {
+              "on": "dealsDamage",
+              "source": {
+                "self": true
+              },
+              "combat": true,
+              "recipient": {
+                "anyOf": [
+                  {
+                    "of": "player"
+                  },
+                  {
+                    "of": "permanent",
+                    "types": [
+                      "Planeswalker"
+                    ]
+                  }
+                ],
+                "of": "any"
+              }
+            },
+            "effects": [
+              {
+                "node": "createToken",
+                "predefined": "Treasure",
+                "target": {
+                  "controller": "you",
+                  "of": "player"
+                },
+                "count": {
+                  "kind": "eventAmount"
+                }
+              }
+            ]
+          },
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "thorin_company_s_leader",
       "oracleId": "7926b4c1-9a93-4193-ae6f-e75bbcd762ec",
       "name": "Thorin, Company's Leader",
@@ -2667,6 +2937,145 @@
               "duration": "untilEndOfTurn"
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "thorin_mountain_king",
+      "oracleId": "94917b80-ac32-45ab-b4ee-157ade024bcd",
+      "name": "Thorin, Mountain-king",
+      "manaCost": "{3}{R}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dwarf",
+        "Noble"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "power": 3,
+      "toughness": 4,
+      "text": "Trample\nWhen Thorin enters, attach any number of target Equipment you control to target creature you control. When one or more Equipment become attached to that creature this way, that creature deals damage equal to its power to up to one target creature.",
+      "keywords": [
+        "trample"
+      ],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "attach",
+              "attachment": {
+                "of": "permanent",
+                "mode": "target",
+                "controller": "you",
+                "subtypes": [
+                  "Equipment"
+                ],
+                "quantity": {
+                  "kind": "upTo"
+                }
+              },
+              "to": {
+                "of": "permanent",
+                "mode": "target",
+                "controller": "you",
+                "types": [
+                  "Creature"
+                ]
+              }
+            },
+            {
+              "node": "reflexive",
+              "when": {
+                "attachedThisWay": {
+                  "atLeast": 1
+                }
+              },
+              "ability": {
+                "effects": [
+                  {
+                    "node": "damage",
+                    "source": {
+                      "of": "permanent",
+                      "ref": "triggerObject"
+                    },
+                    "amount": {
+                      "kind": "statOf",
+                      "stat": "power",
+                      "of": "triggerObject"
+                    },
+                    "target": {
+                      "of": "permanent",
+                      "mode": "target",
+                      "types": [
+                        "Creature"
+                      ],
+                      "quantity": {
+                        "kind": "upTo",
+                        "n": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "torbran_thane_of_red_fell",
+      "oracleId": "8c3495bf-02e7-4ad9-949d-92eb3d2b662a",
+      "name": "Torbran, Thane of Red Fell",
+      "manaCost": "{1}{R}{R}{R}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dwarf",
+        "Noble"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "power": 2,
+      "toughness": 4,
+      "text": "If a red source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus 2 instead.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "damage",
+            "scope": "each",
+            "source": {
+              "of": "any",
+              "controller": "you",
+              "colors": [
+                "R"
+              ]
+            }
+          },
+          "instead": {
+            "node": "addDamage",
+            "amount": 2,
+            "target": "eachOpponent"
+          },
+          "duration": "indefinite"
         }
       ]
     },

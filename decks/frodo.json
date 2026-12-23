@@ -1,6 +1,6 @@
 {
-  "engine": "0.3.38",
-  "dsl": "0.27",
+  "engine": "0.3.51",
+  "dsl": "0.35",
   "deck": "frodo",
   "commander": "Frodo, Determined Hero",
   "colorIdentity": [
@@ -27,9 +27,7 @@
     {
       "name": "Argentum Armor",
       "count": 1,
-      "status": "residue",
-      "blocker": "Whenever equipped creature attacks, destroy target permanent.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Authority of the Consuls",
@@ -39,9 +37,7 @@
     {
       "name": "Banishing Light",
       "count": 1,
-      "status": "residue",
-      "blocker": "When this enchantment enters, exile target nonland permanent an opponent controls until this enchantment leaves the battlefield.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Basilisk Collar",
@@ -58,16 +54,12 @@
     {
       "name": "Blackblade Reforged",
       "count": 1,
-      "status": "residue",
-      "blocker": "Equipped creature gets +1/+1 for each land you control.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Blacksmith's Skill",
       "count": 1,
-      "status": "residue",
-      "blocker": "Target permanent gains hexproof and indestructible until end of turn.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Brave the Elements",
@@ -84,9 +76,7 @@
     {
       "name": "Buried Ruin",
       "count": 1,
-      "status": "residue",
-      "blocker": "{2}, {T}, Sacrifice this land: Return target artifact card from your graveyard to your hand.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Buster Sword",
@@ -108,9 +98,7 @@
     {
       "name": "Cloudshift",
       "count": 1,
-      "status": "residue",
-      "blocker": "Exile target creature you control, then return that card to the battlefield under your control.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Commander's Plate",
@@ -125,9 +113,7 @@
     {
       "name": "Rule of Law",
       "count": 1,
-      "status": "residue",
-      "blocker": "Each player can't cast more than one spell each turn.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Dúnedain Blade",
@@ -137,9 +123,7 @@
     {
       "name": "Eerie Interlude",
       "count": 1,
-      "status": "residue",
-      "blocker": "Exile any number of target creatures you control.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Ethereal Armor",
@@ -169,7 +153,7 @@
       "name": "Forge Anew",
       "count": 1,
       "status": "residue",
-      "blocker": "When this enchantment enters, return target Equipment card from your graveyard to the battlefield.",
+      "blocker": "During your turn, you may activate equip abilities any time you could cast an instant.",
       "refusal": null
     },
     {
@@ -187,16 +171,12 @@
     {
       "name": "Genji Glove",
       "count": 1,
-      "status": "residue",
-      "blocker": "Whenever equipped creature attacks, if it's the first combat phase of the turn, untap it.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Ghostly Prison",
       "count": 1,
-      "status": "residue",
-      "blocker": "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Flawless Maneuver",
@@ -275,9 +255,7 @@
     {
       "name": "Loran's Escape",
       "count": 1,
-      "status": "residue",
-      "blocker": "Target artifact or creature gains hexproof and indestructible until end of turn.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Loxodon Warhammer",
@@ -287,9 +265,7 @@
     {
       "name": "Mask of Memory",
       "count": 1,
-      "status": "residue",
-      "blocker": "If you do, discard a card.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Mirror Shield",
@@ -311,9 +287,7 @@
     {
       "name": "Norn's Annex",
       "count": 1,
-      "status": "residue",
-      "blocker": "Creatures can't attack you or planeswalkers you control unless their controller pays {W/P} for each of those creatures.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Open the Armory",
@@ -359,9 +333,7 @@
     {
       "name": "Reliquary Tower",
       "count": 1,
-      "status": "residue",
-      "blocker": "You have no maximum hand size.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Shadowspear",
@@ -380,9 +352,7 @@
     {
       "name": "Silence",
       "count": 1,
-      "status": "residue",
-      "blocker": "Your opponents can't cast spells this turn.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Silver Shroud Costume",
@@ -428,9 +398,7 @@
     {
       "name": "Swords to Plowshares",
       "count": 1,
-      "status": "residue",
-      "blocker": "Its controller gains life equal to its power.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Tarrian's Soulcleaver",
@@ -469,9 +437,7 @@
     {
       "name": "Worship",
       "count": 1,
-      "status": "residue",
-      "blocker": "If you control a creature, damage that would reduce your life total to less than 1 reduces it to 1 instead.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Wrench",
@@ -552,6 +518,61 @@
       ]
     },
     {
+      "id": "argentum_armor",
+      "oracleId": "d0a1f39b-cda4-4925-83f8-2161f575edfb",
+      "name": "Argentum Armor",
+      "manaCost": "{6}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +6/+6.\nWhenever equipped creature attacks, destroy target permanent.\nEquip {6}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 6,
+          "toughness": 6
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            }
+          },
+          "effects": [
+            {
+              "node": "destroy",
+              "target": {
+                "mode": "target",
+                "of": "permanent"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{6}"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "authority_of_the_consuls",
       "oracleId": "55f3c721-e13a-406e-bc8e-d6cdc91ac477",
       "name": "Authority of the Consuls",
@@ -608,6 +629,45 @@
       ]
     },
     {
+      "id": "banishing_light",
+      "oracleId": "f28b21a6-f7ce-437a-8c5b-0423cb55cefb",
+      "name": "Banishing Light",
+      "manaCost": "{2}{W}",
+      "types": [
+        "Enchantment"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "When this enchantment enters, exile target nonland permanent an opponent controls until this enchantment leaves the battlefield.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "moveZone",
+              "destination": "exile",
+              "until": "sourceLeaves",
+              "target": {
+                "of": "permanent",
+                "controller": "opponent",
+                "notTypes": [
+                  "Land"
+                ],
+                "mode": "target"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "basilisk_collar",
       "oracleId": "f5f4dd28-f4ae-4d39-b9b8-6ebfd63c93fe",
       "name": "Basilisk Collar",
@@ -651,6 +711,130 @@
           ]
         }
       ]
+    },
+    {
+      "id": "blackblade_reforged",
+      "oracleId": "dca51281-fb21-45b6-beb4-1f13397caee2",
+      "name": "Blackblade Reforged",
+      "manaCost": "{2}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +1/+1 for each land you control.\nEquip legendary creature {3}\nEquip {7}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": {
+            "kind": "count",
+            "of": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Land"
+              ]
+            }
+          },
+          "toughness": {
+            "kind": "count",
+            "of": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Land"
+              ]
+            }
+          }
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}"
+            }
+          ],
+          "target": {
+            "of": "permanent",
+            "supertypes": [
+              "Legendary"
+            ]
+          }
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{7}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blacksmith_s_skill",
+      "oracleId": "5c5b308c-07d5-422a-8b45-b8b19cb967ca",
+      "name": "Blacksmith's Skill",
+      "manaCost": "{W}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Target permanent gains hexproof and indestructible until end of turn. If it's an artifact creature, it gets +2/+2 until end of turn.",
+      "spell": {
+        "targets": "targetPermanent",
+        "effects": [
+          {
+            "node": "grantKeyword",
+            "duration": "untilEndOfTurn",
+            "target": {
+              "of": "permanent",
+              "mode": "target"
+            },
+            "keywords": [
+              "hexproof",
+              "indestructible"
+            ]
+          },
+          {
+            "node": "pump",
+            "power": 2,
+            "toughness": 2,
+            "duration": "untilEndOfTurn",
+            "target": {
+              "of": "permanent",
+              "mode": "target"
+            },
+            "if": {
+              "condition": "is",
+              "of": "target",
+              "selector": {
+                "of": "permanent",
+                "types": [
+                  "Artifact",
+                  "Creature"
+                ]
+              }
+            }
+          }
+        ]
+      }
     },
     {
       "id": "brotherhood_regalia",
@@ -721,6 +905,69 @@
             {
               "cost": "mana",
               "amount": "{3}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "buried_ruin",
+      "oracleId": "3644f316-f9a3-46c9-9b1e-747f86cf4ead",
+      "name": "Buried Ruin",
+      "types": [
+        "Land"
+      ],
+      "text": "{T}: Add {C}.\n{2}, {T}, Sacrifice this land: Return target artifact card from your graveyard to your hand.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "C",
+              "amount": 1,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            },
+            {
+              "cost": "tap"
+            },
+            {
+              "cost": "sacrifice",
+              "selector": {
+                "self": true
+              }
+            }
+          ],
+          "effects": [
+            {
+              "node": "moveZone",
+              "destination": "hand",
+              "target": {
+                "of": "card",
+                "mode": "target",
+                "controller": "you",
+                "zone": "graveyard",
+                "types": [
+                  "Artifact"
+                ]
+              }
             }
           ]
         }
@@ -871,6 +1118,45 @@
       ]
     },
     {
+      "id": "cloudshift",
+      "oracleId": "6879f5ce-7a1b-4606-bad1-885779b0d456",
+      "name": "Cloudshift",
+      "manaCost": "{W}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Exile target creature you control, then return that card to the battlefield under your control.",
+      "spell": {
+        "targets": "targetCreatureYouControl",
+        "effects": [
+          {
+            "node": "moveZone",
+            "destination": "exile",
+            "target": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ],
+              "mode": "target"
+            }
+          },
+          {
+            "node": "moveZone",
+            "destination": "battlefield",
+            "under": "you",
+            "target": {
+              "of": "card",
+              "ref": "movedByPreviousEffect"
+            }
+          }
+        ]
+      }
+    },
+    {
       "id": "commander_s_plate",
       "oracleId": "cae166de-e681-40a0-83a8-3c17cf40e2fc",
       "name": "Commander's Plate",
@@ -972,6 +1258,28 @@
       ]
     },
     {
+      "id": "rule_of_law",
+      "oracleId": "53e88e64-6f82-4154-a66e-6aeb0154b368",
+      "name": "Rule of Law",
+      "manaCost": "{2}{W}",
+      "types": [
+        "Enchantment"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Each player can't cast more than one spell each turn.",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "cantCast",
+          "players": "eachPlayer",
+          "moreThan": 1,
+          "duration": "whileSourceRemains"
+        }
+      ]
+    },
+    {
       "id": "dunedain_blade",
       "oracleId": "4b418846-6426-448a-b4cb-ce631e0a99a2",
       "name": "Dúnedain Blade",
@@ -1025,6 +1333,49 @@
           ]
         }
       ]
+    },
+    {
+      "id": "eerie_interlude",
+      "oracleId": "0634091a-a74c-4cea-b6d1-7324a725554a",
+      "name": "Eerie Interlude",
+      "manaCost": "{2}{W}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Exile any number of target creatures you control. Return those cards to the battlefield under their owner's control at the beginning of the next end step.",
+      "spell": {
+        "targets": "targetCreatureYouControl",
+        "effects": [
+          {
+            "node": "moveZone",
+            "destination": "exile",
+            "target": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ],
+              "mode": "target",
+              "quantity": {
+                "kind": "upTo"
+              }
+            }
+          },
+          {
+            "node": "moveZone",
+            "destination": "battlefield",
+            "under": "owner",
+            "delayUntil": "endStep",
+            "target": {
+              "of": "card",
+              "ref": "movedByPreviousEffect"
+            }
+          }
+        ]
+      }
     },
     {
       "id": "fireshrieker",
@@ -1222,6 +1573,95 @@
             "condition": "turn",
             "whose": "you"
           }
+        }
+      ]
+    },
+    {
+      "id": "genji_glove",
+      "oracleId": "8242cd78-6675-43b5-8924-0a88c3aa6f76",
+      "name": "Genji Glove",
+      "manaCost": "{5}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature has double strike.\nWhenever equipped creature attacks, if it's the first combat phase of the turn, untap it. After this phase, there is an additional combat phase.\nEquip {3}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "double_strike"
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            }
+          },
+          "effects": [
+            {
+              "node": "untap",
+              "target": {
+                "of": "permanent",
+                "ref": "triggerObject"
+              }
+            },
+            {
+              "node": "additionalCombatPhase"
+            }
+          ],
+          "interveningIf": {
+            "condition": "firstCombatPhase"
+          }
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ghostly_prison",
+      "oracleId": "e828b189-0e8f-43b8-b909-4c23e742e028",
+      "name": "Ghostly Prison",
+      "manaCost": "{2}{W}",
+      "types": [
+        "Enchantment"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you.",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "attackCost",
+          "cost": "{2}",
+          "defender": "you",
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "types": [
+              "Creature"
+            ]
+          },
+          "duration": "whileSourceRemains"
         }
       ]
     },
@@ -1521,6 +1961,48 @@
       ]
     },
     {
+      "id": "loran_s_escape",
+      "oracleId": "1a9048d6-f3fa-4f3b-9baa-35318177bc6e",
+      "name": "Loran's Escape",
+      "manaCost": "{W}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Target artifact or creature gains hexproof and indestructible until end of turn. Scry 1.",
+      "spell": {
+        "targets": "targetArtifactOrCreature",
+        "effects": [
+          {
+            "node": "grantKeyword",
+            "duration": "untilEndOfTurn",
+            "target": {
+              "of": "permanent",
+              "anyTypes": [
+                "Artifact",
+                "Creature"
+              ],
+              "mode": "target"
+            },
+            "keywords": [
+              "hexproof",
+              "indestructible"
+            ]
+          },
+          {
+            "node": "scry",
+            "target": {
+              "controller": "you",
+              "of": "player"
+            },
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
       "id": "loxodon_warhammer",
       "oracleId": "dba35ac5-7ad3-488a-a006-6b9a1d54eea5",
       "name": "Loxodon Warhammer",
@@ -1571,6 +2053,65 @@
             {
               "cost": "mana",
               "amount": "{3}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mask_of_memory",
+      "oracleId": "d6b2c998-a226-426c-a40d-6e6007041bfe",
+      "name": "Mask of Memory",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Whenever equipped creature deals combat damage to a player, you may draw two cards. If you do, discard a card.\nEquip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "dealsDamage",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            },
+            "combat": true,
+            "recipient": {
+              "of": "player"
+            }
+          },
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 2,
+              "optional": true
+            },
+            {
+              "node": "discard",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1,
+              "ifYouDid": true
+            }
+          ]
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{1}"
             }
           ]
         }
@@ -1729,6 +2270,35 @@
       ]
     },
     {
+      "id": "norn_s_annex",
+      "oracleId": "9a1fbe72-4a17-42be-8e23-d7d30a5e59c1",
+      "name": "Norn's Annex",
+      "manaCost": "{3}{W/P}{W/P}",
+      "types": [
+        "Artifact"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "({W/P} can be paid with either {W} or 2 life.)\nCreatures can't attack you or planeswalkers you control unless their controller pays {W/P} for each of those creatures.",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "attackCost",
+          "cost": "{W/P}",
+          "defender": "you",
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "types": [
+              "Creature"
+            ]
+          },
+          "duration": "whileSourceRemains"
+        }
+      ]
+    },
+    {
       "id": "open_the_armory",
       "oracleId": "2ecf7771-8061-4710-ad2e-80b092ae0b4b",
       "name": "Open the Armory",
@@ -1856,6 +2426,68 @@
           ]
         }
       ]
+    },
+    {
+      "id": "reliquary_tower",
+      "oracleId": "c23e5b80-08d2-4e24-9908-fe2aa4f30f6f",
+      "name": "Reliquary Tower",
+      "types": [
+        "Land"
+      ],
+      "text": "You have no maximum hand size.\n{T}: Add {C}.",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "noMaximumHandSize",
+          "affected": {
+            "of": "player",
+            "controller": "you"
+          },
+          "duration": "whileSourceRemains"
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "C",
+              "amount": 1,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "silence",
+      "oracleId": "8aed54cb-d1bb-45ad-adbe-38e55d84ff31",
+      "name": "Silence",
+      "manaCost": "{W}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Your opponents can't cast spells this turn.",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "cantCast",
+            "players": "opponents",
+            "duration": "untilEndOfTurn"
+          }
+        ]
+      }
     },
     {
       "id": "silver_shroud_costume",
@@ -2083,6 +2715,47 @@
       ]
     },
     {
+      "id": "swords_to_plowshares",
+      "oracleId": "b1544f21-7e98-461b-aed5-e748b0168c52",
+      "name": "Swords to Plowshares",
+      "manaCost": "{W}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Exile target creature. Its controller gains life equal to its power.",
+      "spell": {
+        "targets": "targetCreature",
+        "effects": [
+          {
+            "node": "moveZone",
+            "target": {
+              "mode": "target",
+              "of": "permanent",
+              "types": [
+                "Creature"
+              ]
+            },
+            "destination": "exile"
+          },
+          {
+            "node": "gainLife",
+            "target": {
+              "of": "player",
+              "ref": "targetController"
+            },
+            "amount": {
+              "kind": "statOf",
+              "stat": "power",
+              "of": "target"
+            }
+          }
+        ]
+      }
+    },
+    {
       "id": "tarrian_s_soulcleaver",
       "oracleId": "2ffb38ec-5852-4e91-85a5-cfccd1f23556",
       "name": "Tarrian's Soulcleaver",
@@ -2307,6 +2980,43 @@
               "amount": "{2}"
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "worship",
+      "oracleId": "99f9a4c8-b59f-4a41-8577-6c1e4684b240",
+      "name": "Worship",
+      "manaCost": "{3}{W}",
+      "types": [
+        "Enchantment"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "If you control a creature, damage that would reduce your life total to less than 1 reduces it to 1 instead.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "damage",
+            "scope": "you"
+          },
+          "instead": {
+            "node": "lifeFloor",
+            "amount": 1,
+            "target": "you"
+          },
+          "duration": "asLongAs",
+          "while": {
+            "condition": "controls",
+            "selector": {
+              "of": "permanent",
+              "types": [
+                "Creature"
+              ]
+            }
+          }
         }
       ]
     },

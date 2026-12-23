@@ -1,4 +1,4 @@
-# Player surface (`PlayerApi` 1.5.0)
+# Player surface (`PlayerApi` 1.9.0)
 
 Status: **built in engine 0.3.32** (rulings f6a4b8c and f6653ff; DECISIONS D64). This file is the surface's documentation
 and ships in `dist/engine-player-<engine version>/`. Step 1 (the walkthrough, `f6653ff`) was approved with the additions of
@@ -27,7 +27,24 @@ rulings combat-preview and credit-rules, review bb8ae06, D67):** the combat prev
 `CardFactsView.TargetsRequired`, `AdventureTargetsRequired` and `EntersTapped` (§1); none of them goes into a log, so 1.4.0
 records and logs read the same; additive. The engine now enforces every "can't be blocked except by N or more" minimum (menace:
 2) when blocks are declared (802.4b; D7 retired), so a program that declared one blocker for a menace attacker now gets a
-rejection naming the minimum; `PreviewBlocks` says the minimum.
+rejection naming the minimum; `PreviewBlocks` says the minimum. **1.6.0 (engine 0.3.42, ruling ENGINE-2026-12-17-batch4, review
+3e69875, D76-D78):** new requests a seat must answer: `AttackCostRequest` (§4d), `ChooseSourceRequest` (§4d); new fields
+`AttackerOption.AttackCosts`, `DeclareBlockersRequest.Requirements`, `.MustObey` and `.Suggested`, `OptionalEffectRequest.ForPlayer`,
+`AbilityTargetsRequest.Min` and `.Max`, `DecisionLoggedEvent.Note`; the `HybridAs` value `"P"` (a Phyrexian half paid with 2
+life); events `CastProhibitedEvent`, `ExtraPhaseAddedEvent` (and a second `DeclareAttackersRequest` in the same turn),
+`AttackerAddedEvent`, `BlockRequirementCreatedEvent`, `PlayPermissionGrantedEvent`/`PlayPermissionEndedEvent` (a card cast from a
+graveyard: `TargetType.Card`). New requests and fields are additive; a 1.5.0 program that never meets the batch 4 cards sees no
+difference. A damage spell's sentence now names its card ("Bolt deals three damage to any target"), as card text does.
+**1.7.0 (engine 0.3.48, ruling ENGINE-2026-12-18-batch6a-part2, D83):** a new request, `ChooseObjectsRequest` (§4e), and two
+fields: `AbilityCostChoiceRequest.SpellObjectId` (a spell's discard cost, §4e) and `DiscardRequest.Reason` (an effect's discard).
+An activation's `AbilityTargetsRequest` now lists every legal target; one the seat can't pay for is refused when chosen (O-50).
+Additive; a 1.6.0 program that never meets these cards sees no difference.
+**1.8.0 (engine 0.3.49, ruling ENGINE-2026-12-18-batch6a-part3, D84):** `TargetSelectionRequest.Min` and `.Max` (§4f), the
+`AbilityCostChoiceRequest` `CostKind` "sacrifice" (§4f), and activations of a card in your graveyard in `Available`
+(`CardObjectId` = the graveyard card). Additive; a 1.7.0 program that never meets these cards sees no difference.
+**1.9.0 (engine 0.3.50, ruling ENGINE-2026-12-19-batch6a-part4, D85):** a new request, `ScryRequest` (§4g), answered with a
+`ScryResponse`. Additive; a 1.8.0 program that never meets a scry card sees no difference, but Play must answer it at its next
+re-pin (P5: an unanswered or illegal answer is the agent's bug).
 **Sentences vs log text:** `Sentence` is what a player reads. `Purpose` and every `Description` string are **log text**:
 they are written into the log as they were at 0.3.38 and keep those bytes; a program shows `Sentence`, not them. A request
 read back from a log has `Sentence` null and `CardDefinitions` empty (never serialized). `StackItemView.Description` is
@@ -244,7 +261,7 @@ sources:
   `ActivateManaAbility` (plain lands, intrinsic land mana) and `ActivateAbility` whose ability is a mana ability (Sol
   Ring, Arcane Signet, Command Tower, Commander's Sphere, Hedron Archive, Clifftop Retreat, The Autonomous Furnace, The
   Hunter Maze in the four decks). **Only abilities whose costs are {T} and/or "sacrifice this"** (1.4.0: a Treasure; total cost zero after modifiers; no
-  sacrifice, life, discard, counters or mana) and whose every effect adds mana (not optional), with at most one colour
+  other sacrifice, life, discard, counters or mana) and whose every effect adds mana (not optional), with at most one colour
   choice. So Mossfire Valley ({1}, {T}) is never in a plan, and a source with no commander identity makes nothing. A
   source that makes two mana counts as two. Each object is used at most once (one {T}), with any one of its abilities
   and any colour choice it allows.
@@ -365,6 +382,54 @@ public sealed record CombatPreview(bool Legal, string? Rejection, int TurnsAdvan
 - Not promised: the text of `Choices` and `Flags` (for humans); the time a preview takes (it plays the turn through: a preview
   of the next seat's combat costs more than one of your own).
 
+## 4d. Batch 4 requests (1.6.0: `AttackCostRequest`, `ChooseSourceRequest`, block requirements, myriad; D76-D78)
+- **`AttackCostRequest`** (508.1h-j; Ghostly Prison, Norn's Annex): comes right after a legal `DeclareAttackersResponse` when an
+  attacked player has an attack cost. `Cost` is the total, locked in; `Options`/`Suggested`/`Pool` as on `ManaSourcesRequest`
+  (the creatures the declaration taps are left out, 508.1f; a vigilant attacker's mana ability can pay). Answer
+  `AttackCostResponse(Sources, GenericFrom?, HybridAs?)` to pay all of it (no partial payment, 508.1j), or `CancelResponse` to
+  declare attackers again (`Cancelable` is always true). Nothing is committed until it is paid. `AttackerOption.AttackCosts`
+  gives each creature's share per player before you declare.
+- **Phyrexian mana** (107.4f, 119.4): a `{W/P}` half is paid with W or with 2 life; name it in `HybridAs` (`"W"` or `"P"`), in
+  `ManaPaymentResponse` and `AttackCostResponse` alike. **Default** when `HybridAs` is left out: mana where the pool pays that
+  half, else life; the combat preview and the random agent use it. A real seat always gets the choice.
+- **`ChooseSourceRequest`** (609.7a; Opal-Eye): on resolution, choose one object id from `Options` (the
+  battlefield's, the stack's and the command zone's objects, in id order). Answer `ChooseSourceResponse(Chosen)`.
+- **Block requirements** (509.1c; Grappling Hook): `DeclareBlockersRequest.Requirements` lists (blocker, attacker) pairs; a
+  declaration must obey `MustObey` of them (the most obeyable without breaking a restriction); `Suggested` is one legal
+  declaration that does. A declaration that obeys fewer is rejected. `DecisionLoggedEvent.Note` says when the maximum came from
+  the bounded search (a declared approximation).
+- **Myriad** (702.116a; Blade of Selves): `OptionalEffectRequest.ForPlayer` names the opponent a token copy would attack (one
+  request per other opponent); the tokens enter attacking (`AttackerAddedEvent`, no attack triggers, 508.4).
+- **Thorin's Equipment:** `AbilityTargetsRequest.Min`/`.Max` (null means exactly one): answer with between Min and Max
+  distinct offered targets.
+- **Extra combat** (500.8; Genji Glove): `ExtraPhaseAddedEvent`, then a second combat with its own `DeclareAttackersRequest`.
+- **Can't cast** (101.2; Rule of Law, Silence): a cast the rule forbids is not in `AvailableActions` and is refused with a
+  rejection if tried; `CastProhibitedEvent` logs Silence's prohibition as it resolves.
+
+## 4e. Batch 6a requests (1.7.0: discard costs and effects, chosen objects; D83)
+- **A spell's discard cost** (601.2h; Thrill of Possibility): after the targets, an `AbilityCostChoiceRequest` with `CostKind`
+  "discard" and `SpellObjectId` = the card being cast (its `AbilityIndex` means nothing then) offers every set of cards that pays;
+  answer `AbilityCostChoiceResponse(OptionIndex)` or `CancelResponse`. Asked only when there is more than one set. A cast whose
+  hand can't pay is not offered and is refused if tried.
+- **An effect's discard** (701.9): a `DiscardRequest` whose `Reason` names the effect (null for cleanup, 514.1); answer as always.
+- **`ChooseObjectsRequest`** (608.2c; Gruul Turf): choose exactly `Count` distinct ids from `Options` (not targets). Answer
+  `ChooseObjectsResponse(Chosen)`.
+
+## 4f. Batch 6a part 3 requests (1.8.0: any number of targets, sacrifice costs; D84)
+- **Any number of targets** (601.2c, 115.1d; Eerie Interlude): a `TargetSelectionRequest` with `Min` and `Max` set: choose between
+  `Min` and `Max` different options (zero allowed when `Min` is 0). Both null: exactly the spell's `TargetsRequired`, as before.
+- **Sacrifice another permanent as a cost** (602.2, 118.3; Earthquake Dragon, Buried Ruin): an `AbilityCostChoiceRequest` with
+  `CostKind` "sacrifice": each option is one permanent you control that the cost allows. Asked only when there is more than one.
+- **From the graveyard** (602.1; Earthquake Dragon): an ability that works only while its card is in your graveyard is offered
+  as an `ActivateAbility` action whose `CardObjectId` is the graveyard card.
+
+## 4g. Scry (1.9.0; D85)
+- **`ScryRequest`** (701.22a; Imperial Oath, "When this enters, scry 2"): `Cards` are the top cards of your own library, top first
+  (all of them when it holds fewer than `Count`, 609.3), with `CardDefinitions` (never serialized). Answer a `ScryResponse` that
+  names each card exactly once: `Top` (back on top, `Top[0]` the new top card) and `Bottom` (to the bottom, the last one the new
+  bottom card); either may be empty. Only the scrying seat is sent it; no other seat's view, pending or card facts change.
+  Scry 0 asks nothing (701.22b); an empty library asks nothing.
+
 ## 5. Runner checks without `State`
 ```csharp
 public sealed record GameStatusView(
@@ -407,14 +472,16 @@ its submit path says about an object id the caller sends that the seat may not s
 | `TargetSelectionRequest` | the card being cast (id, definition), legal targets: permanents, players, stack items, each with ward cost | yes: the spell is announced (601.2a) and every option is public | `ValidateTarget` checks the battlefield (or the stack) first: "Target permanent N is no longer on the battlefield." (id only) |
 | `ChooseCopyTargetsRequest` | the copied spell, public options | yes | as `TargetSelectionRequest` |
 | `ManaPaymentRequest` | the spell's total cost, own pool, the card being cast | yes | no ids taken |
-| `AbilityTargetsRequest` | source, description (log text), public options (only affordable ones, 1.1.0); 1.3.0: `Sentence` ("Choose the target for X: <the ability's sentence>") | yes | checked against the offered options: "Target … N is not one of the offered legal targets." (id only) |
-| `AbilityCostChoiceRequest` | sets of own hand ids (a "discard N" cost) | yes | an option index |
+| `AbilityTargetsRequest` | source, description (log text), public options (every legal one, 1.7.0; only affordable ones 1.1.0-1.6.0); 1.3.0: `Sentence` ("Choose the target for X: <the ability's sentence>") | yes | checked against the offered options: "Target … N is not one of the offered legal targets." (id only) |
+| `AbilityCostChoiceRequest` | sets of own hand ids (a "discard N" cost; 1.7.0: of an activation or, with `SpellObjectId`, of the spell being cast) | yes | an option index |
 | `AbilityManaPaymentRequest` | cost, own pool, allocations | yes | an option index |
 | `ManaSourcesRequest` (1.1.0) | the locked total, own pool, own mana sources ({T} and/or sacrifice-self, 1.4.0) with what each makes, a suggestion | yes (own permanents) | option indices only |
 | `ManaChoiceRequest` | colors | yes | an option index |
 | `TriggerOrderRequest` | ids of own queued triggers, a fixed sentence | yes (opaque ids, no card information) | "Trigger N is not yours to order." (id only) |
 | `ReplacementOrderRequest` | opaque entry ids; a sentence naming the event kind and a player (`DescribeProposed`: never a card) | yes today; see A-3 | "Replacement N is not a candidate…" (id only) |
-| `DiscardRequest` | own hand ids | yes | "Card N is not in hand." (id only) |
+| `DiscardRequest` | own hand ids; 1.7.0: `Reason`, the effect's sentence (null for cleanup) | yes | "Card N is not in hand." (id only) |
+| `ChooseObjectsRequest` (1.7.0) | the resolving source's id, public battlefield ids, a count, a sentence | yes (public) | "Object N is not one you can choose." (id only) |
+| `ScryRequest` (1.9.0) | the top cards of the seat's own library and their definitions, a count, a sentence | yes: the scrier looks at them (701.22a); only that seat is sent it | "Card #N is not one of the cards you are scrying." (id only) |
 | `DeclareAttackersRequest` / `DeclareBlockersRequest` | own creatures, public attackers | yes | `ValidateAttacker` / `ValidateBlock` check the battlefield and control first: "Attacker N is not on the battlefield." (id only); a name only for a permanent |
 | `OrderBlockersRequest` | public creatures | yes (slated for removal) | the current blockers' ids only |
 | `SearchLibraryRequest` | every card of the searched library in order, which are eligible; 1.3.0: `CardDefinitions` (each card's definition id, same order) and `Sentence` ("Find up to one basic Plains card. Reveal it and put it into your hand, then shuffle.") | yes: the searcher looks at the whole library (701.23a); `library` accepts `you` only today (O-21); only the searcher is sent it, and only while it is pending | checked against `Eligible`: "Card #N doesn't match the search (701.23a)." (id only) |
