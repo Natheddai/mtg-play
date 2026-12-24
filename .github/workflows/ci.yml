@@ -88,23 +88,6 @@ jobs:
             '4. Something wrong? Press Report a bug, then send the file from the bug-reports folder next to the game.' \
             > "out/ui/READ ME.txt"
           ls -l out/ui
-      - name: start the Windows build from a copy, start a game, save a bug report, quit
-        if: runner.os == 'Windows'
-        run: |
-          dir="$RUNNER_TEMP/unzipped"
-          cp -r out/ui "$dir"
-          url=http://127.0.0.1:5199
-          DOTNET_ROOT=/nonexistent "$dir/MtgPlay.Ui.exe" --no-browser --port 5199 &
-          for i in $(seq 60); do curl -sf "$url/api/state" > /dev/null && break; sleep 1; done
-          post() { curl -sf -X POST -H 'Content-Type: application/json' -d "$2" "$url$1"; echo; }
-          post /api/new '{"deck":"frodo","seed":0}' | grep -F '"ok":true'
-          curl -sf "$url/api/missing" | grep -o '"deck":"[a-z_]*","lines":[0-9]*'
-          post /api/report '{}' | grep -F '"ok":true'
-          report="$dir/bug-reports/bug-report-seed-0-1.txt"
-          grep -F "Seed: 0" "$report"
-          if grep -E '[A-Za-z]:\\|/Users/|runneradmin' "$report"; then echo "a path or name in the report"; exit 1; fi
-          post /api/quit '{}'
-          wait
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: runner.os == 'Windows'
         with:

@@ -105,6 +105,9 @@ public static partial class Program
 
         Eq(BugReport.Scrub(@"see \\server\share\me"), "see (path)", "share");
         Eq(BugReport.Scrub("in /home/pat smith/games/x.cs:line 5"), "in (path):line 5", "unix path");
+        Eq(BugReport.Scrub(@"at C:\Users\O'Name\games\x.cs:line 5"), "at (path):line 5", "an apostrophe in a Windows folder");
+        Eq(BugReport.Scrub("in /home/o'name/games/x.cs:line 5"), "in (path):line 5", "an apostrophe in a unix folder");
+        Eq(BugReport.Scrub(@"file 'C:\games\x.cs' is gone"), "file '(path)' is gone", "a quoted path");
         Eq(BugReport.Scrub("{T}: Add {R/W}. 2/2"), "{T}: Add {R/W}. 2/2", "game text is left alone");
     }
 

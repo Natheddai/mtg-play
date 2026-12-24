@@ -43,7 +43,7 @@ button { font: inherit; cursor: pointer; }
 
 /* ---------- the table ---------- */
 .table { display: grid; grid-template-columns: 1fr 260px; grid-template-rows: auto 1fr auto auto; gap: 8px; padding: 8px; min-height: 100vh; }
-.turnbar { grid-column: 1 / -1; display: flex; gap: 1.2rem; align-items: baseline; padding: .35rem .6rem; }
+.turnbar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; align-items: baseline; padding: .35rem .6rem; }
 .turnbar .turn { font: 600 1.2rem var(--serif); }
 .turnbar .who { color: var(--ink-dim); }
 .turnbar .who b { color: var(--ink); font-weight: 600; }
@@ -150,7 +150,7 @@ button.card { border-left: 0; border-right: 0; border-bottom: 0; }
 .listbox { max-height: 50vh; overflow: auto; }
 
 @media (max-width: 1000px) {
-  .table { grid-template-columns: 1fr; }
+  .table { grid-template-columns: minmax(0, 1fr); }
   .opps { grid-template-columns: 1fr; }
   .you { grid-template-columns: 1fr; }
 }
