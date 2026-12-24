@@ -35,9 +35,17 @@ jobs:
       - name: hide every installed .NET, so the program has only what the zip holds
         shell: powershell
         run: |
-          Get-Process dotnet, MSBuild, VBCSCompiler -ErrorAction SilentlyContinue | Stop-Process -Force
-          # The folder itself is held open on the runner; the runtime host and the shared runtimes are what a program needs.
-          foreach ($part in 'host', 'shared') { Rename-Item "$env:ProgramFiles\dotnet\$part" "$part-hidden" -ErrorAction Stop }
+          # The folder itself is held open on the runner; the runtime host and the shared runtimes are what a program
+          # needs. A build server may still be holding them: stop whatever has a file of theirs loaded, then rename.
+          dotnet build-server shutdown
+          $root = "$env:ProgramFiles\dotnet"
+          foreach ($part in 'host', 'shared') {
+            for ($try = 1; Test-Path "$root\$part"; $try++) {
+              Get-Process | Where-Object { $_.Id -ne $PID -and ($_.Modules.FileName -like "$root\*") } | ForEach-Object { "stopping $($_.Name)"; Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
+              Start-Sleep -Seconds 3
+              try { Rename-Item "$root\$part" "$part-hidden" -ErrorAction Stop } catch { if ($try -ge 10) { throw } }
+            }
+          }
       - name: play it
         env:
           GAMES: ${{ github.event.inputs.games || '2' }}
