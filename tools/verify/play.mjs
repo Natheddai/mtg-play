@@ -92,7 +92,7 @@ const LOOK = `(() => {
 
 // Page text that should never be there.
 const BAD_TEXT = [/\bundefined\b/, /\bNaN\b/, /\[object /, /\bnull\b/, /cannot answer yet/, /sent something it should not/,
-  /The game hit an error/, /Exception\b/, /#\d+\b.*Card #/, /Card #\d+/];
+  /The game hit an error/, /Exception\b/, /#\d+\b.*Card #/, /Card #\d+/, /\b[a-z]+_[a-z][a-z_]*\b/];
 function readText(seen) {
   for (const re of BAD_TEXT) {
     const m = seen.text.match(re);
@@ -300,7 +300,7 @@ async function mash(rng, times) {
 async function breaks(browser) {
   const rng = random(SEED + 77);
   where = "start page";
-  await page.goto(URL_);
+  await toStart();
   await page.screenshot(join(OUT, "start-page.png"));
   await lists();
   // Odd seeds typed into the box.
@@ -412,6 +412,8 @@ async function doubleClickStart() {
   where = "double-click start";
   const ps = command => execFileSync("powershell", ["-NoProfile", "-Command", command], { encoding: "utf8" });
   const edges = () => ps("Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | Where-Object { $_.CommandLine -like '*--app=http://127.0.0.1:5170*' } | ForEach-Object { $_.ProcessId }").trim();
+  const windows = () => ps("Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { $_.ProcessName + ': ' + $_.MainWindowTitle }").split(/\r?\n/).filter(Boolean);
+  const before = new Set(windows());   // the runner has windows of its own
   ps("Start-Process explorer.exe -ArgumentList '\"" + APP + "\"'");
   const url = "http://127.0.0.1:5170";
   if (!(await up(url))) return fault("double-click start", "no page at " + url + " 30 s after starting the program from Explorer");
@@ -422,9 +424,10 @@ async function doubleClickStart() {
     ps("Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.SystemInformation]::VirtualScreen; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; " +
       "$g=[System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $i.Save('" + join(OUT, "desktop-after-double-click.png") + "')");
   } catch (e) { note("no desktop picture: " + String(e.message).split("\n")[0]); }
-  const titles = ps("Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { $_.ProcessName + ': ' + $_.MainWindowTitle }").trim();
-  note("windows open after the double-click:\n" + titles);
-  if (/MtgPlay|cmd|conhost|WindowsTerminal/i.test(titles.replace(/msedge:.*/g, ""))) fault("double-click start", "a terminal or program window is open besides the game: " + titles);
+  const opened = windows().filter(w => !before.has(w));
+  note("windows opened by the double-click:\n" + opened.join("\n"));
+  const extra = opened.filter(w => !w.startsWith("msedge:"));
+  if (extra.length) fault("double-click start", "a window opened besides the game: " + extra.join(" / "));
   await fetch(url + "/api/quit", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
   await sleep(1000);
   if (edges()) ps("Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }");

@@ -14,7 +14,7 @@ does not start or stop.
 GitHub's `windows-latest` runner, workflow `verify-windows`: it builds the self-contained zip, unpacks it into a folder
 with a space in its name, hides the runner's .NET, starts the program from Explorer, then plays and breaks it.
 
-- A pull request or a push to a `claude/` branch that touches the page, the server or the script runs it by itself.
+- A pull request that touches the page, the server, the runner, the engine, the decks or the script runs it by itself.
 - By hand: `gh api -X POST repos/Natheddai/mtg-play/actions/workflows/verify-windows.yml/dispatches -f ref=<branch> -f 'inputs[games]=4' -f 'inputs[seed]=0'`
 - Results: the job log ends `RESULT <n> fault(s)`; the artifact `verify-windows` holds `report.md` and screenshots.
   Where artifact downloads are blocked, the job log has the whole report.

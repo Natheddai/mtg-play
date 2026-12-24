@@ -445,6 +445,8 @@ function permanents(seat, small) {
   ];
 }
 
+// The engine names a keyword "first_strike"; a card says "first strike".
+const keywordText = k => k.replace(/^cant_/, "can’t_").replaceAll("_", " ");
 function cardBody(def, p) {
   const f = facts(def) || {};
   const types = p ? p.types : (f.types || []);
@@ -469,7 +471,7 @@ function cardBody(def, p) {
     f.cost ? el("span", { class: "cost" }, f.cost) : null,
     el("span", { class: "nm" }, nameOf(def)),
     el("span", { class: "tl" }, types.join(" ") + (subs.length ? " — " + subs.join(" ") : "")),
-    kws.length ? el("span", { class: "kw" }, kws.join(", ")) : null,
+    kws.length ? el("span", { class: "kw" }, kws.map(keywordText).join(", ")) : null,
     tags.length ? el("span", { class: "tags" }, tags) : null,
     power !== null && power !== undefined ? el("span", { class: "pt" + (p && p.damage ? " hurt" : "") }, power + "/" + tough + (p && p.damage ? " (" + p.damage + " dmg)" : "")) : null,
   ];

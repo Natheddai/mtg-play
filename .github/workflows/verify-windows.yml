@@ -1,9 +1,6 @@
 # Plays the packaged app on real Windows by clicking its page (.claude/skills/verify/SKILL.md).
 name: verify-windows
 on:
-  push:
-    branches: ['claude/**']
-    paths: ['src/MtgPlay.Ui/**', 'src/MtgPlay/**', 'tools/verify/**', 'engine/**', 'decks/**', '.github/workflows/verify-windows.yml']
   pull_request:
     paths: ['src/MtgPlay.Ui/**', 'src/MtgPlay/**', 'tools/verify/**', 'engine/**', 'decks/**', '.github/workflows/verify-windows.yml']
   workflow_dispatch:
