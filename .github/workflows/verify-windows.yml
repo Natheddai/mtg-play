@@ -46,6 +46,7 @@ jobs:
               try { Rename-Item "$root\$part" "$part-hidden" -ErrorAction Stop } catch { if ($try -ge 10) { throw } }
             }
           }
+          exit 0   # 'build-server shutdown' can report failure after doing enough; the loop above throws if not
       - name: play it
         env:
           GAMES: ${{ github.event.inputs.games || '2' }}
