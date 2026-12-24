@@ -525,6 +525,13 @@ public static class Prompts
                 w.WriteString("sentence", ll.Description);
                 w.WriteNumber("maxTake", ll.MaxTake);
                 w.WriteBoolean("mayGraveyard", ll.MayGraveyard);
+                w.WriteNumber("least", ll.Least);
+                if (ll.Destinations is { } places && places.Length > 1)
+                {
+                    w.WriteStartArray("destinations");
+                    foreach (var d in places) w.WriteStringValue(d);
+                    w.WriteEndArray();
+                }
                 w.WriteStartArray("eligible");
                 for (int i = 0; i < ll.Cards.Length; i++) if (ll.Eligible.Contains(ll.Cards[i])) w.WriteNumberValue(i);
                 w.WriteEndArray();
@@ -843,8 +850,12 @@ public static class Prompts
                     sc.Cards.Where((_, i) => pick.Contains(i)).ToImmutableArray());
             case LibraryLookRequest ll:
                 // Picks are the cards taken; each pair names one card for the graveyard.
-                return new LibraryLookResponse(id, p, pick.Select(i => ll.Cards[i]).ToImmutableArray(),
-                    pairs.Select(x => ll.Cards[x[0]]).ToImmutableArray());
+                // An index past the cards names the other place for all the cards taken (1.18.0): Cards.Length + k.
+                return new LibraryLookResponse(id, p, pick.Where(i => i < ll.Cards.Length).Select(i => ll.Cards[i]).ToImmutableArray(),
+                    pairs.Select(x => ll.Cards[x[0]]).ToImmutableArray())
+                {
+                    Destination = pick.Where(i => i >= ll.Cards.Length).Select(i => ll.Destinations!.Value[i - ll.Cards.Length]).FirstOrDefault(),
+                };
             case ChooseModesRequest cm:
                 if (pick.Any(i => !cm.Options[i].Legal)) { error = "that mode can't be chosen"; return null; }
                 return new ChooseModesResponse(id, p, pick.Select(i => cm.Options[i].Index).ToImmutableArray());
@@ -913,7 +924,7 @@ public static class Prompts
         ScryRequest sc => sc.Cards.Length,
         ChooseSourceRequest cs => cs.Options.Length,
         ChooseObjectsRequest co => co.Options.Length,
-        LibraryLookRequest ll => ll.Cards.Length,
+        LibraryLookRequest ll => ll.Cards.Length + (ll.Destinations is { } places && places.Length > 1 ? places.Length : 0),
         ChooseWordRequest cw => cw.Options.Length,
         AlternativeCostRequest alt => alt.Options.Length,
         ProliferateRequest pf => pf.Permanents.Length + pf.Players.Length,

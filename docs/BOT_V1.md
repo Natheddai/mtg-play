@@ -467,3 +467,8 @@ card without a row in it is played by the general rules.
 - **Free cast:** the card with the highest mana value, each once a turn, then nothing.
 - **Convoke:** the engine's suggestion with its creatures. **Look groups:** one card for each group where possible.
 - **An Aura entering without being cast:** on a permanent the bot controls when it can.
+- **Profile `default@1.4.0`:** `haven_of_the_spirit_dragon#1` = never (no change in play: an ability without a row was
+  never activated), `ossification` and its trigger = removal (cast when an opposing creature is worth exiling),
+  `return_to_nature` = never (it cannot hit creatures, and without care the bot would destroy its own artifact),
+  `tyvar_s_stand` = protect (never cast in bot v1). These change play, so the finish line was rerun on seeds 9000-9999.
+- **Look with a least number or two destinations:** bot-v1 takes one card per group and leaves them in the hand.

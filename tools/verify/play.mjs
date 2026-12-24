@@ -78,6 +78,8 @@ const LOOK = `(() => {
     request: prompt ? prompt.dataset.request || null : null,
     ask: t(document.querySelector(".prompt .ask")) || t(prompt),
     hint: t(document.querySelector(".prompt .hint")),
+    busy: typeof busy !== "undefined" && !!busy,
+    quiet: typeof prompt_ === "function" && !!(prompt_() && prompt_().quiet),
     err: all(".prompt .err").map(t).join(" | "),
     buttons: list(".prompt .btns button"),
     loose: list(".you .stats .btns button"),
@@ -114,7 +116,7 @@ async function step(rng, seen, stuck, passQuiet = false) {
     return click(nth("#menu button", b.i), "menu line " + b.text);
   }
   // The stop count: a priority the server calls quiet is passed without drawing, so both settings play the same game.
-  if (passQuiet && !seen.over && /^(Your move|You may respond)/.test(seen.ask) && await page.eval(`!!(prompt_() && prompt_().quiet)`)) {
+  if (passQuiet && !seen.over && /^(Your move|You may respond)/.test(seen.ask) && seen.quiet) {
     const pass = seen.buttons.find(b => !b.disabled && /^Pass/.test(b.text));
     if (!pass) return false;
     return click(nth(".prompt .btns button", pass.i), "button " + pass.text);
@@ -215,7 +217,13 @@ async function playOn(rng, label, { maxClicks = 6000, meddle = null, passQuiet =
     }
     if (clicks >= maxClicks) { note(label + ": stopped after " + clicks + " clicks"); return { clicks, ended: false }; }
     if (meddle) await meddle(clicks, await page.eval(LOOK));
-    await step(rng, await page.eval(LOOK), stuck, passQuiet);
+    let now = await page.eval(LOOK);
+    if (passQuiet) {
+      // One snapshot, and never a draw on a question the page is answering itself: rng draws must not depend on timing.
+      if (/passing for you/.test(now.hint)) { await sleep(500); const later = await page.eval(LOOK); if (later.request !== now.request) continue; now = later; }
+      if (now.busy || !now.request) continue;
+    }
+    await step(rng, now, stuck, passQuiet);
     clicks++;
   }
 }

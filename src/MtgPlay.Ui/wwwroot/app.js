@@ -669,7 +669,11 @@ function promptBar(p) {
       ask = p.sentence || "Look at the top of your library";
       // picks: cards taken into hand; pairs: cards sent to the graveyard.
       const inYard = i => sel.pairs.some(q => q[0] === i);
-      hint = "Top of your library first. " + (p.eligible.length ? "You may take up to " + p.maxTake + " into your hand." : "There is nothing here you can take.") +
+      const places = p.destinations || [];
+      const into = places.length ? "" : " into your hand";
+      hint = "Top of your library first. " + (!p.eligible.length ? "There is nothing here you can take."
+        : p.least > 0 ? "Take " + (p.least === p.maxTake ? p.least : "at least " + p.least + " and at most " + p.maxTake) + into + "."
+        : "You may take up to " + p.maxTake + into + ".") +
         " The others stay in your library. Press Done when ready.";
       btns = p.options.map(o => {
         const taken = sel.picks.includes(o.i), canTake = p.eligible.includes(o.i);
@@ -689,7 +693,17 @@ function promptBar(p) {
         return el("span", { class: "scry" }, cardBtn(o.def, optionText(p, o), () => showCard(o.def)),
           canTake && p.maxTake > 0 ? btn("Take", take, taken ? "picked" : "") : null,
           p.mayGraveyard ? btn("Graveyard", yard, inYard(o.i) ? "picked" : "") : null);
-      }).concat([btn("Done" + (sel.picks.length ? " (take " + sel.picks.length + ")" : ""), () => answer(sel.picks.slice(), sel.pairs.slice()), "primary")]);
+      });
+      // "hand", or "hand" and "battlefield": one place for all the cards taken, named by an index past the cards.
+      const done = (label, extra) => {
+        const b = btn(label + (sel.picks.length ? " (" + sel.picks.length + ")" : ""),
+          () => answer(sel.picks.concat(extra), sel.pairs.slice()), "primary");
+        b.disabled = sel.picks.length < (p.least || 0);
+        return b;
+      };
+      if (places.length && sel.picks.length)
+        btns = btns.concat(places.map((d, k) => done(d === "battlefield" ? "Done: onto the battlefield" : "Done: into your hand", [p.options.length + k])));
+      else btns = btns.concat([done("Done", [])]);
       break;
     }
     case "ChooseModesRequest":

@@ -10,6 +10,8 @@ public static partial class Program
 {
     private static void RepinNewRequestTests()
     {
+        Test("0.6.0 look with a least number: the page is told how many must be taken", LookLeast);
+        Test("0.6.0 look with two destinations: the page can put the cards in the hand or onto the battlefield", LookDestinations);
         Test("0.5.0 look at the top cards: agents take at most the maximum from the eligible, the page takes and discards", LibraryLook);
         Test("0.5.0 choose a colour or type: agents choose a listed word, the page offers each", ChooseWords);
         Test("0.5.0 alternative cost: agents pay an affordable one, the page marks the other", AlternativeCosts);
@@ -157,5 +159,25 @@ public static partial class Program
         var r = new LibraryLookRequest(1, 0, 5, 2, ImmutableArray.Create(1, 2), ImmutableArray.Create(1, 2), 2, false, "Look")
         { CardDefinitions = ImmutableArray.Create("plains", "plains"), Groups = groups };
         Eq(Ask<LibraryLookResponse>(NewBot(), new Board(), r).Take.Length, 2, "bot");
+    }
+
+    private static LibraryLookRequest MustTake() => new(1, 0, 5, 1, ImmutableArray.Create(901, 902), ImmutableArray.Create(901), 1, false, "Look")
+    { CardDefinitions = ImmutableArray.Create("plains", "plains"), Least = 1, Destinations = ImmutableArray.Create("hand", "battlefield") };
+
+    private static void LookLeast()
+    {
+        var r = MustTake();
+        Eq(P6Prompt(r, new Board().View()).GetProperty("least").GetInt32(), 1, "least");
+        Eq(Ask<LibraryLookResponse>(NewBot(), new Board(), r).Take.Length, 1, "bot takes");
+    }
+
+    private static void LookDestinations()
+    {
+        var r = MustTake();
+        Eq(P6Prompt(r, new Board().View()).GetProperty("destinations").GetArrayLength(), 2, "places offered");
+        var hand = P6Answer<LibraryLookResponse>(r, new[] { 0, 2 }, Array.Empty<int[]>());
+        Assert(hand.Take.SequenceEqual(new[] { 901 }) && hand.Destination == "hand", "into the hand");
+        var field = P6Answer<LibraryLookResponse>(r, new[] { 0, 3 }, Array.Empty<int[]>());
+        Assert(field.Take.SequenceEqual(new[] { 901 }) && field.Destination == "battlefield", "onto the battlefield");
     }
 }
