@@ -4,10 +4,9 @@
 Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/handoff-archive.md` (history; read a block only when a line here points at it).
 
 ## State <!-- budget 2000 -->
-- **Version:** play 0.3.0 (P6), in its open PR from `claude/project-thread-9e6wdz`, code head `b801acd`; waits for
-  review. `main` `ec03bd5` = play 0.2.3.
-- **Current ruling:** `rulings/PLAY-2026-12-23-p6-repin-0.3.52.md`. No Windows zip since 0.1.11 (user, 2026-12-17:
-  wait for a larger update).
+- **Version:** play 0.4.0 (test-build preparation), PR 18. `main` `26de69d` = play 0.3.0.
+- **Current ruling:** none (coordinator's brief); last: `rulings/PLAY-2026-12-23-p6-repin-0.3.52.md`.
+- **Windows build:** CI artifact `mtg-play-windows`, self-contained; never tried on a real Windows screen.
 - **Engine pin:** 0.3.52, `PlayerApi` 1.9.0 (`engine/0.3.52/PLAYER_API.md`).
   **Decks pin:** compiler `6932ea9` (`decks/`): dain, frodo, slow_samurai, vrondiss.
 - **Agents:** random-1 and random-2 1.3.0, human (version = play version), **bot-v1 1.2.0** with profile
@@ -17,12 +16,12 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
   fresh judging range and sets it as the PR default in that change.
 - **User decision (2026-12-05):** bot v1 mulligan keeps 7 with 2-6 lands and a spell while the decks are stand-in heavy.
 - **Record schema:** play-record/2, summary play-summary/4, join play-join/1 (`docs/RECORD.md`); goldens in `tests/golden/`.
-- **Last local evidence:** `reports/2026-12-23-b801acd.md`.
+- **Last evidence:** `reports/2026-12-24-5950139.md`.
 - Interface, way of working, caps, workflows and toolchain notes: archive block "2026-12-17, from 5860fb9".
 
 ## Open items <!-- budget 5500 -->
-- **O-14** (playtest 2026-12-10) The saved human game is the record line only (summary), not the decisions, so a
-  played game cannot be replayed afterwards to check a complaint. Saving the decision list (or the log) would.
+- **O-14** (playtest 2026-12-10) The saved record line holds no decisions. A bug report (0.4.0) does (the human's
+  answers, which replay the game); a game without a report still can't be replayed.
 - **O-21** (0.1.11) A search that finds nothing gets no log line ("The search found no matching card.", ruling §2.11):
   `GameLog` compares views after each engine step and can't tell a search's shuffle from any other shuffle. Needs a
   search event on the surface (O-12a) or a cheaper signal.
@@ -36,9 +35,7 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
   damage, tapping, or an exiled card's owner (engine: exile `CardView` has no owner). Waits on O-12a and that owner
   field. Log kinds not reached by the pinned decks: exiled from the battlefield, battlefield to command zone, exile
   added/left, put into a hand other than by drawing, poison, left the game.
-- **O-19** No screenshot of the page can be taken in the build workspace (no headless browser; the Playwright
-  download is blocked; don't install tools to work round it). UI-2 used the ruling's fallback: a page test per
-  screenshot, and the user's Windows try as the visual check.
+- **O-19** Screenshots work in the build workspace now (Chromium and Playwright are preinstalled).
 - **O-3** Ward guard and menace retry are unit-tested only; no card in the pinned decks has ward or menace.
 - **O-6** The menace retry keys on the engine's message text; the engine has no structured rejection reason.
 - **O-8** The engine's mana-ability flag (PlayerApi 1.5.0) now drives the page's auto-pass and bot-v1's role table.
@@ -72,7 +69,7 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
   stays until the user rules on it.
 
 ## Next <!-- budget 1200 -->
-- **P6 review:** win rate and slow-game share come from the CI finish-line run on the PR (bar 70%; under it is a
-  finding, not a retune).
-- UI-3 (own window, no terminal, Quit) is untested on real Windows.
+- **Real test build**, near 275 of 305 deck lines: re-pin engine and decks. The re-pin must let the human seat answer
+  the two new questions (look at the top cards; choose a colour or type).
+- UI-3 (own window, no terminal, Quit) and the report button are untested on real Windows.
 - `§2.7 menus, live` takes about 10 minutes alone: a test to make cheaper in a later slice.

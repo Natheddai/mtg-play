@@ -19,6 +19,10 @@ public sealed record UiOptions
     public required string DecksDir { get; init; }
     /// <summary>Where finished games are appended (play-record/2, one line per game). Null = not written (tests).</summary>
     public string? RecordsPath { get; init; }
+    /// <summary>Where bug reports are written. Null = no report can be saved.</summary>
+    public string? ReportDir { get; init; }
+    /// <summary>Test only, runner side: called inside an answer, to make it fail the way an engine error would.</summary>
+    public Action? DebugFault { get; init; }
     /// <summary>Test only, runner side: changes the setup before a game starts (the non-interference test).</summary>
     public Func<Runner.Setup, Runner.Setup>? SetupTransform { get; init; }
     /// <summary>Test only, runner side: a value added to /api/state under "debug" (the ablation of the P2 test).</summary>
@@ -56,6 +60,8 @@ public sealed class UiServer : IAsyncDisposable
     private string? _lastRejection;
     private GameResult? _result;
     private string? _recordError;
+    private readonly List<HumanAnswer> _answers = new();
+    private string? _problem;
 
     public UiServer(UiOptions o) { _o = o; }
 
@@ -96,6 +102,8 @@ public sealed class UiServer : IAsyncDisposable
         app.MapPost("/api/new", async (HttpRequest rq) => Json(NewGame(await ReadBody(rq))));
         app.MapPost("/api/answer", async (HttpRequest rq) => Json(AnswerReq(await ReadBody(rq))));
         app.MapPost("/api/concede", () => Json(Concede()));
+        app.MapPost("/api/report", () => Json(Report()));
+        app.MapGet("/api/missing", () => Json(Missing()));
         // UI-3: the Quit button. The answer goes out first, then the program stops.
         app.MapPost("/api/quit", (HttpContext ctx) =>
         {
@@ -192,8 +200,9 @@ public sealed class UiServer : IAsyncDisposable
             _lastRejection = null;
             _result = null;
             _recordError = null;
-            Advance();
-            return Ok();
+            _answers.Clear();
+            _problem = null;
+            return Guard(Advance);
         }
     }
 
@@ -212,17 +221,24 @@ public sealed class UiServer : IAsyncDisposable
             bool back = body.TryGetProperty("cancel", out var c) && c.ValueKind == JsonValueKind.True;
             var resp = back ? Prompts.Cancel(req, requestId, out var err) : Prompts.Answer(req, requestId, pick, pairs, out err);
             if (resp == null) return Error(err!);
-            var result = _game.SubmitExternal(HumanSeat, resp);
-            if (!result.Ok)
+            // Kept before the engine sees it, so a report after an error holds the answer that caused it.
+            _answers.Add(new HumanAnswer(requestId, pick, pairs, Cancel: back));
+            string? rejected = null;
+            var done = Guard(() =>
             {
-                // P5, human seat: the engine's reason is shown and the request asked again; counted in the record.
-                _lastRejection = result.Rejection?.Reason ?? "(no reason)";
-                return Rejected(_lastRejection);
-            }
-            _lastRejection = null;
-            Observe(_game, _log!);
-            Advance();
-            return Ok();
+                _o.DebugFault?.Invoke();
+                var result = _game.SubmitExternal(HumanSeat, resp);
+                if (!result.Ok)
+                {
+                    // P5, human seat: the engine's reason is shown and the request asked again; counted in the record.
+                    rejected = _lastRejection = result.Rejection?.Reason ?? "(no reason)";
+                    return;
+                }
+                _lastRejection = null;
+                Observe(_game, _log!);
+                Advance();
+            });
+            return rejected != null ? Rejected(rejected) : done;
         }
     }
 
@@ -231,13 +247,67 @@ public sealed class UiServer : IAsyncDisposable
         lock (_lock)
         {
             if (_game == null || _game.EndedBy != null) return Error("no game in progress");
-            _game.Leave(HumanSeat);   // 104.3a
-            Observe(_game, _log!);
-            _lastRejection = null;
-            Advance();
-            return Ok();
+            _answers.Add(new HumanAnswer(-1, Array.Empty<int>(), Array.Empty<int[]>(), Concede: true));
+            return Guard(() =>
+            {
+                _game.Leave(HumanSeat);   // 104.3a
+                Observe(_game, _log!);
+                _lastRejection = null;
+                Advance();
+            });
         }
     }
+
+    /// <summary>Runs a game step; an error is kept for the bug report and the page is told to make one.</summary>
+    private string Guard(Action step)
+    {
+        try { step(); return Ok(); }
+        catch (Exception e)
+        {
+            _problem = e.ToString();
+            return Write(w => { w.WriteBoolean("ok", false); w.WriteString("crashed", BugReport.Scrub(e.Message)); });
+        }
+    }
+
+    private string Report()
+    {
+        lock (_lock)
+        {
+            if (_game == null) return Error("start a game first");
+            if (_o.ReportDir == null) return Error("this program has nowhere to save reports");
+            try
+            {
+                string text = BugReport.Write(new BugReport.Input(_game.GameSeed, _deck, SeatsFor(_deck), _game.SeatHandle(HumanSeat),
+                    _log!, _answers, _lastRejection, _problem, _result?.EndedBy));
+                string name = BugReport.Save(_o.ReportDir, _game.GameSeed, text);
+                return Write(w => { w.WriteBoolean("ok", true); w.WriteString("file", name); w.WriteString("folder", Path.GetFileName(_o.ReportDir)); });
+            }
+            catch (Exception e) { return Error("the report could not be saved: " + e.Message); }
+        }
+    }
+
+    private string Missing() => Write(w =>
+    {
+        w.WriteStartArray("decks");
+        foreach (var d in NotWorking.Read(_o.DecksDir, DeckOrder))
+        {
+            w.WriteStartObject();
+            w.WriteString("deck", d.Name);
+            w.WriteNumber("lines", d.Lines);
+            w.WriteStartArray("cards");
+            foreach (var c in d.Cards)
+            {
+                w.WriteStartObject();
+                w.WriteString("name", c.Name);
+                w.WriteNumber("count", c.Count);
+                w.WriteString("why", c.Why);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+    });
 
     /// <summary>The game log reads the human seat's view after every engine step (§2; P2: that seat's handle only).</summary>
     private void Observe(Runner.Session game, GameLog log)
