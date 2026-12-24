@@ -84,7 +84,10 @@ async function showMissing() {
   const res = await (await fetch("/api/missing", { cache: "no-store" })).json();
   const over = el("div", { class: "over", on: { click: e => { if (e.target === over) over.remove(); } } },
     el("div", { class: "box wide" }, el("h2", {}, "Cards that don't work yet"),
-      el("p", {}, "Each of these plays as a basic land for now."),
+      el("p", { class: "known" }, el("strong", {}, "Known fault: Norn’s Annex (Frodo deck) can crash the game. "),
+        "If a very large group of creatures (roughly 20 or more) attacks the player who has it, whether you or a computer player is attacking, " +
+        "the game runs out of memory and stops. Report a bug still saves the seed and the game log."),
+      el("p", {}, "Each of the cards below plays as a basic land for now."),
       el("div", { class: "listbox missing" }, res.decks.map(d => el("section", {},
         el("h4", {}, (DECK_TITLES[d.deck] || d.deck) + ": " + d.cards.length + " of " + d.lines + " card names"),
         el("ul", { class: "list" }, d.cards.map(c => el("li", {}, el("strong", {}, c.name + (c.count > 1 ? " ×" + c.count : "")),

@@ -49,7 +49,7 @@ public static partial class Program
         Test("bot-v1 equip loop guard: an Equipment whose chosen creature is not offered is equipped once that turn (game seed 10)", BotEquipOnce);
         Test("bot-v1 follow-up: a refused target tries the others (no-ward first), then cancels; not cancelable: none", BotFollowUp);
         Test("bot-v1 in-game: every scenario rule holds in seeded games, every game replays, 0 rejections (§9.1-9.20, P4, P5)", BotInGameRules);
-        Test("bot-v1 v1.1 in-game: practice seeds 2003, 2007, 2067, 2183 (Vrondiss seat): R1 and R2 met and held, every game replays from its log (P4, P5)", BotV11InGame);
+        Test("bot-v1 v1.1 in-game: practice seeds 2107, 2111, 2319, 2323 (Vrondiss seat): R1 and R2 met and held, every game replays from its log (P4, P5)", BotV11InGame);
         Test("bot-v1 §9.23 every request kind that occurs is answered, rejections 0 (P5)", BotEveryKind);
         Test("bot-v1 review (a): role coverage over the games: every offered ability has a role or is an equip; 0 target requests for default-role cards", BotCoverage);
         Test("bot-v1 §9.21 determinism: the same seeds give byte-identical records; bot v1 never reads its stream", BotDeterminism);
@@ -999,7 +999,7 @@ public static partial class Program
         var o = new RunOptions { Agents = new[] { Random2Agent.AgentName, Random2Agent.AgentName, Random2Agent.AgentName, BotV1Agent.AgentName }, MaxTurnsPerSeat = 60 };
         var violations = new ConcurrentQueue<string>();
         var seen = new ConcurrentDictionary<string, int>();
-        ulong[] seeds = { 2003, 2007, 2067, 2183 };   // engine 0.3.60: 2003 meets R2, 2067 and 2183 meet R1
+        ulong[] seeds = { 2107, 2111, 2319, 2323 };   // decks 7a002ab: each meets R1 and R2
         var results = new GameResult[seeds.Length];
         System.Threading.Tasks.Parallel.For(0, seeds.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(2, Environment.ProcessorCount) }, i =>
         {
