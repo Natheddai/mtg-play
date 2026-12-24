@@ -266,7 +266,7 @@ async function windowSizes(label) {
     if (seen.wide > 2) fault("page wider than the window", w + "x" + h + ": " + seen.wide + " pixels too wide");
     // Every answer button and offered card must still be reachable at this size.
     const reach = await page.eval(`(() => [...document.querySelectorAll(".prompt .btns button, .card.offer, .turnbar button")].filter(e => {
-      e.scrollIntoView({ block: "nearest", inline: "nearest" });
+      e.scrollIntoView({ block: "center", inline: "nearest" });
       const r = e.getBoundingClientRect();
       return ![0.5, 0.15, 0.85].some(fx => [0.5, 0.15, 0.85].some(fy => { const h = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy); return h && (h === e || e.contains(h)); }));
     }).map(e => e.textContent.trim().slice(0, 40)))()`);
