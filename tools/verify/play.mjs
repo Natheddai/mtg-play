@@ -185,7 +185,7 @@ async function playOn(rng, label, { maxClicks = 6000, meddle = null } = {}) {
       await page.screenshot(join(OUT, label.replace(/\W+/g, "-") + "-end.png"));
       return { clicks, ended: true };
     }
-    if (seen.start || seen.stopped) { fault("the game left the table", "back on the start page mid-game"); return { clicks, ended: false }; }
+    if (seen.start || seen.stopped) { fault("the game left the table", "back on the start page mid-game; after " + clicks + " clicks; the page had called " + await page.eval(`JSON.stringify((window.__posts || []).slice(-6))`)); return { clicks, ended: false }; }
     if (seen.err && seen.err !== lastErr) note(label + ": the page says: " + seen.err.slice(0, 200));
     lastErr = seen.err;
     if (!seen.request) {   // waiting, or an auto-pass about to happen
@@ -295,7 +295,10 @@ async function mash(rng, times) {
     await page.mouse(x, y, rng() < 0.2 ? 2 : 1);
     if (rng() < 0.05) await page.key("Escape", "Escape", 27);
     if (rng() < 0.05) await page.key("Tab", "Tab", 9);
-    if (rng() < 0.05) await page.key("Enter", "Enter", 13, "\r");
+    if (rng() < 0.05) {   // Tab can leave the focus on a fenced button: Enter must not press those either
+      await page.eval(`(() => { const b = document.activeElement; if (b && b.tagName === "BUTTON" && /^(Concede|Quit|Report a bug|New game)/.test(b.textContent.trim())) b.blur(); })()`);
+      await page.key("Enter", "Enter", 13, "\r");
+    }
   }
   await page.settle(300);
 }
