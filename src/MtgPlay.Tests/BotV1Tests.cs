@@ -15,10 +15,10 @@ namespace MtgPlay.Tests;
 /// </summary>
 public static partial class Program
 {
-    /// <summary>SHA-256 of profiles/default.json as committed for default@1.3.0 (1.3.0, decks 8e6059a: three protect, two removal rows) (test 22; 1.0.1 added the two Metzali rows,
+    /// <summary>SHA-256 of profiles/default.json as committed for default@1.3.0 (1.3.0, decks 7a002ab: three protect, two removal rows) (test 22; 1.0.1 added the two Metzali rows,
     /// decks cfe9a2f; 1.1.0 changed only the version, for bot v1.1's rules R1 and R2; 1.2.0 added rows for Cloudshift and
     /// Rile).</summary>
-    public const string DefaultProfileSha256 = "92201ab0ae6fecf13de19be89643f611f1fbf9493da7828a6bec48b9a891b03d";
+    public const string DefaultProfileSha256 = "a39146c0e506e8c7fdb303dda5adccdfb617f853c3cf478ceb1ca2e0c5c9bc9a";
     private const int BotGamesPerSeat = 6;
 
     private static void BotV1Tests()
