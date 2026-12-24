@@ -183,7 +183,9 @@ public sealed class UiServer : IAsyncDisposable
     private string NewGame(JsonElement body)
     {
         string deck = body.TryGetProperty("deck", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString()! : DefaultDeck;
-        ulong seed = body.TryGetProperty("seed", out var s) && s.ValueKind == JsonValueKind.Number ? s.GetUInt64() : 0;
+        ulong seed = 0;
+        if (body.TryGetProperty("seed", out var s) && s.ValueKind == JsonValueKind.Number && !s.TryGetUInt64(out seed))
+            return Error("the seed must be a whole number, 0 or more");
         if (!DeckOrder.Contains(deck)) return Error($"unknown deck '{deck}'");
         lock (_lock)
         {
@@ -218,6 +220,8 @@ public sealed class UiServer : IAsyncDisposable
                 ? p.EnumerateArray().Select(x => x.GetInt32()).ToArray() : Array.Empty<int>();
             int[][] pairs = body.TryGetProperty("pairs", out var q) && q.ValueKind == JsonValueKind.Array
                 ? q.EnumerateArray().Select(x => x.EnumerateArray().Select(y => y.GetInt32()).ToArray()).ToArray() : Array.Empty<int[]>();
+            // Another window on the same game (a second double-click) may have answered this question already.
+            if (requestId != req.RequestId) return Write(w => { w.WriteBoolean("ok", false); w.WriteBoolean("stale", true); });
             bool back = body.TryGetProperty("cancel", out var c) && c.ValueKind == JsonValueKind.True;
             var resp = back ? Prompts.Cancel(req, requestId, out var err) : Prompts.Answer(req, requestId, pick, pairs, out err);
             if (resp == null) return Error(err!);

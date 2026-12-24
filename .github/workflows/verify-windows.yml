@@ -1,0 +1,65 @@
+# Plays the packaged app on real Windows by clicking its page (.claude/skills/verify/SKILL.md).
+name: verify-windows
+on:
+  pull_request:
+    paths: ['src/MtgPlay.Ui/**', 'src/MtgPlay/**', 'tools/verify/**', 'engine/**', 'decks/**', '.github/workflows/verify-windows.yml']
+  workflow_dispatch:
+    inputs:
+      games: { description: full games to play, default: '4' }
+      seed: { description: first seed, default: '0' }
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: 10.0.x
+      # The same publish as ci.yml's (P7: Microsoft's runtime packs, through a temporary config).
+      - name: publish the self-contained Windows build, zip it, unpack it as a player would
+        run: |
+          printf '%s' '<?xml version="1.0" encoding="utf-8"?><configuration><packageSources><clear /><add key="nuget.org" value="https://api.nuget.org/v3/index.json" /></packageSources></configuration>' > "$RUNNER_TEMP/nuget-publish.config"
+          dotnet publish src/MtgPlay.Ui -c Release -r win-x64 --self-contained -o out/ui \
+            -p:RestoreConfigFile="$(cygpath -w "$RUNNER_TEMP/nuget-publish.config")" -p:UseAppHost=true -p:PublishSingleFile=true \
+            -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -p:DebugSymbols=false -p:IsTransformWebConfigDisabled=true
+          cp -r decks out/ui/decks
+          powershell -NoProfile -Command "Compress-Archive -Path out/ui/* -DestinationPath out/game.zip; Expand-Archive out/game.zip -DestinationPath \"\$env:RUNNER_TEMP\\My Games\\MTG play\""
+      - name: hide every installed .NET, so the program has only what the zip holds
+        shell: powershell
+        run: |
+          # The folder itself is held open on the runner; the runtime host and the shared runtimes are what a program
+          # needs. A build server may still be holding them: stop whatever has a file of theirs loaded, then rename.
+          dotnet build-server shutdown
+          $root = "$env:ProgramFiles\dotnet"
+          foreach ($part in 'host', 'shared') {
+            for ($try = 1; Test-Path "$root\$part"; $try++) {
+              Get-Process | Where-Object { $_.Id -ne $PID -and ($_.Modules.FileName -like "$root\*") } | ForEach-Object { "stopping $($_.Name)"; Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
+              Start-Sleep -Seconds 3
+              try { Rename-Item "$root\$part" "$part-hidden" -ErrorAction Stop } catch { if ($try -ge 10) { throw } }
+            }
+          }
+          exit 0   # 'build-server shutdown' can report failure after doing enough; the loop above throws if not
+      - name: play it
+        env:
+          GAMES: ${{ github.event.inputs.games || '2' }}
+          SEED: ${{ github.event.inputs.seed || '0' }}
+          DOTNET_ROOT: C:\nonexistent
+        run: |
+          app="$(cygpath -u "$RUNNER_TEMP")/My Games/MTG play/MtgPlay.Ui.exe"
+          node tools/verify/play.mjs --app "$(cygpath -m "$app")" --games "$GAMES" --seed "$SEED" --headed --out out/verify
+      - name: the report
+        if: always()
+        run: cat out/verify/report.md
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: verify-windows
+          path: out/verify/

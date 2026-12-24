@@ -74,7 +74,16 @@ public static class Prompts
     public static bool IsManaAbility(AvailableAction a) =>
         a.Type == PriorityActionType.ActivateManaAbility || a.IsManaAbility;
 
-    public static void Write(Utf8JsonWriter w, DecisionRequest r, PlayerView v, SortedSet<string> defs, Func<string, string?>? nameOf = null)
+    /// <summary>How many targets a spell's request without Min and Max asks for. The request does not say whether the
+    /// card is being cast as its Adventure, so both counts bound it. No card facts: the old open range.</summary>
+    private static (int Min, int Max) SpellTargets(CardFactsView? f, int options)
+    {
+        var counts = new[] { f?.TargetsRequired ?? 0, f?.AdventureTargetsRequired ?? 0 }.Where(n => n > 0).ToArray();
+        return counts.Length == 0 ? (1, options) : (counts.Min(), counts.Max());
+    }
+
+    public static void Write(Utf8JsonWriter w, DecisionRequest r, PlayerView v, SortedSet<string> defs, Func<string, string?>? nameOf = null,
+        Func<string, CardFactsView?>? factsOf = null)
     {
         string mode = ModeOf(r);
         w.WriteStartObject();
@@ -136,10 +145,13 @@ public static class Prompts
                 break;
             case TargetSelectionRequest t:
                 defs.Add(t.DefinitionId);
-                TargetOptions(w, t.Options); min = t.Min ?? 1; max = t.Max ?? t.Options.Length;
+                TargetOptions(w, t.Options);
+                // PLAYER_API 1.8.0: both null means exactly the spell's TargetsRequired.
+                (min, max) = t.Min == null && t.Max == null ? SpellTargets(factsOf?.Invoke(t.DefinitionId), t.Options.Length)
+                    : (t.Min ?? 1, t.Max ?? t.Options.Length);
                 break;
             case AbilityTargetsRequest t:
-                TargetOptions(w, t.Options); min = t.Min ?? 1; max = t.Max ?? t.Options.Length;
+                TargetOptions(w, t.Options); min = t.Min ?? 1; max = t.Max ?? 1;   // both null: exactly one (PLAYER_API)
                 break;
             case ChooseCopyTargetsRequest t:
                 defs.Add(t.CopiedDefinitionId);

@@ -1,0 +1,176 @@
+// A browser driven the way a person drives it: real mouse and key events at screen positions, over the DevTools
+// protocol. No packages (P7): Node's own fetch and WebSocket, and the Edge or Chrome already on the machine.
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+export const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+export function findBrowser() {
+  const pf = [process.env["ProgramFiles(x86)"], process.env.ProgramFiles].filter(Boolean);
+  const all = [process.env.VERIFY_BROWSER,
+    ...pf.map(d => join(d, "Microsoft", "Edge", "Application", "msedge.exe")),
+    "/opt/pw-browsers/chromium", "/usr/bin/microsoft-edge", "/usr/bin/google-chrome", "/usr/bin/chromium"];
+  const found = all.find(p => p && existsSync(p));
+  if (!found) throw new Error("no Edge or Chrome found; set VERIFY_BROWSER");
+  return found;
+}
+
+export async function launch({ headed = false, width = 1280, height = 800 } = {}) {
+  const profile = mkdtempSync(join(tmpdir(), "verify-"));
+  const args = ["--remote-debugging-port=0", "--user-data-dir=" + profile, "--no-first-run", "--no-default-browser-check",
+    "--disable-features=msEdgeFirstRunExperience", "--window-size=" + width + "," + height, "about:blank"];
+  if (!headed) args.unshift("--headless=new");
+  if (process.platform === "linux") args.unshift("--no-sandbox");
+  const proc = spawn(findBrowser(), args, { stdio: "ignore" });
+  const portFile = join(profile, "DevToolsActivePort");
+  for (let i = 0; i < 300 && !existsSync(portFile); i++) await sleep(100);
+  await sleep(100);
+  const [port, path] = readFileSync(portFile, "utf8").trim().split("\n");
+  const ws = new WebSocket("ws://127.0.0.1:" + port + path);
+  await new Promise((ok, bad) => { ws.onopen = ok; ws.onerror = bad; });
+  const waiting = new Map(), pages = new Map();
+  let next = 1;
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.id !== undefined) {
+      const w = waiting.get(m.id); waiting.delete(m.id);
+      if (w) m.error ? w.bad(new Error(w.method + ": " + m.error.message)) : w.ok(m.result);
+    } else if (m.sessionId && pages.has(m.sessionId)) pages.get(m.sessionId).event(m.method, m.params);
+  };
+  const send = (method, params, sessionId) => new Promise((ok, bad) => {
+    const id = next++;
+    waiting.set(id, { ok, bad, method });
+    ws.send(JSON.stringify({ id, method, params: params || {}, sessionId }));
+  });
+  return {
+    async page(url, faults) {
+      const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+      const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+      const p = new Page((m, a) => send(m, a, sessionId), faults);
+      pages.set(sessionId, p);
+      for (const d of ["Page", "Runtime", "Network", "Log"]) await p.send(d + ".enable");
+      await p.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+      await p.goto(url);
+      return p;
+    },
+    async close() { try { await send("Browser.close"); } catch { /* already gone */ } proc.kill(); },
+  };
+}
+
+class Page {
+  constructor(send, faults) {
+    this.send = send;
+    this.faults = faults;          // (kind, detail) => void
+    this.pending = new Set();      // requests in flight
+    this.dialogs = [];             // text of every alert/confirm, newest last
+    this.acceptDialogs = true;
+  }
+
+  event(method, p) {
+    if (method === "Runtime.exceptionThrown")
+      this.faults("page script error", p.exceptionDetails.exception?.description || p.exceptionDetails.text);
+    else if (method === "Runtime.consoleAPICalled" && p.type === "error")
+      this.faults("console error", p.args.map(a => a.value ?? a.description).join(" "));
+    else if (method === "Network.requestWillBeSent") this.pending.add(p.requestId);
+    else if (method === "Network.loadingFinished" || method === "Network.loadingFailed") this.pending.delete(p.requestId);
+    else if (method === "Network.responseReceived" && p.response.status >= 400 && !p.response.url.endsWith("favicon.ico"))
+      this.faults("server error", p.response.status + " " + new URL(p.response.url).pathname);
+    else if (method === "Page.javascriptDialogOpening") {
+      this.dialogs.push(p.message);
+      this.send("Page.handleJavaScriptDialog", { accept: this.acceptDialogs }).catch(() => {});
+    }
+  }
+
+  async goto(url) { await this.send("Page.navigate", { url }); await this.settle(300); }
+  async reload() { await this.send("Page.reload"); await sleep(200); await this.settle(200); }
+
+  async eval(expression) {
+    const r = await this.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+    if (r.exceptionDetails) throw new Error("driver script: " + (r.exceptionDetails.exception?.description || r.exceptionDetails.text));
+    return r.result.value;
+  }
+
+  /** Waits until no request has been in flight for `quiet` ms. */
+  async settle(quiet = 40, timeout = 30000) {
+    const end = Date.now() + timeout;
+    let calm = Date.now();
+    while (Date.now() < end) {
+      await sleep(10);
+      if (this.pending.size) calm = Date.now();
+      else if (Date.now() - calm >= quiet) return true;
+    }
+    this.faults("no answer", "a request was still running after " + timeout / 1000 + " s");
+    this.pending.clear();
+    return false;
+  }
+
+  async mouse(x, y, count = 1) {
+    await this.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+    await this.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: count });
+    await this.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: count });
+  }
+
+  async key(key, code, keyCode, text) {
+    await this.send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", key, code, windowsVirtualKeyCode: keyCode, text });
+    await this.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: keyCode });
+  }
+
+  async type(text) { await this.send("Input.insertText", { text }); }
+
+  /**
+   * Clicks the element the script `find` returns, where a person could: at a point of it that is on screen and not
+   * under something else, scrolling only what a person can scroll. Returns false (and records why) when there is none.
+   */
+  async click(find, what, { twice = false, quiet = false, wait = 600000 } = {}) {
+    // Measure, point, look again: hovering can move a card (the hand lifts it), and the page redraws itself.
+    let at, under = "";
+    for (let tries = 0; ; tries++) {
+      at = await this.eval(`(() => {
+      const e = (${find});
+      if (!e) return { gone: true };
+      const sees = () => {
+        const r = e.getBoundingClientRect();
+        for (const fy of [0.5, 0.2, 0.8]) for (const fx of [0.5, 0.12, 0.88, 0.3, 0.7]) {
+          const x = r.left + r.width * fx, y = r.top + r.height * fy;
+          const hit = document.elementFromPoint(x, y);
+          if (hit && (hit === e || e.contains(hit))) return { x, y };
+        }
+        return null;
+      };
+      let p = sees();
+      if (p) return p;
+      const hidden = [];
+      for (let a = e.parentElement; a && a !== document.body; a = a.parentElement)
+        if (/hidden|clip/.test(getComputedStyle(a).overflow)) hidden.push([a, a.scrollLeft, a.scrollTop]);
+      e.scrollIntoView({ block: "nearest", inline: "nearest" });
+      for (const [a, l, t] of hidden) { a.scrollLeft = l; a.scrollTop = t; }
+      p = sees();
+      if (p) return p;
+      const r = e.getBoundingClientRect();
+      const over = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { blocked: (over ? "under " + over.tagName.toLowerCase() + "." + over.className : "off the screen")
+        + " at " + Math.round(r.left) + "," + Math.round(r.top) + " size " + Math.round(r.width) + "x" + Math.round(r.height) };
+    })()`);
+      if (at.gone) return false;
+      if (at.blocked) { if (!quiet) this.faults("cannot be clicked", what + ": " + at.blocked); return false; }
+      await this.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y });
+      await sleep(20);
+      under = await this.eval(`(() => { const e = (${find}); const h = document.elementFromPoint(${at.x}, ${at.y});
+        return !!e && !!h && (h === e || e.contains(h)) ? "" : h ? h.tagName.toLowerCase() + "." + h.className : "nothing"; })()`);
+      if (!under) break;
+      if (tries === 3) { if (!quiet) this.faults("moves away from the pointer", what + " (then under it: " + under + ")"); return false; }
+      await sleep(60);
+    }
+    await this.mouse(at.x, at.y);
+    if (twice) await this.mouse(at.x, at.y, 2);
+    await this.settle(40, wait);
+    return true;
+  }
+
+  async screenshot(file) {
+    const r = await this.send("Page.captureScreenshot", { format: "png" });
+    writeFileSync(file, Buffer.from(r.data, "base64"));
+  }
+}

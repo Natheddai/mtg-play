@@ -60,11 +60,13 @@ async function answer(pick, pairs) {
     const p = prompt_();
     const res = await post("/api/answer", { requestId: p.requestId, pick: pick || [], pairs: pairs || [] });
     if (!res.ok && res.error) note = "The page sent something it should not have: " + res.error;
+    if (res.stale) note = STALE;
     if (res.crashed) note = CRASHED;
     await load();
     if (res.crashed) alert(CRASHED);
   } finally { busy = false; }
 }
+const STALE = "That question was already answered, perhaps in another window. This is the game as it is now.";
 const CRASHED = "The game hit an error. Press Report a bug and send the file it saves.";
 
 // Saves the seed and the game log to a file the player can send.
@@ -98,6 +100,7 @@ async function back() {
     const p = prompt_();
     const res = await post("/api/answer", { requestId: p.requestId, cancel: true });
     if (!res.ok && res.error) note = "The page sent something it should not have: " + res.error;
+    if (res.stale) note = STALE;
     await load();
   } finally { busy = false; }
 }
@@ -136,7 +139,7 @@ function el(tag, attrs, ...kids) {
     if (k === "class") e.className = v; else if (k === "on") for (const [ev, f] of Object.entries(v)) e.addEventListener(ev, f);
     else if (k === "style") e.setAttribute("style", v); else e.setAttribute(k, v === true ? "" : v);
   }
-  for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) e.append(k.nodeType ? k : String(k));
+  for (const k of kids.flat(Infinity)) if (k !== null && k !== undefined && k !== false) e.append(k.nodeType ? k : String(k));
   return e;
 }
 
@@ -239,8 +242,9 @@ function poolAfter(p) {
 }
 function toggle(i) {
   const k = sel.picks.indexOf(i);
-  if (k >= 0) sel.picks.splice(k, 1); else sel.picks.push(i);
   const p = prompt_();
+  if (k >= 0) sel.picks.splice(k, 1);
+  else { if (p.max === 1) sel.picks = []; sel.picks.push(i); }   // one to choose: a second click changes the choice
   // A choice of exactly one thing goes straight away.
   if (p.min === 1 && p.max === 1 && sel.picks.length === 1) return answer(sel.picks);
   render();
@@ -305,7 +309,7 @@ async function runPlan(a) {
       const opt = p && p.kind === "PriorityActionRequest" ? p.options.find(o => same(o, s.action, s.oid, s.ability)) : null;
       if (!opt) { note = "Stopped tapping mana: " + (s.last ? actionLabel(a) : "tapping " + objName(s.oid)) + " is not offered now."; break; }
       let res = await post("/api/answer", { requestId: p.requestId, pick: [opt.i] });
-      if (!res.ok) { note = res.rejected ? null : "Stopped: " + res.error; await load(); return; }
+      if (!res.ok) { note = res.rejected ? null : res.stale ? STALE : "Stopped: " + res.error; await load(); return; }
       if (s.last) break;
       await load();
       p = prompt_();
@@ -441,6 +445,8 @@ function permanents(seat, small) {
   ];
 }
 
+// The engine names a keyword "first_strike"; a card says "first strike".
+const keywordText = k => k.replace(/^cant_/, "can’t_").replaceAll("_", " ");
 function cardBody(def, p) {
   const f = facts(def) || {};
   const types = p ? p.types : (f.types || []);
@@ -465,7 +471,7 @@ function cardBody(def, p) {
     f.cost ? el("span", { class: "cost" }, f.cost) : null,
     el("span", { class: "nm" }, nameOf(def)),
     el("span", { class: "tl" }, types.join(" ") + (subs.length ? " — " + subs.join(" ") : "")),
-    kws.length ? el("span", { class: "kw" }, kws.join(", ")) : null,
+    kws.length ? el("span", { class: "kw" }, kws.map(keywordText).join(", ")) : null,
     tags.length ? el("span", { class: "tags" }, tags) : null,
     power !== null && power !== undefined ? el("span", { class: "pt" + (p && p.damage ? " hurt" : "") }, power + "/" + tough + (p && p.damage ? " (" + p.damage + " dmg)" : "")) : null,
   ];
@@ -776,7 +782,7 @@ function showDetail(def, p) {
     el("h4", {}, f.name + (f.cost ? "  " + f.cost : "")),
     el("div", { class: "tl" }, (f.types || []).join(" ") + ((f.subtypes || []).length ? " — " + f.subtypes.join(" ") : "") + (f.power !== null ? "  " + f.power + "/" + f.toughness : "")),
     el("p", {}, f.text || ""),
-    p && p.damage ? el("p", {}, "Damage marked: " + p.damage) : null);
+    ...(p && p.damage ? [el("p", {}, "Damage marked: " + p.damage)] : []));
   detail.hidden = false;
 }
 function hideDetail() { detail.hidden = true; }
@@ -827,9 +833,13 @@ function endOverlay() {
 }
 
 async function concede() {
-  if (busy) return;
+  if (busy || !confirm("Concede this game? The computer players then finish it without you.")) return;
   busy = true;
-  try { const res = await post("/api/concede"); await load(); if (res.crashed) alert(CRASHED); } finally { busy = false; }
+  // The others play the whole rest of the game before the answer comes back: it can take a minute or two.
+  const wait = el("div", { class: "over", role: "status" }, el("div", { class: "box" }, el("h2", {}, "You conceded"),
+    el("p", {}, "The computer players are finishing the game. This can take a minute or two.")));
+  document.body.append(wait);
+  try { const res = await post("/api/concede"); await load(); if (res.crashed) alert(CRASHED); } finally { wait.remove(); busy = false; }
 }
 
 // UI-3: stops the program. The page stays; there is nothing more it can do.
@@ -844,9 +854,12 @@ async function quit() {
 // Which build is running (the user's ask, 2026-12-10: a way to see that an update reached the PC).
 function buildText() { return "version " + S.play + " (engine " + S.engine + ")"; }
 
+// The largest whole number the page can hold exactly; anything typed is brought into 0..that, and shown on leaving the box.
+const MAX_SEED = Number.MAX_SAFE_INTEGER;
+const seedFrom = t => Math.min(MAX_SEED, Math.max(0, Math.floor(Number(t) || 0)));
 function renderStart() {
   if (chosenDeck === null) chosenDeck = S.defaultDeck;
-  const seedInput = el("input", { type: "number", min: "0", step: "1", value: String(chosenSeed), id: "seed", on: { input: e => { chosenSeed = Math.max(0, Math.floor(Number(e.target.value) || 0)); } } });
+  const seedInput = el("input", { type: "number", min: "0", max: String(MAX_SEED), step: "1", value: String(chosenSeed), id: "seed", on: { input: e => { chosenSeed = seedFrom(e.target.value); }, change: e => { e.target.value = String(chosenSeed); } } });
   app.replaceChildren(el("div", { class: "start" },
     el("h1", {}, "Commander, four at the table"),
     el("p", { class: "lede" }, "You take the first seat with one of your decks. The other three decks are played by computer players that choose at random for now. The same deck and seed always deal the same game."),
@@ -862,7 +875,8 @@ function renderStart() {
 async function start() {
   if (busy) return;
   busy = true;
-  try { const res = await post("/api/new", { deck: chosenDeck, seed: chosenSeed }); sel = fresh(-1); note = null; await load(); if (res.crashed) alert(CRASHED); }
+  try { const res = await post("/api/new", { deck: chosenDeck, seed: chosenSeed }); sel = fresh(-1); note = null; await load();
+    if (res.crashed) alert(CRASHED); else if (!res.ok) alert("The game could not start: " + res.error); }
   finally { busy = false; }
 }
 

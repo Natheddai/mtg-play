@@ -19,6 +19,17 @@ public static class Program
 
     public static async Task<int> Main(string[] args)
     {
+        // The windowless program has no console: any failure to start is shown, never silent.
+        try { return await Run(args); }
+        catch (Exception e)
+        {
+            Fail($"could not start: {BugReport.Scrub(e.Message)}. Unzip the whole folder again and try once more.");
+            return 1;
+        }
+    }
+
+    private static async Task<int> Run(string[] args)
+    {
         int port = 5170;
         bool browser = true;
         string? decks = null, outPath = null;

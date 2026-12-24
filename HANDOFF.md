@@ -4,9 +4,9 @@
 Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/handoff-archive.md` (history; read a block only when a line here points at it).
 
 ## State <!-- budget 2000 -->
-- **Version:** play 0.4.0 (test-build preparation), PR 18. `main` `26de69d` = play 0.3.0.
+- **Version:** play 0.4.1 (Windows verify run and its fixes), PR 19.
 - **Current ruling:** none (coordinator's brief); last: `rulings/PLAY-2026-12-23-p6-repin-0.3.52.md`.
-- **Windows build:** CI artifact `mtg-play-windows`, self-contained; never tried on a real Windows screen.
+- **Windows build:** CI artifact `mtg-play-windows`, self-contained; played by clicking on GitHub's Windows runner (`.claude/skills/verify`).
 - **Engine pin:** 0.3.52, `PlayerApi` 1.9.0 (`engine/0.3.52/PLAYER_API.md`).
   **Decks pin:** compiler `6932ea9` (`decks/`): dain, frodo, slow_samurai, vrondiss.
 - **Agents:** random-1 and random-2 1.3.0, human (version = play version), **bot-v1 1.2.0** with profile
@@ -16,7 +16,7 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
   fresh judging range and sets it as the PR default in that change.
 - **User decision (2026-12-05):** bot v1 mulligan keeps 7 with 2-6 lands and a spell while the decks are stand-in heavy.
 - **Record schema:** play-record/2, summary play-summary/4, join play-join/1 (`docs/RECORD.md`); goldens in `tests/golden/`.
-- **Last evidence:** `reports/2026-12-24-5950139.md`.
+- **Last evidence:** `reports/2026-12-24-44b1178.md`.
 - Interface, way of working, caps, workflows and toolchain notes: archive block "2026-12-17, from 5860fb9".
 
 ## Open items <!-- budget 5500 -->
@@ -65,11 +65,13 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
   low win rate was combat, not roles (`docs/BOT_V1.md` §12, bot v1.1): still the weakest seat (58.8% on practice).
 - **O-26** (0.2.1) BOT_V1 asks still open from O-10 (closed): 3b's other-seat attack previews are not used; ask 4 (no
   "enters tapped" fact) and ask 5 (no ability description; bushido absent from `Keywords`).
+- **O-27** (0.4.1) Verify run, not fixed: after New game a reload shows the finished game; a second window updates only
+  when clicked; at 1366×657 the table and the hand don't fit without scrolling; a log line can read "sorcery., targeting".
 - **O-11** Decks cfe9a2f play 68-78 lands of 99 (stand-ins included; 87975a7: 85-90). Mulligan dial `keep7MaxLands` 6
   stays until the user rules on it.
 
 ## Next <!-- budget 1200 -->
 - **Real test build**, near 275 of 305 deck lines: re-pin engine and decks. The re-pin must let the human seat answer
-  the two new questions (look at the top cards; choose a colour or type).
-- UI-3 (own window, no terminal, Quit) and the report button are untested on real Windows.
+  the two new questions (look at the top cards; choose a colour or type). Needs the newer player build relayed.
+- Untried by any machine: SmartScreen, unzip by Explorer, a PC without Edge, the look on the user's screen.
 - `§2.7 menus, live` takes about 10 minutes alone: a test to make cheaper in a later slice.
