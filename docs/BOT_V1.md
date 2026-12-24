@@ -455,11 +455,12 @@ Samurai are `never`. Triggers that ask a target: Bifur `protect`; Hammers of Mor
 - **Proliferate (701.34a):** every own permanent listed, every opponent listed, never itself.
 - **"Unless you pay" (118.12a, ward):** pay.
 
-## 15. 1.4.0 (play 0.6.0: engine 0.3.67, decks 72270b2)
+## 15. 1.4.0 (play 0.6.0: engine 0.3.68, decks 72270b2)
 
 No ruling; the coordinator's brief (finish line after the Norn's Annex fix). Profile `default@1.3.0` unchanged: a new
 card without a row in it is played by the general rules.
 
+- **Mana in any combination** (1.24.0): all of the first colour listed.
 - **Attack costs with {W/P}** (random agents too): the engine's suggestion, which since 0.3.67 takes the least life.
   If it would still take all of the payer's life, the attack is cancelled and only attackers that cost nothing attack
   that turn.

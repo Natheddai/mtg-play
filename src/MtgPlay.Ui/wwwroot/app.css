@@ -188,3 +188,5 @@ button.card { border-left: 0; border-right: 0; border-bottom: 0; }
   .dock .prompt { max-height: 38vh; overflow: auto; }   /* a long list of choices scrolls inside the bar */
   html { scroll-padding-bottom: 300px; }
 }
+.btn.orderrow { display: flex; flex-direction: column; align-items: flex-start; text-align: left; max-width: 28rem; }
+.btn.orderrow .abtext { white-space: pre-line; font-weight: normal; }

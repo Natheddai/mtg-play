@@ -106,6 +106,14 @@ public abstract class RandomTable : IAgent
                 // 107.3a. Draws: one NextInt from Least to Most.
                 return new ChooseXResponse(id, p, r.Least + rng.NextInt(r.Most - r.Least + 1));
 
+            case ChooseManaMixRequest r:
+            {
+                // 106.1. Draws: one NextInt over the colours for each mana.
+                var counts = new int[r.Colors.Length];
+                for (int k = 0; k < r.Amount; k++) counts[rng.NextInt(r.Colors.Length)]++;
+                return new ChooseManaMixResponse(id, p, r.Colors.Select((c, i) => new ManaAmount(c, counts[i])).Where(m => m.Count > 0).ToImmutableArray());
+            }
+
             case FreeCastRequest r:
             {
                 // Draws: one NextInt over the cards not yet tried and "nothing". A cancel asks again (§4q), so each

@@ -32,7 +32,7 @@ public static class Prompts
         nameof(EntryChoiceRequest), nameof(ScryRequest), nameof(AttackCostRequest), nameof(ChooseSourceRequest),
         nameof(ChooseObjectsRequest), nameof(LibraryLookRequest), nameof(ChooseWordRequest),
         nameof(AlternativeCostRequest), nameof(ProliferateRequest), nameof(ChooseModesRequest), nameof(GiftRequest),
-        nameof(ChooseXRequest), nameof(FreeCastRequest));
+        nameof(ChooseXRequest), nameof(FreeCastRequest), nameof(ChooseManaMixRequest));
 
     public static string ModeOf(DecisionRequest r) => r switch
     {
@@ -45,6 +45,7 @@ public static class Prompts
             or ChooseModesRequest => "select",
         TriggerOrderRequest or ReplacementOrderRequest or OrderBlockersRequest or ArrangeLibraryTopRequest
             or AssignFoundCardsRequest => "order",
+        ChooseManaMixRequest => "mix",
         DeclareAttackersRequest => "attack",
         DeclareBlockersRequest => "block",
         ManaSourcesRequest or AttackCostRequest => "sources",
@@ -274,10 +275,13 @@ public static class Prompts
                 if (e.AllowNone) Opt(w, e.Options.Length, "None");
                 break;
             case TriggerOrderRequest t:
-                for (int i = 0; i < t.TriggerIds.Length; i++) Opt(w, i, $"Trigger {i + 1}");
+                for (int i = 0; i < t.TriggerIds.Length; i++) OrderOption(w, i, $"Trigger {i + 1}", t.Items);
                 break;
             case ReplacementOrderRequest rr:
-                for (int i = 0; i < rr.CandidateReplacementIds.Length; i++) Opt(w, i, $"Replacement {i + 1}");
+                for (int i = 0; i < rr.CandidateReplacementIds.Length; i++) OrderOption(w, i, $"Replacement {i + 1}", rr.Items);
+                break;
+            case ChooseManaMixRequest mix:
+                for (int i = 0; i < mix.Colors.Length; i++) Opt(w, i, mix.Colors[i].ToString());
                 break;
             case OrderBlockersRequest ob:
                 foreach (var (id, i) in ob.BlockerIds.Select((x, i) => (x, i))) PermanentOption(w, i, id, v, defs);
@@ -488,6 +492,7 @@ public static class Prompts
                 break;
             case TriggerOrderRequest t: w.WriteString("description", t.Description); break;
             case ReplacementOrderRequest rr: w.WriteString("description", rr.Description); break;
+            case ChooseManaMixRequest mix: w.WriteNumber("amount", mix.Amount); break;
             case OrderBlockersRequest ob:
                 w.WriteStartObject("attacker"); w.WriteNumber("oid", ob.AttackerId); w.WriteEndObject(); break;
             case OptionalEffectRequest o:
@@ -816,6 +821,12 @@ public static class Prompts
             case EntryChoiceRequest e: return new EntryChoiceResponse(id, p, pick[0] < e.Options.Length ? e.Options[pick[0]] : RandomTable.NoneChoice);
             case TriggerOrderRequest t: return new TriggerOrderResponse(id, p, pick.Select(i => t.TriggerIds[i]).ToImmutableArray());
             case ReplacementOrderRequest rr: return new ReplacementOrderResponse(id, p, pick.Select(i => rr.CandidateReplacementIds[i]).ToImmutableArray());
+            case ChooseManaMixRequest mix:
+                // One pair per colour used: [colour index, how much of it].
+                if (pairs.Any(x => x.Length != 2 || x[0] < 0 || x[0] >= mix.Colors.Length || x[1] < 1)
+                    || pairs.Select(x => x[0]).Distinct().Count() != pairs.Length || pairs.Sum(x => x[1]) != mix.Amount)
+                { error = "choose exactly " + mix.Amount + " mana"; return null; }
+                return new ChooseManaMixResponse(id, p, pairs.Select(x => new ManaAmount(mix.Colors[x[0]], x[1])).ToImmutableArray());
             case OrderBlockersRequest ob: return new OrderBlockersResponse(id, p, pick.Select(i => ob.BlockerIds[i]).ToImmutableArray());
             case OptionalEffectRequest: return new OptionalEffectResponse(id, p, pick[0] == 0);
             case CommanderZoneChoiceRequest: return new CommanderZoneChoiceResponse(id, p, pick[0] == 0);
@@ -931,6 +942,19 @@ public static class Prompts
         AttackCostRequest ac => ac.Options.Length,
         _ => 0,
     };
+
+    /// <summary>A trigger or replacement to order: the card's name, the ability's text and what set it off (§4s). A log
+    /// from before 1.24.0 has no items, and the row keeps its number.</summary>
+    private static void OrderOption(Utf8JsonWriter w, int i, string numbered, ImmutableArray<OrderItem>? items)
+    {
+        if (items is not { IsDefault: false } list || i >= list.Length) { Opt(w, i, numbered); return; }
+        w.WriteStartObject();
+        w.WriteNumber("i", i);
+        w.WriteString("label", list[i].SourceName);
+        w.WriteString("text", list[i].Text);
+        if (list[i].Cause is { } cause) w.WriteString("cause", cause);
+        w.WriteEndObject();
+    }
 
     private static ImmutableArray<Target> Targets(ImmutableArray<TargetOption> options, int[] pick) =>
         pick.Select(i => new Target(options[i].Type, options[i].Id)).ToImmutableArray();

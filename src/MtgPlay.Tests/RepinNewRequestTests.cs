@@ -18,9 +18,41 @@ public static partial class Program
         Test("0.5.0 proliferate: agents choose from those listed, the page answers permanents and players", Proliferates);
         Test("0.6.0 attack cost: a payment that would take the last life is cancelled", AttackCostLastLife);
         Test("0.6.0 modes, gift and X: agents answer within the bounds, the page offers each", ModesGiftX);
+        Test("0.6.0 mana mix: agents answer the exact amount, the page sends one pair for each colour", ManaMix);
+        Test("0.6.0 ordering: the page names each trigger and replacement, with its text and cause", OrderingNames);
         Test("0.6.0 free cast: agents try each card once, then nothing; the page offers each and nothing", FreeCasts);
         Test("0.6.0 convoke: agents send the engine's creatures, the page taps them", Convoke);
         Test("0.6.0 look groups: the bot takes at most one card for each group", LookGroups);
+    }
+
+    private static void ManaMix()
+    {
+        var r = new ChooseManaMixRequest(1, 0, 5, 9, 3, ImmutableArray.Create(ManaColor.Red, ManaColor.Green), "Add three mana");
+        for (ulong seed = 0; seed < 20; seed++)
+        {
+            var a = (ChooseManaMixResponse)P6Random(r, seed);
+            Assert(a.Mana.Sum(m => m.Count) == 3 && a.Mana.All(m => m.Count > 0 && r.Colors.Contains(m.Color)), "random");
+        }
+        Eq(Ask<ChooseManaMixResponse>(NewBot(), new Board(), r).Mana.Sum(m => m.Count), 3, "bot");
+        var p = P6Prompt(r, new Board().View());
+        Eq(p.GetProperty("mode").GetString(), "mix", "mode");
+        Eq(p.GetProperty("amount").GetInt32(), 3, "amount");
+        var page = P6Answer<ChooseManaMixResponse>(r, Array.Empty<int>(), new[] { new[] { 0, 1 }, new[] { 1, 2 } });
+        Assert(page.Mana.SequenceEqual(new[] { new ManaAmount(ManaColor.Red, 1), new ManaAmount(ManaColor.Green, 2) }), "page");
+        Assert(Prompts.Answer(r, 1, Array.Empty<int>(), new[] { new[] { 0, 2 } }, out _) is null, "too little is refused");
+    }
+
+    private static void OrderingNames()
+    {
+        var v = new Board().View();
+        var items = ImmutableArray.Create(new OrderItem(7, "Bear", "Draw a card.", "Bear died"), new OrderItem(8, "Elk", "Gain 1 life.", null));
+        var t = new TriggerOrderRequest(1, 0, ImmutableArray.Create(7, 8), "Order your triggers") { Items = items };
+        var o = P6Prompt(t, v).GetProperty("options");
+        Eq(o[0].GetProperty("label").GetString(), "Bear", "name");
+        Eq(o[0].GetProperty("text").GetString(), "Draw a card.", "text");
+        Eq(o[0].GetProperty("cause").GetString(), "Bear died", "cause");
+        Assert(!o[1].TryGetProperty("cause", out _), "no cause, no line");
+        Eq(P6Prompt(t with { Items = null }, v).GetProperty("options")[1].GetProperty("label").GetString(), "Trigger 2", "older log");
     }
 
     private static void LibraryLook()

@@ -155,6 +155,9 @@ public sealed partial class BotV1Core
                 return new GiftResponse(id, p, null);
             case ChooseXRequest r:
                 return new ChooseXResponse(id, p, r.Most);
+            case ChooseManaMixRequest r:
+                // All of the first colour listed, which is legal (§4s).
+                return new ChooseManaMixResponse(id, p, ImmutableArray.Create(new ManaAmount(r.Colors[0], r.Amount)));
             case FreeCastRequest r:
                 return FreeCast(r);
             case ChooseWordRequest r:

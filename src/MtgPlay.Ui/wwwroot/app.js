@@ -713,6 +713,19 @@ function promptBar(p) {
       ask = "Promise a gift? (the opponent you name draws a card)"; btns = p.options.map(o => btn(o.label, () => answer([o.i]))); break;
     case "ChooseXRequest":
       ask = p.sentence || "Choose X"; btns = p.options.map(o => btn(o.label, () => answer([o.i]))); break;
+    case "ChooseManaMixRequest": {
+      // 106.1: one click for each mana; the answer is sent when the amount is reached.
+      ask = "Choose " + p.amount + " mana in any combination of colours";
+      const had = i => sel.picks.filter(x => x === i).length;
+      hint = sel.picks.length + " of " + p.amount + " chosen.";
+      btns = p.options.map(o => btn(o.label + (had(o.i) ? " (" + had(o.i) + ")" : ""), () => {
+        sel.picks.push(o.i);
+        if (sel.picks.length === p.amount) return answer([], p.options.filter(c => had(c.i)).map(c => [c.i, had(c.i)]));
+        render();
+      }));
+      if (sel.picks.length) btns.push(btn("Start over", () => { sel.picks.length = 0; render(); }));
+      break;
+    }
     case "FreeCastRequest":
       ask = "Cast one of these without paying its mana cost?";
       btns = p.options.map(o => cardBtn(o.def, o.def ? nameOf(o.def) : o.label, () => answer([o.i]))); break;
@@ -806,7 +819,7 @@ function promptBar(p) {
         ArrangeLibraryTopRequest: "Arrange the top of your library", AssignFoundCardsRequest: "Assign the cards you found" }[p.kind];
       // The engine's text, without its rule numbers.
       hint = (p.description ? p.description.replace(/\s*\([^()]*\d{3}\.\d+[a-z]?[^()]*\)/g, "") + " " : "")
-        + (p.kind === "TriggerOrderRequest" ? "The first one you click resolves last. " : "") + (p.slots ? "Slots, in order: " + p.slots.join(", ") + ". " : "") + "Click them in the order you want, or keep the order shown.";
+        + (p.kind === "TriggerOrderRequest" ? "The first one you click resolves last. " : p.kind === "ReplacementOrderRequest" ? "The first one you click applies first. " : "") + (p.slots ? "Slots, in order: " + p.slots.join(", ") + ". " : "") + "Click them in the order you want, or keep the order shown.";
       btns = orderButtons(p); break;
     default:
       ask = "The engine asks “" + p.kind + "”, which this page cannot answer yet.";
@@ -880,11 +893,17 @@ function orderButtons(p) {
   const out = [];
   for (const o of p.options) {
     const at = sel.picks.indexOf(o.i);
-    out.push(cardBtn(o.def, (at >= 0 ? (at + 1) + ". " : "") + optionText(p, o), () => {
+    const pickIt = () => {
       if (at >= 0) sel.picks.splice(at, 1); else sel.picks.push(o.i);
       if (sel.picks.length === p.options.length) return answer(sel.picks.slice());
       render();
-    }, at >= 0 ? "picked" : ""));
+    };
+    const place = at >= 0 ? (at + 1) + ". " : "";
+    if (o.text === undefined) out.push(cardBtn(o.def, place + optionText(p, o), pickIt, at >= 0 ? "picked" : ""));
+    // Rows are numbered as listed, so two that read the same can still be told apart.
+    else out.push(el("button", { class: "btn orderrow" + (at >= 0 ? " picked" : ""), on: { click: pickIt } },
+      el("strong", {}, place + o.label + " (" + (o.i + 1) + ")"), el("span", { class: "abtext" }, o.text),
+      o.cause ? el("span", { class: "lognote" }, "Because: " + o.cause) : null));
   }
   out.push(el("button", { class: "btn primary", on: { click: () => answer(p.options.map(o => o.i)) } }, "Keep this order"));
   return out;
