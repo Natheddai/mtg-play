@@ -39,8 +39,8 @@ jobs:
         shell: powershell
         run: |
           Get-Process dotnet, MSBuild, VBCSCompiler -ErrorAction SilentlyContinue | Stop-Process -Force
-          Rename-Item "$env:ProgramFiles\dotnet" dotnet-hidden
-          if (Test-Path "$env:ProgramFiles\dotnet") { throw 'still there' }
+          # The folder itself is held open on the runner; the runtime host and the shared runtimes are what a program needs.
+          foreach ($part in 'host', 'shared') { Rename-Item "$env:ProgramFiles\dotnet\$part" "$part-hidden" -ErrorAction Stop }
       - name: play it
         env:
           GAMES: ${{ github.event.inputs.games || '2' }}
