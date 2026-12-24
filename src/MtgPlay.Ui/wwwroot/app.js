@@ -126,6 +126,9 @@ function findObj(oid) {
   for (const c of v.exile) if (c.oid === oid) return { def: c.def };
   return null;
 }
+// Drawn as a card that can be clicked: the battlefield, your hand and your command zone. A card in a graveyard or in
+// exile is only a name in a list, so a choice of it needs its own button on the bar.
+const onScreen = oid => { const v = view(); return v.battlefield.some(p => p.oid === oid) || v.you.hand.some(c => c.oid === oid) || v.seats[v.you.seat].commandZone.some(c => c.oid === oid); };
 const objName = oid => { const o = findObj(oid); return o ? nameOf(o.def) : "card #" + oid; };
 function colorClass(def, colors) {
   const cs = colors || (facts(def) ? facts(def).colors : []);
@@ -160,16 +163,15 @@ function offers() {
     for (const a of p.options) {
       if (a.action === "Pass") continue;
       // An ability of a card in your graveyard (PlayerApi 1.8.0) has no card on the board: it gets a button.
-      const inYard = view().seats[view().you.seat].graveyard.some(c => c.oid === a.oid);
-      if (findObj(a.oid) && !inYard) add(o.byOid, a.oid, a); else o.loose.push(a);
+      if (onScreen(a.oid)) add(o.byOid, a.oid, a); else o.loose.push(a);
     }
   } else if (p.mode === "select") {
     for (const opt of p.options) {
       if (opt.target) {
         if (opt.target.type === "Player") add(o.bySeat, opt.target.seat, opt);
         else if (opt.target.type === "StackItem") add(o.bySid, opt.target.sid, opt);
-        else if (findObj(opt.target.oid)) add(o.byOid, opt.target.oid, opt); else o.loose.push(opt);
-      } else if (opt.oid !== undefined && findObj(opt.oid)) add(o.byOid, opt.oid, opt);
+        else if (onScreen(opt.target.oid)) add(o.byOid, opt.target.oid, opt); else o.loose.push(opt);
+      } else if (opt.oid !== undefined && onScreen(opt.oid)) add(o.byOid, opt.oid, opt);
       else o.loose.push(opt);
     }
   } else if (p.mode === "sources") {
@@ -829,7 +831,7 @@ function optionText(p, o) {
 }
 // Every option also as a button, for options with no place on the board (and for keyboard use).
 function listButtons(p) {
-  return p.options.filter(o => !(o.target && o.target.type === "Player") && !(o.target && o.target.oid !== undefined && findObj(o.target.oid)) && !(o.oid !== undefined && findObj(o.oid)) && !(o.target && o.target.type === "StackItem"))
+  return p.options.filter(o => !(o.target && o.target.type === "Player") && !(o.target && o.target.oid !== undefined && onScreen(o.target.oid)) && !(o.oid !== undefined && onScreen(o.oid)) && !(o.target && o.target.type === "StackItem"))
     .map(o => cardBtn(o.def, optionText(p, o), () => toggle(o.i), sel.picks.includes(o.i) ? "picked" : ""));
 }
 // A button for an option; one that names a card (§10: a searched card, §1: a revealed card) shows its text on hover or focus.

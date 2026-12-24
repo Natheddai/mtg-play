@@ -37,6 +37,11 @@ answers. The Norn's Annex board itself was not reached in the app.
   seed 4, seeds 2107, 2111, 2319, 2323. The double-strike page game is now dain seed 50.
 - On the same head, `verify-windows` finished all four games with 0 engine crashes and 1 fault, "back on the start
   page mid-game". Likely cause (not proven): the script's Tab then Enter pressed a fenced button. Fenced now.
+- `verify-windows` at 485cb4c: 3 of 4 games finished; in the frodo game **the player could not choose a graveyard card**
+  for Forge Anew, a real fault of the page (also for cards in exile or another command zone: the option had neither a
+  clickable card nor a button; it was there before this PR). Fixed: such a choice now has a button on the bar. Checked
+  with a throwaway browser script (graveyard and exile) and one local verify game; the other verify fault ("game not
+  finished") followed from it.
 - Final CI and `verify-windows` results: the checks on PR 20's head.
 
 ## Findings and skips
