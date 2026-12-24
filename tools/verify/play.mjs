@@ -92,7 +92,7 @@ const LOOK = `(() => {
 
 // Page text that should never be there.
 const BAD_TEXT = [/\bundefined\b/, /\bNaN\b/, /\[object /, /\bnull\b/, /cannot answer yet/, /sent something it should not/,
-  /The game hit an error/, /Exception\b/, /#\d+\b.*Card #/, /Card #\d+/, /\b[a-z]+_[a-z][a-z_]*\b/];
+  /The game hit an error/, /Exception\b/, /#\d+\b.*Card #/, /Card #\d+/, /\b[a-z]+_[a-z][a-z_]*\b/, /\{"|":\[?"/, /\b(protection|landwalk|ward):/];
 function readText(seen) {
   for (const re of BAD_TEXT) {
     const m = seen.text.match(re);
@@ -130,7 +130,10 @@ async function step(rng, seen, stuck) {
   const press = b => click(nth(".prompt .btns button", b.i), "button " + b.text);
   // Refused: take a pick back, as a person would.
   const taken = seen.buttons.filter(b => b.picked && !b.disabled);
-  if (seen.err && (seen.picked.length || taken.length) && rng() < 0.6)
+  // Too many picked (Confirm greys out), or refused: take a pick back, as a person would.
+  const tooMany = seen.buttons.some(b => b.disabled && /\(\d+\)$/.test(b.text) && /^(Confirm|Discard|Put on the bottom|Take|Proliferate)/.test(b.text))
+    && (seen.picked.length + taken.length > 1);
+  if ((seen.err || tooMany) && (seen.picked.length || taken.length) && rng() < 0.6)
     return taken.length ? press(pick(taken)) : click(nth(".card.picked", pick(seen.picked).i), "picked card");
   const touch = o => click(o.find, o.what);
   const named = re => forward.find(b => re.test(b.text));
@@ -157,7 +160,7 @@ async function step(rng, seen, stuck) {
     if (named(/^Use the required/) && rng() < 0.5) return press(named(/^Use the required/));
     if (go) return press(go);
   }
-  const confirm = named(/^(Confirm|Discard|Put on the bottom|Take|Keep the old|Done|Keep this order)/);
+  const confirm = named(/^(Confirm|Discard|Put on the bottom|Take|Keep the old|Done|Keep this order|Proliferate)/);
   const choices = [...things.filter(o => !o.picked), ...forward.filter(b => b !== confirm).map(b => ({ find: nth(".prompt .btns button", b.i), what: "button " + b.text }))];
   if (confirm && (rng() < (stuck > 6 ? 0.8 : 0.35) || !choices.length)) return press(confirm);
   if (choices.length) return touch(pick(choices));

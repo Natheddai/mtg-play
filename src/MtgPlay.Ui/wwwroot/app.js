@@ -358,8 +358,7 @@ function render() {
       el("div", { class: "panel" }, el("h3", {}, "The stack"), stackList()),
       exilePanel(),
       logPanel()),
-    promptBar(p),
-    youRow(v),
+    el("div", { class: "dock" }, promptBar(p), youRow(v)),
   ];
   app.replaceChildren(el("div", { class: "table" }, kids));
   const lg = app.querySelector(".log");
@@ -446,7 +445,27 @@ function permanents(seat, small) {
 }
 
 // The engine names a keyword "first_strike"; a card says "first strike".
-const keywordText = k => k.replace(/^cant_/, "can’t_").replaceAll("_", " ");
+// Protection and landwalk carry their argument after a colon.
+const COLOR_WORDS = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
+function keywordText(k) {
+  const at = k.indexOf(":");
+  if (at < 0) return k.replace(/^cant_/, "can’t_").replaceAll("_", " ");
+  const name = k.slice(0, at), arg = k.slice(at + 1);
+  if (name === "protection") {
+    if (/^[WUBRG]([ ,+]*[WUBRG])*$/.test(arg)) return "protection from " + arg.match(/[WUBRG]/g).map(c => COLOR_WORDS[c]).join(" and ");
+    if (arg === "outsideCommanderIdentity") return "protection from colors outside your commander’s identity";
+    if (arg === "@chosen:color") return "protection from the chosen color";
+    return "protection from " + arg.replaceAll("_", " ");
+  }
+  if (name === "landwalk") {
+    try {
+      const w = JSON.parse(arg);
+      const nonbasic = (w.notSupertypes || []).includes("Basic") ? "nonbasic " : "";
+      return nonbasic + ((w.subtypes || [])[0] || "land").toLowerCase() + "walk";
+    } catch (e) { return "landwalk"; }
+  }
+  return name.replaceAll("_", " ");
+}
 function cardBody(def, p) {
   const f = facts(def) || {};
   const types = p ? p.types : (f.types || []);
@@ -932,5 +951,8 @@ async function start() {
     if (res.crashed) alert(CRASHED); else if (!res.ok) alert("The game could not start: " + res.error); }
   finally { busy = false; }
 }
+
+// A second window on the same game catches up when you come back to it.
+window.addEventListener("focus", () => { if (!busy && S && S.game && !S.game.end) load(); });
 
 load();

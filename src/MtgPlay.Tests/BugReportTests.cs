@@ -108,6 +108,7 @@ public static partial class Program
         Eq(BugReport.Scrub(@"at C:\Users\O'Name\games\x.cs:line 5"), "at (path)", "an apostrophe in a Windows folder");
         Eq(BugReport.Scrub("in /home/o'name/games/x.cs:line 5"), "in (path):line 5", "an apostrophe in a unix folder");
         Eq(BugReport.Scrub(@"file 'C:\games\x.cs' is gone"), "file '(path)' is gone", "a quoted path");
+        Eq(BugReport.Scrub(@"missing C:\Users\O'Name"), "missing (path)", "a path that ends at a folder with an apostrophe");
         Eq(BugReport.Scrub("{T}: Add {R/W}. 2/2"), "{T}: Add {R/W}. 2/2", "game text is left alone");
     }
 

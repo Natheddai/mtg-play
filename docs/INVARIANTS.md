@@ -108,7 +108,7 @@ every package source, so a restore that would need one fails. Only the .NET SDK 
 Adding a package needs a ruling.
 
 Allowed by the user's ask for self-contained Windows builds (ROADMAP "Milestone 3 release", 2026-12-23): CI's
-Windows publish steps (`ci.yml`, `verify-windows.yml`) download Microsoft's own runtime and app-host packs from nuget.org, through a temporary config
+Windows publish step (`verify-windows.yml`) downloads Microsoft's own runtime and app-host packs from nuget.org, through a temporary config
 file; the repo's `nuget.config` stays cleared and no code references a package.
 
 Allowed by ruling PLAY-2026-12-05-human-seat-interface: `src/MtgPlay.Ui` uses the `Microsoft.NET.Sdk.Web` SDK and its

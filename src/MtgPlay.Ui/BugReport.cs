@@ -93,7 +93,7 @@ public static class BugReport
 
     private static readonly Regex Email = new(@"[^\s@""'<>()]+@[^\s@""'<>()]+\.[A-Za-z]{2,}");
     /// <summary>A Windows, network-share or Unix path, to the end of its quote or line (folder names hold spaces).</summary>
-    private static readonly Regex FolderPath = new(@"(?<![A-Za-z])[A-Za-z]:[\\/](?:[^\r\n""'<>|]|'(?=[^\r\n""<>|:]*[\\/]))*|\\\\(?:[^\r\n""'<>|]|'(?=[^\r\n""<>|:]*\\))+|(?<![\w.])/(?:[^/\s""':]+(?:'[^/\s""':]+)*/)+(?:[^\r\n""':]|'(?=[^\r\n"":]*/))*");
+    private static readonly Regex FolderPath = new(@"(?<![A-Za-z])[A-Za-z]:[\\/](?:[^\r\n""'<>|]|'(?=\w|[^\r\n""<>|:]*[\\/]))*|\\\\(?:[^\r\n""'<>|]|'(?=\w|[^\r\n""<>|:]*\\))+|(?<![\w.])/(?:[^/\s""':]+(?:'[^/\s""':]+)*/)+(?:[^\r\n""':]|'(?=\w|[^\r\n"":]*/))*");
 
     /// <summary>Takes email addresses, folder paths and this computer's user and machine names out of a message.</summary>
     public static string Scrub(string s)

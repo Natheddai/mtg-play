@@ -14,7 +14,7 @@ permissions:
 jobs:
   verify:
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash
@@ -31,6 +31,14 @@ jobs:
             -p:RestoreConfigFile="$(cygpath -w "$RUNNER_TEMP/nuget-publish.config")" -p:UseAppHost=true -p:PublishSingleFile=true \
             -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -p:DebugSymbols=false -p:IsTransformWebConfigDisabled=true
           cp -r decks out/ui/decks
+          printf '%s\r\n' \
+            '1. Unzip this whole folder (right-click the zip, Extract All).' \
+            '2. Double-click MtgPlay.Ui.exe. Nothing needs installing. The game opens in its own window.' \
+            '   If Windows says it protected your PC: More info, then Run anyway.' \
+            '"Cards not working yet" at the top lists the deck cards that play as basic lands for now.' \
+            '3. To stop, press Quit on the page (closing the window alone leaves it running).' \
+            '4. Something wrong? Press Report a bug, then send the file from the bug-reports folder next to the game.' \
+            > "out/ui/READ ME.txt"
           powershell -NoProfile -Command "Compress-Archive -Path out/ui/* -DestinationPath out/game.zip; Expand-Archive out/game.zip -DestinationPath \"\$env:RUNNER_TEMP\\My Games\\MTG play\""
       - name: hide every installed .NET, so the program has only what the zip holds
         shell: powershell
@@ -49,7 +57,7 @@ jobs:
           exit 0   # 'build-server shutdown' can report failure after doing enough; the loop above throws if not
       - name: play it
         env:
-          GAMES: ${{ github.event.inputs.games || '2' }}
+          GAMES: ${{ github.event.inputs.games || '4' }}
           SEED: ${{ github.event.inputs.seed || '0' }}
           DOTNET_ROOT: C:\nonexistent
         run: |
@@ -63,3 +71,9 @@ jobs:
         with:
           name: verify-windows
           path: out/verify/
+      # The build to hand out: the very files the run above was zipped from, and only when it found no fault.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mtg-play-windows
+          path: out/ui/
+          retention-days: 90

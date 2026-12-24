@@ -18,7 +18,7 @@ public static partial class Program
     /// <summary>SHA-256 of profiles/default.json as committed for default@1.3.0 (1.3.0, decks 8e6059a: three protect, two removal rows) (test 22; 1.0.1 added the two Metzali rows,
     /// decks cfe9a2f; 1.1.0 changed only the version, for bot v1.1's rules R1 and R2; 1.2.0 added rows for Cloudshift and
     /// Rile).</summary>
-    public const string DefaultProfileSha256 = "0dbfe2d2e18e6fcfd3b46aacdb167ccd814c7e3469ad3bbdb898a8f5240ab5e0";
+    public const string DefaultProfileSha256 = "92201ab0ae6fecf13de19be89643f611f1fbf9493da7828a6bec48b9a891b03d";
     private const int BotGamesPerSeat = 6;
 
     private static void BotV1Tests()
@@ -49,7 +49,7 @@ public static partial class Program
         Test("bot-v1 equip loop guard: an Equipment whose chosen creature is not offered is equipped once that turn (game seed 10)", BotEquipOnce);
         Test("bot-v1 follow-up: a refused target tries the others (no-ward first), then cancels; not cancelable: none", BotFollowUp);
         Test("bot-v1 in-game: every scenario rule holds in seeded games, every game replays, 0 rejections (§9.1-9.20, P4, P5)", BotInGameRules);
-        Test("bot-v1 v1.1 in-game: practice seeds 2003, 2007, 2015, 2019 (Vrondiss seat): R1 and R2 met and held, every game replays from its log (P4, P5)", BotV11InGame);
+        Test("bot-v1 v1.1 in-game: practice seeds 2003, 2007, 2067, 2183 (Vrondiss seat): R1 and R2 met and held, every game replays from its log (P4, P5)", BotV11InGame);
         Test("bot-v1 §9.23 every request kind that occurs is answered, rejections 0 (P5)", BotEveryKind);
         Test("bot-v1 review (a): role coverage over the games: every offered ability has a role or is an equip; 0 target requests for default-role cards", BotCoverage);
         Test("bot-v1 §9.21 determinism: the same seeds give byte-identical records; bot v1 never reads its stream", BotDeterminism);
@@ -735,7 +735,8 @@ public static partial class Program
                 case (PriorityActionRequest pr, PriorityActionResponse sent) when !planning && v.ActivePlayer == ctx.Seat:
                 {
                     // A choice that needs mana first is sent as its plan's first mana step: check the chosen action.
-                    var pa = sent.Action == PriorityActionType.ActivateManaAbility && core.Chosen is { } ch
+                    var pa = (sent.Action == PriorityActionType.ActivateManaAbility || sent.Action == PriorityActionType.ActivateAbility && core.FollowingPlan)
+                        && core.Chosen is { } ch   // a Treasure's sacrifice is a mana step sent as ActivateAbility
                         ? new PriorityActionResponse(sent.RequestId, sent.PlayerIndex, ch.Type, ch.CardObjectId, ch.AbilityIndex) : sent;
                     bool main = pr.Step is TurnStep.Main1 or TurnStep.Main2;
                     if (main && pr.Available.Any(x => x.Type == PriorityActionType.PlayLand))
@@ -998,7 +999,7 @@ public static partial class Program
         var o = new RunOptions { Agents = new[] { Random2Agent.AgentName, Random2Agent.AgentName, Random2Agent.AgentName, BotV1Agent.AgentName }, MaxTurnsPerSeat = 60 };
         var violations = new ConcurrentQueue<string>();
         var seen = new ConcurrentDictionary<string, int>();
-        ulong[] seeds = { 2003, 2007, 2015, 2019 };
+        ulong[] seeds = { 2003, 2007, 2067, 2183 };   // engine 0.3.60: 2003 meets R2, 2067 and 2183 meet R1
         var results = new GameResult[seeds.Length];
         System.Threading.Tasks.Parallel.For(0, seeds.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(2, Environment.ProcessorCount) }, i =>
         {
@@ -1010,7 +1011,7 @@ public static partial class Program
         Assert(results.All(r => r.AgentError == null && r.Rejections[3] == 0), "agent error or bot-v1 rejection");
         Console.WriteLine("    v1.1 seen: " + string.Join("; ", seen.Where(x => x.Key.StartsWith("v1.1", StringComparison.Ordinal)).OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key} {x.Value}")));
         foreach (var k in new[] { "v1.1 R1 hopeless", "v1.1 R2 one-shot", "v1.1 R2 one-shot attacked" })
-            Assert(seen.ContainsKey(k), $"never met in seeds 2003-2019: {k}");
+            Assert(seen.ContainsKey(k), $"never met in those seeds: {k}");
     }
 
     private static void BotEveryKind()
