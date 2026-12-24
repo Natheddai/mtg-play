@@ -45,6 +45,11 @@ answers. The Norn's Annex board itself was not reached in the app.
   finished") followed from it.
 - `verify-windows` at a564bf7: one fault, a card's menu closed by itself in the second window. The page redrew on
   coming back to a window and closed menus; it now redraws only when the server's state changed.
+- `verify-windows` at 26b5971: the same fault again; that change was not the whole answer. The script clicked its
+  out-of-date first window without switching to it: the click's own focus redraws the page to the newer game and closes
+  the menu it had just opened. Reproduced with a throwaway script (click at once: menu gone; switch, then click: menu
+  stays). The script now switches first. For a person the cost is one click on an out-of-date window: the menu closes,
+  or a stale answer is refused in words ("already answered"), and the next click works.
 - Final CI and `verify-windows` results: the checks on PR 20's head.
 
 ## Findings and skips

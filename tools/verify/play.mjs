@@ -359,6 +359,12 @@ async function breaks(browser) {
       for (let i = 0; i < 6; i++) { await step(rng, await page.eval(LOOK), 0); await page.settle(300); }
       const second = page;
       page = first;
+      // Switch back as a person does: the window comes to the front and catches up before anything on it is read.
+      // Without this the first click's own focus redraws the page under it and the menu it opened goes.
+      await page.send("Page.bringToFront");
+      await page.eval(`window.dispatchEvent(new Event("focus"))`);
+      await sleep(1000);
+      await page.settle(500);
       for (let i = 0; i < 4; i++) {
         await step(rng, await page.eval(LOOK), 0);
         await page.settle(300);
