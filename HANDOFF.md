@@ -70,7 +70,7 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
   (engine-error path) still carried.
 - **O-28** (0.5.0) **Engine fault:** with Norn's Annex and many attackers, `RequestAttackCost` lists every way to pay
   (`ManaCost.Resolutions`, 2^attackers) and runs out of memory. CLI seed 7389 (bot-v1 + 3 random-2, rotated, 60 per
-  seat) reproduces it. Listed as a known fault in the app. After the engine fix: re-pin, rerun the finish line on
+  seat) reproduces it; so do 7349 and 7433. Listed as a known fault in the app. After the engine fix: re-pin, rerun the finish line on
   fresh seeds, remove the notes (`app.js`, `verify-windows.yml`).
 - **O-11** Decks cfe9a2f play 68-78 lands of 99 (stand-ins included; 87975a7: 85-90). Mulligan dial `keep7MaxLands` 6
   stays until the user rules on it.

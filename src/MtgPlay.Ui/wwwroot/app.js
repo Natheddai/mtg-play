@@ -30,12 +30,16 @@ const PASS_WORDS = { Upkeep: "go to draw step", Draw: "go to main phase", Main1:
 const COLOR_LETTER = { White: "W", Blue: "U", Black: "B", Red: "R", Green: "G", Colorless: "C" };
 
 // ------------------------------------------------------------------ server calls
-async function load() {
-  hideMenu();
+let shown = "";   // the server's state as this page last drew it
+async function load(onlyIfChanged) {
+  if (!onlyIfChanged) hideMenu();
   const r = await fetch("/api/state", { cache: "no-store" });
-  const state = await r.json();
+  const text = await r.text();
   if (gone) return;   // Quit was pressed while this was on its way: keep the last page
-  S = state;
+  if (onlyIfChanged && (text === shown || busy)) return;   // nothing new: leave the page, and an open menu, alone
+  if (onlyIfChanged) hideMenu();
+  shown = text;
+  S = JSON.parse(text);
   const p = prompt_();
   if (!p || p.requestId !== sel.requestId) sel = fresh(p ? p.requestId : -1);
   render();
@@ -962,6 +966,6 @@ async function start() {
 }
 
 // A second window on the same game catches up when you come back to it.
-window.addEventListener("focus", () => { if (!busy && S && S.game && !S.game.end) load(); });
+window.addEventListener("focus", () => { if (!busy && S && S.game && !S.game.end) load(true); });
 
 load();

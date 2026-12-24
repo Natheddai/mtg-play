@@ -30,7 +30,8 @@ answers. The Norn's Annex board itself was not reached in the app.
 - **Finish line, run once on PR open at f3927a3 (judging seeds 7000-7999): FAILED.** Shards 0, 1, 4, 5, 6, 7 passed
   (750 games). Shard 3 (7375-7499) and shard 2 (7250-7374) died on the runner, so there is **no joined win rate**.
   Not rerun: the games are fixed by their seeds. Local reruns one game at a time: 7389 and 7349 run out of memory in
-  `RequestAttackCost`; 7333, 7433, 7439, 7479, 7491 passed a time limit (120 or 300 s), cause not checked.
+  `RequestAttackCost`; 7433 dies the same way at a 4 GB cap, through the bot's block preview (found by the PR reviewer, not rerun here); 7333, 7439, 7479,
+  7491 passed a time limit (120 or 300 s), cause not checked.
   https://github.com/Natheddai/mtg-play/actions/runs/51603878196
 - On the same head, `build-test-run` failed 3 of 128 tests on both systems (deck sums listed SOURCE.txt; seed 3 had no
   combat damage on the new decks; v1.1 practice seeds no longer met R1). Fixed: the sums test names its five files,
@@ -42,6 +43,8 @@ answers. The Norn's Annex board itself was not reached in the app.
   clickable card nor a button; it was there before this PR). Fixed: such a choice now has a button on the bar. Checked
   with a throwaway browser script (graveyard and exile) and one local verify game; the other verify fault ("game not
   finished") followed from it.
+- `verify-windows` at a564bf7: one fault, a card's menu closed by itself in the second window. The page redrew on
+  coming back to a window and closed menus; it now redraws only when the server's state changed.
 - Final CI and `verify-windows` results: the checks on PR 20's head.
 
 ## Findings and skips
