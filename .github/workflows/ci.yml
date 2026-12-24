@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       base_seed:
-        description: "first game seed of the finish-line run (pull requests use 6000, the judging seeds of ruling PLAY-2026-12-23-p6-repin-0.3.52; used up: 5000, practice 2000, old 0)"
+        description: "first game seed of the finish-line run (pull requests use 7000, play 0.5.0's judging seeds; used up: 6000, 5000, practice 2000, old 0)"
         required: true
 
 permissions:
@@ -70,29 +70,6 @@ jobs:
             out/golden2-got.jsonl
             out/human-scripted.jsonl
             out/treasure-page.jsonl
-      # The Windows test build (ROADMAP "Milestone 3 release"): unzip, double-click, nothing to install. P7: this one
-      # step takes Microsoft's runtime packs from nuget.org through a temporary config; the repo's stays cleared.
-      - name: publish the self-contained Windows build
-        if: runner.os == 'Windows'
-        run: |
-          printf '%s' '<?xml version="1.0" encoding="utf-8"?><configuration><packageSources><clear /><add key="nuget.org" value="https://api.nuget.org/v3/index.json" /></packageSources></configuration>' > "$RUNNER_TEMP/nuget-publish.config"
-          dotnet publish src/MtgPlay.Ui -c Release -r win-x64 --self-contained -o out/ui \
-            -p:RestoreConfigFile="$(cygpath -w "$RUNNER_TEMP/nuget-publish.config")" -p:UseAppHost=true -p:PublishSingleFile=true \
-            -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -p:DebugSymbols=false -p:IsTransformWebConfigDisabled=true
-          cp -r decks out/ui/decks
-          printf '%s\r\n' \
-            '1. Unzip this whole folder (right-click the zip, Extract All).' \
-            '2. Double-click MtgPlay.Ui.exe. Nothing needs installing. The game opens in its own window.' \
-            '   If Windows says it protected your PC: More info, then Run anyway.' \
-            '3. To stop, press Quit on the page (closing the window alone leaves it running).' \
-            '4. Something wrong? Press Report a bug, then send the file from the bug-reports folder next to the game.' \
-            > "out/ui/READ ME.txt"
-          ls -l out/ui
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: runner.os == 'Windows'
-        with:
-          name: mtg-play-windows
-          path: out/ui/
 
   cross-os:
     needs: build-test-run
@@ -117,7 +94,7 @@ jobs:
           cmp runs/run-Linux/treasure-page.jsonl runs/run-Windows/treasure-page.jsonl
           echo "identical"
 
-  # Ruling PLAY-2026-12-23-p6-repin-0.3.52 §5: pull requests judge on seeds 6000-6999 (BASE below); a manual run
+  # Play 0.5.0 (bot-v1 1.3.0): pull requests judge on seeds 7000-7999 (BASE below); a manual run
   # names its first seed (practice 2000, old finish line 0). The shards don't wait for the suite.
   # Ruling PLAY-2026-12-17-bot-v1-step2b §3, the finish line: bot-v1 against three random-2, 1,000 games, the bot
   # rotated through the four deck seats by seed (250 each), 60 turns per player. Cut into eight seed ranges of 125
@@ -142,7 +119,7 @@ jobs:
         run: dotnet build src/MtgPlay.Cli -c Release
       - name: games BASE+${{ matrix.shard }}*125 to BASE+${{ matrix.shard }}*125+124
         env:
-          BASE: ${{ github.event.inputs.base_seed || '6000' }}
+          BASE: ${{ github.event.inputs.base_seed || '7000' }}
         run: |
           seed=$(( BASE + ${{ matrix.shard }} * 125 ))
           echo "first seed $seed"
@@ -171,7 +148,7 @@ jobs:
           path: shards
       - name: join the eight shards; win rate with 95% Wilson range, overall and per deck (bar 70%)
         env:
-          BASE: ${{ github.event.inputs.base_seed || '6000' }}
+          BASE: ${{ github.event.inputs.base_seed || '7000' }}
         run: |
           dotnet build src/MtgPlay.Cli -c Release
           dotnet run --project src/MtgPlay.Cli -c Release --no-build -- join --out out/finish/records.jsonl --summary out/finish/summary.json shards/*/summary.json

@@ -1,6 +1,6 @@
 {
-  "engine": "0.3.51",
-  "dsl": "0.35",
+  "engine": "0.3.60",
+  "dsl": "0.42",
   "deck": "vrondiss",
   "commander": "Vrondiss, Rage of Ancients",
   "colorIdentity": [
@@ -43,9 +43,7 @@
     {
       "name": "Brainstone",
       "count": 1,
-      "status": "residue",
-      "blocker": "{2}, {T}, Sacrifice this artifact: Draw three cards, then put two cards from your hand on top of your library in any order.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Carnelian Orb of Dragonkind",
@@ -55,9 +53,7 @@
     {
       "name": "Chain Reaction",
       "count": 1,
-      "status": "residue",
-      "blocker": "~ deals X damage to each creature, where X is the number of creatures on the battlefield.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Chaos Dragon",
@@ -89,9 +85,7 @@
     {
       "name": "Component Pouch",
       "count": 1,
-      "status": "residue",
-      "blocker": "{T}, Remove a component counter from this artifact: Add two mana of different colors.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Crucible of the Spirit Dragon",
@@ -118,9 +112,7 @@
     {
       "name": "Dragon's Hoard",
       "count": 1,
-      "status": "residue",
-      "blocker": "Whenever a Dragon you control enters, put a gold counter on this artifact.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Dragonborn Champion",
@@ -169,9 +161,7 @@
     {
       "name": "Explore",
       "count": 1,
-      "status": "residue",
-      "blocker": "You may play an additional land this turn.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Forest",
@@ -278,9 +268,7 @@
     {
       "name": "Patchwork Banner",
       "count": 1,
-      "status": "residue",
-      "blocker": "Creatures you control of the chosen type get +1/+1.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Path of Ancestry",
@@ -323,9 +311,7 @@
     {
       "name": "Savage Ventmaw",
       "count": 1,
-      "status": "residue",
-      "blocker": "Whenever this creature attacks, add {R}{R}{R}{G}{G}{G}.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Scourge of Valkas",
@@ -365,9 +351,7 @@
     {
       "name": "Sword of Hours",
       "count": 1,
-      "status": "residue",
-      "blocker": "Whenever equipped creature attacks, put a +1/+1 counter on it.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Sylvan Tutor",
@@ -423,9 +407,7 @@
     {
       "name": "Vexing Puzzlebox",
       "count": 1,
-      "status": "residue",
-      "blocker": "Whenever you roll one or more dice, put a number of charge counters on this artifact equal to the result.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Vrondiss, Rage of Ancients",
@@ -677,6 +659,57 @@
       }
     },
     {
+      "id": "brainstone",
+      "oracleId": "ffac1923-99d0-48e6-b1e7-168e5c324a80",
+      "name": "Brainstone",
+      "manaCost": "{1}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "{2}, {T}, Sacrifice this artifact: Draw three cards, then put two cards from your hand on top of your library in any order.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            },
+            {
+              "cost": "tap"
+            },
+            {
+              "cost": "sacrifice",
+              "selector": {
+                "self": true
+              }
+            }
+          ],
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 3
+            },
+            {
+              "node": "moveZone",
+              "count": 2,
+              "destination": "libraryTop",
+              "target": {
+                "of": "card",
+                "zone": "hand",
+                "mode": "chosen",
+                "controller": "you"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "carnelian_orb_of_dragonkind",
       "oracleId": "651c967c-8f71-4eb5-b22f-545e55ea050e",
       "name": "Carnelian Orb of Dragonkind",
@@ -722,6 +755,43 @@
           ]
         }
       ]
+    },
+    {
+      "id": "chain_reaction",
+      "oracleId": "086b2564-9114-4ba2-94fd-b490f98f38a7",
+      "name": "Chain Reaction",
+      "manaCost": "{2}{R}{R}",
+      "types": [
+        "Sorcery"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "text": "Chain Reaction deals X damage to each creature, where X is the number of creatures on the battlefield.",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "damage",
+            "amount": {
+              "kind": "count",
+              "of": {
+                "of": "permanent",
+                "types": [
+                  "Creature"
+                ]
+              }
+            },
+            "target": {
+              "of": "permanent",
+              "mode": "each",
+              "types": [
+                "Creature"
+              ]
+            }
+          }
+        ]
+      }
     },
     {
       "id": "cinder_glade",
@@ -890,6 +960,130 @@
                 "of": "player"
               },
               "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "component_pouch",
+      "oracleId": "4bb1863e-50f3-4e08-884e-1f58ee55817f",
+      "name": "Component Pouch",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "{T}, Remove a component counter from this artifact: Add two mana of different colors.\n{T}: Roll a d20.\n1—9 | Put a component counter on this artifact.\n10—20 | Put two component counters on this artifact.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            },
+            {
+              "cost": "removeCounters",
+              "kind": "component",
+              "count": 1
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "combinations": [
+                [
+                  "W",
+                  "U"
+                ],
+                [
+                  "W",
+                  "B"
+                ],
+                [
+                  "W",
+                  "R"
+                ],
+                [
+                  "W",
+                  "G"
+                ],
+                [
+                  "U",
+                  "B"
+                ],
+                [
+                  "U",
+                  "R"
+                ],
+                [
+                  "U",
+                  "G"
+                ],
+                [
+                  "B",
+                  "R"
+                ],
+                [
+                  "B",
+                  "G"
+                ],
+                [
+                  "R",
+                  "G"
+                ]
+              ],
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "rollDice",
+              "sides": 20,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "results": [
+                {
+                  "min": 1,
+                  "max": 9,
+                  "effects": [
+                    {
+                      "node": "addCounters",
+                      "kind": "component",
+                      "count": 1,
+                      "target": {
+                        "self": true
+                      }
+                    }
+                  ]
+                },
+                {
+                  "min": 10,
+                  "max": 20,
+                  "effects": [
+                    {
+                      "node": "addCounters",
+                      "kind": "component",
+                      "count": 2,
+                      "target": {
+                        "self": true
+                      }
+                    }
+                  ]
+                }
+              ]
             }
           ]
         }
@@ -1066,6 +1260,88 @@
               "source": {
                 "of": "permanent",
                 "ref": "triggerObject"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dragon_s_hoard",
+      "oracleId": "8cf77dc4-763b-41b7-a5da-0ef2734f08e6",
+      "name": "Dragon's Hoard",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "Whenever a Dragon you control enters, put a gold counter on this artifact.\n{T}, Remove a gold counter from this artifact: Draw a card.\n{T}: Add one mana of any color.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "subtypes": [
+                "Dragon"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "addCounters",
+              "kind": "gold",
+              "count": 1,
+              "target": {
+                "self": true
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            },
+            {
+              "cost": "removeCounters",
+              "kind": "gold",
+              "count": 1
+            }
+          ],
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "W",
+              "orColors": [
+                "U",
+                "B",
+                "R",
+                "G"
+              ],
+              "target": {
+                "controller": "you",
+                "of": "player"
               }
             }
           ]
@@ -1359,6 +1635,40 @@
           ]
         }
       ]
+    },
+    {
+      "id": "explore",
+      "oracleId": "b8f566ea-8283-4afa-9ac8-737e26419283",
+      "name": "Explore",
+      "manaCost": "{1}{G}",
+      "types": [
+        "Sorcery"
+      ],
+      "colorIdentity": [
+        "G"
+      ],
+      "text": "You may play an additional land this turn.\nDraw a card.",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "additionalLand",
+            "target": {
+              "controller": "you",
+              "of": "player"
+            },
+            "count": 1
+          },
+          {
+            "node": "draw",
+            "target": {
+              "controller": "you",
+              "of": "player"
+            },
+            "count": 1
+          }
+        ]
+      }
     },
     {
       "id": "forest",
@@ -2069,6 +2379,74 @@
       ]
     },
     {
+      "id": "patchwork_banner",
+      "oracleId": "4fb00dbe-1f82-4ba6-b18c-97e816d10d3a",
+      "name": "Patchwork Banner",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "As this artifact enters, choose a creature type.\nCreatures you control of the chosen type get +1/+1.\n{T}: Add one mana of any color.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "choose",
+            "choose": "creatureType"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "controller": "you",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              {
+                "chosen": "creatureType"
+              }
+            ]
+          },
+          "duration": "indefinite",
+          "power": 1,
+          "toughness": 1
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "W",
+              "orColors": [
+                "U",
+                "B",
+                "R",
+                "G"
+              ],
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "rampant_growth",
       "oracleId": "8539f295-5d58-4436-a73a-b9277c4c7795",
       "name": "Rampant Growth",
@@ -2150,6 +2528,59 @@
           }
         ]
       }
+    },
+    {
+      "id": "savage_ventmaw",
+      "oracleId": "f743d85f-754e-4e70-9907-af54acb9e8d4",
+      "name": "Savage Ventmaw",
+      "manaCost": "{4}{R}{G}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dragon"
+      ],
+      "colorIdentity": [
+        "G",
+        "R"
+      ],
+      "power": 4,
+      "toughness": 4,
+      "text": "Flying\nWhenever this creature attacks, add {R}{R}{R}{G}{G}{G}. Until end of turn, you don't lose this mana as steps and phases end.",
+      "keywords": [
+        "flying"
+      ],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "addMana",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "combinations": [
+                [
+                  "R",
+                  "R",
+                  "R",
+                  "G",
+                  "G",
+                  "G"
+                ]
+              ],
+              "keep": "untilEndOfTurn"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "scourge_of_valkas",
@@ -2564,6 +2995,88 @@
       ]
     },
     {
+      "id": "sword_of_hours",
+      "oracleId": "abaddcce-9039-4b4e-baf8-fdab304b5c52",
+      "name": "Sword of Hours",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Whenever equipped creature attacks, put a +1/+1 counter on it.\nWhenever equipped creature deals combat damage, roll a d12. If the result is greater than the damage dealt or the result is 12, double the number of +1/+1 counters on that creature.\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            }
+          },
+          "effects": [
+            {
+              "node": "addCounters",
+              "kind": "p1p1",
+              "count": 1,
+              "target": {
+                "of": "permanent",
+                "ref": "triggerObject"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "triggered",
+          "effects": [
+            {
+              "node": "rollDice",
+              "sides": 12,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            },
+            {
+              "node": "doubleCounters",
+              "kind": "p1p1",
+              "target": {
+                "of": "permanent",
+                "ref": "triggerObject"
+              },
+              "if": {
+                "condition": "resultBeats",
+                "amount": {
+                  "kind": "eventAmount"
+                },
+                "orAtLeast": 12
+              }
+            }
+          ],
+          "trigger": {
+            "on": "dealsDamage",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            },
+            "combat": true
+          }
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "sylvan_tutor",
       "oracleId": "935e0cac-51ee-4cb7-a209-f085e0f099ed",
       "name": "Sylvan Tutor",
@@ -2855,6 +3368,98 @@
           }
         ]
       }
+    },
+    {
+      "id": "vexing_puzzlebox",
+      "oracleId": "7267ab16-2157-4b86-93ea-ca2c0fee064a",
+      "name": "Vexing Puzzlebox",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "Whenever you roll one or more dice, put a number of charge counters on this artifact equal to the result.\n{T}: Add one mana of any color. Roll a d20.\n{T}, Remove 100 charge counters from this artifact: Search your library for an artifact card, put that card onto the battlefield, then shuffle.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "rollsDice",
+            "source": {
+              "controller": "you",
+              "of": "any"
+            }
+          },
+          "effects": [
+            {
+              "node": "addCounters",
+              "kind": "charge",
+              "count": {
+                "kind": "eventAmount"
+              },
+              "target": {
+                "self": true
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "W",
+              "orColors": [
+                "U",
+                "B",
+                "R",
+                "G"
+              ],
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            },
+            {
+              "node": "rollDice",
+              "sides": 20,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            },
+            {
+              "cost": "removeCounters",
+              "kind": "charge",
+              "count": 100
+            }
+          ],
+          "effects": [
+            {
+              "node": "search",
+              "filter": {
+                "of": "card",
+                "types": [
+                  "Artifact"
+                ]
+              },
+              "shuffle": "after",
+              "destination": "battlefield"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "vrondiss_rage_of_ancients",

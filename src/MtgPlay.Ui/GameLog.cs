@@ -170,7 +170,7 @@ public sealed class GameLog
                 case StackItemKind.TriggeredAbility: parts.AddRange(new[] { C(s.DefinitionId), T(" triggered") }); break;
                 default: parts.AddRange(new[] { P(s.Controller), T(" activated "), C(s.DefinitionId) }); break;
             }
-            if (s.Kind != StackItemKind.Spell && !string.IsNullOrEmpty(s.Description)) parts.Add(T(": " + s.Description));
+            if (s.Kind != StackItemKind.Spell && !string.IsNullOrEmpty(s.Description)) parts.Add(T(": " + (s.Targets.IsDefaultOrEmpty ? s.Description : s.Description.TrimEnd('.'))));
             if (!s.Targets.IsDefault && s.Targets.Length > 0)
             {
                 parts.Add(T(", targeting "));

@@ -144,7 +144,7 @@ class Page {
       const hidden = [];
       for (let a = e.parentElement; a && a !== document.body; a = a.parentElement)
         if (/hidden|clip/.test(getComputedStyle(a).overflow)) hidden.push([a, a.scrollLeft, a.scrollTop]);
-      e.scrollIntoView({ block: "nearest", inline: "nearest" });
+      e.scrollIntoView({ block: "center", inline: "nearest" });   // above the bar that stays at the bottom
       for (const [a, l, t] of hidden) { a.scrollLeft = l; a.scrollTop = t; }
       p = sees();
       if (p) return p;

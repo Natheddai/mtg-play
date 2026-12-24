@@ -178,3 +178,13 @@ button.card { border-left: 0; border-right: 0; border-bottom: 0; }
 .cardtext .tl { font-size: 12px; color: var(--ink-dim); margin-bottom: .4rem; }
 .cardtext .txt { white-space: pre-wrap; color: var(--ink); }
 .listbox.missing { max-height: 60vh; overflow: auto; }
+.words { display: flex; flex-wrap: wrap; gap: .3rem; max-height: 30vh; overflow: auto; }
+
+/* The question and your hand stay at the bottom of the window while the table scrolls behind them. */
+.dock { grid-column: 1 / -1; display: grid; gap: 8px; align-content: end; }
+@media (min-width: 1001px) and (min-height: 600px) {
+  .dock { position: sticky; bottom: 0; z-index: 10; background: var(--mat); padding: 6px 0; margin-bottom: -6px; }
+  .dock .hand { min-height: 150px; padding-top: 22px; padding-bottom: 12px; }
+  .dock .prompt { max-height: 38vh; overflow: auto; }   /* a long list of choices scrolls inside the bar */
+  html { scroll-padding-bottom: 300px; }
+}

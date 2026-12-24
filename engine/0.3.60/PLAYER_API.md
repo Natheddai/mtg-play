@@ -1,12 +1,12 @@
-# Player surface (`PlayerApi` 1.9.0)
+# Player surface (`PlayerApi` 1.16.0)
 
 Status: **built in engine 0.3.32** (rulings f6a4b8c and f6653ff; DECISIONS D64). This file is the surface's documentation
 and ships in `dist/engine-player-<engine version>/`. Step 1 (the walkthrough, `f6653ff`) was approved with the additions of
 ruling f6653ff, written in below; the surface stays 1.0.0 because nothing had shipped. **1.1.0 (engine 0.3.34, ruling 84d2701,
 D68):** mana abilities while paying, `ManaSourcesRequest`/`ManaSourcesResponse` (§4a); additive. **1.1.1 (engine 0.3.37, ruling
 6233943 §9 Q3, D70):** an untargeted activation may tap mana sources while paying (F3, 601.2g; engine 0.3.36), and a triggered
-ability's `AbilityTargetsRequest` may offer a player or a permanent of any controller; a warded option carries its `WardCost`,
-paid from the pool as the trigger is put on the stack (an unaffordable one is not offered); additive. **1.2.0 (engine 0.3.38,
+ability's `AbilityTargetsRequest` may offer a player or a permanent of any controller; a warded option carries its `WardCost`
+(information only since 1.16.0); additive. **1.2.0 (engine 0.3.38,
 ruling 41a321a, D71-D73):** `EntryChoiceRequest` (a choice made as a permanent enters: reveal, copy, creature type, color);
 tagged mana (`ManaPool.Tagged` piles of `ManaPile`, `ManaPaymentResponse.FromPiles`); hybrid costs (`ManaAllocation.HybridAs`,
 `ManaAllocation.ByRule`, `ManaPaymentResponse.HybridAs`); `ManaChoiceRequest.Combinations`; `PermanentView.Chosen` and
@@ -45,6 +45,28 @@ Additive; a 1.6.0 program that never meets these cards sees no difference.
 **1.9.0 (engine 0.3.50, ruling ENGINE-2026-12-19-batch6a-part4, D85):** a new request, `ScryRequest` (§4g), answered with a
 `ScryResponse`. Additive; a 1.8.0 program that never meets a scry card sees no difference, but Play must answer it at its next
 re-pin (P5: an unanswered or illegal answer is the agent's bug).
+**1.10.0 (engine 0.3.54, ruling ENGINE-2026-12-23-e7b-chosen-type-counts, D88):** `PermanentView.Counters`: the permanent's counters
+other than +1/+1, each a `NamedCounter` (`Name`, `Count`), ordered by name; null, and left out of the JSON, when it has none. Counters are
+public (122.1). No new request. Additive.
+**1.11.0 (engine 0.3.55, ruling ENGINE-2026-12-23-e8a-storied-statics, D89):** `SeatView.HasEnduringStory`: this player has an enduring
+story (702.195b), public, kept for the rest of the game. No new request; a cost "sacrifice five Treasures" asks the `AbilityCostChoiceRequest`
+with `CostKind` "sacrifice" again until all are chosen (§4f). Additive.
+**1.12.0 (engine 0.3.56, ruling ENGINE-2026-12-23-e8b-library-payment-colour, D90):** two new requests, `LibraryLookRequest` (answer
+`LibraryLookResponse`) and `ChooseWordRequest` (answer `ChooseWordResponse`); `ChooseObjectsRequest.Ordered`; `SourceStackId` on
+`ManaSourcesRequest` and `AbilityManaPaymentRequest` (a payment made as an effect resolves); all in §4h. `PermanentView.Ward` is now what an
+opponent is charged: a ward that triggers an additional time (Bifur, 603.2d) shows twice its cost (1.11.0 showed the printed cost). Additive;
+Play must answer the new requests at its next re-pin (P5).
+**1.13.0 (engine 0.3.57, ruling ENGINE-2026-12-23-e9a-equip-casting-costs, D91):** one new request, `AlternativeCostRequest` (answer
+`AlternativeCostResponse`), §4i. Additive; Play must answer it at its next re-pin (P5).
+**1.14.0 (engine 0.3.58, ruling ENGINE-2026-12-23-e9b-triggers-mass-effects, D92):** one new request, `ProliferateRequest` (answer
+`ProliferateResponse`), and `AbilityTargetsRequest.ForPlayer`; both in §4j. A `ChooseObjectsRequest` for a sacrifice may now go to a player
+who doesn't control the resolving ability. Additive; Play must answer them at its next re-pin (P5).
+**1.15.0 (engine 0.3.59, ruling ENGINE-2026-12-23-e10-mana-dice-counts, D93):** no new request. `ManaPile.Kept`: this mana isn't lost as
+steps and phases end, until the turn ends. A mana ability may now roll a die as it is used, also while paying (Vexing Puzzlebox); planning and
+previews never roll. `ManaChoiceRequest.Amount` can be a counted number, and an `AttackCostRequest` can ask for mana per enchantment. Additive.
+**1.16.0 (engine 0.3.60, ruling ENGINE-2026-12-24-ward-trigger, D94):** ward is a triggered ability. No new request; a new question: `OptionalEffectRequest.Cost`, "pay
+this, or the effect happens", §4k. **It goes to a player who doesn't control the ability**: for ward, whoever controls the spell or ability that targeted the
+creature. `WardCost` is information, never part of a price: every legal target is offered, whatever the seat can pay. Additive; Play must answer it at its next re-pin (P5).
 **Sentences vs log text:** `Sentence` is what a player reads. `Purpose` and every `Description` string are **log text**:
 they are written into the log as they were at 0.3.38 and keep those bytes; a program shows `Sentence`, not them. A request
 read back from a log has `Sentence` null and `CardDefinitions` empty (never serialized). `StackItemView.Description` is
@@ -87,7 +109,7 @@ every listed member's shape and meaning unchanged is a **patch**. Only the membe
 | `PlayerSeat.CardFacts(string definitionId) → CardFactsView?` | A card's printed facts, only for cards this seat may know (section 2a). | Bots need costs, types and P/T of what they see. |
 | every `DecisionRequest` / `DecisionResponse` record in `Decisions.cs`, and the records they carry (`AvailableAction`, `ManaStep`, `TargetOption`, `Target`, `ManaAllocation`, `AttackerOption`, `AttackerInfo`, `BlockerOption`, `AttackAssignment`, `BlockAssignment`) | The decision protocol: each request lists every legal answer; the program picks one. | Already shaped for this. |
 | `AvailableAction.Payable`, `.Affordable`, `.ManaPlan`; `ManaStep` | Section 4. | So no program re-derives costs. |
-| `AvailableAction.IsManaAbility`, `.TargetsRequired` (1.5.0, never serialized) | Whether the entry is a mana ability by the engine's own test (605.1a); how many targets its next target request asks for (0 or 1 today). | So a bot needn't guess either from the card. |
+| `AvailableAction.IsManaAbility`, `.TargetsRequired` (1.5.0, never serialized) | Whether the entry is a mana ability by the engine's own test (605.1a); how many targets its next target request asks for (0 or 1 today; a cost question, §4i, may come first). | So a bot needn't guess either from the card. |
 | `CardFactsView.TargetsRequired`, `.AdventureTargetsRequired`, `.EntersTapped` (1.5.0) | Targets of the card's spell and of its Adventure; true when it always enters tapped (a conditional one is false: the engine decides as it enters). | Planning a turn. |
 | `PlayerSeat.PreviewCombat`, `.PreviewBlocks` (1.5.0) | Section 4c. | So a bot can weigh attacks and blocks with the engine's own rules. |
 | `PlayerView` and the records it carries; `CardFactsView`; `GameStatusView` | Sections 2, 2a, 5. | |
@@ -147,7 +169,8 @@ public sealed record SeatView(
     ImmutableArray<CardView> Graveyard,           // graveyard order, index 0 = bottom
     ImmutableArray<CardView> CommandZone,         // objects in the command zone this seat owns
     ImmutableArray<CommanderDamageView> CommanderDamageTaken,   // 903.10a: combat damage dealt to this seat by each commander
-    ImmutableArray<CommanderCastView> CommanderCasts);          // 903.8: casts from the command zone (the tax is 2 per cast)
+    ImmutableArray<CommanderCastView> CommanderCasts,           // 903.8: casts from the command zone (the tax is 2 per cast)
+    bool HasEnduringStory = false);                             // 1.11.0: 702.195b
 
 public sealed record CardView(int ObjectId, string DefinitionId);
 public sealed record CommanderDamageView(int CommanderKey, string DefinitionId, int Amount);
@@ -165,7 +188,7 @@ public sealed record PermanentView(
     ImmutableArray<string> Types, ImmutableArray<string> Subtypes, ImmutableArray<string> Colors,
     int? Power, int? Toughness,          // null unless it is a creature now
     ImmutableArray<string> Keywords,     // effective keywords after layer 6 (abilities removed → empty), ordinal order
-    ManaCost? WardCost,                  // 702.21: the ward cost a spell or ability of an opponent must pay; null = no ward
+    ManaCost? WardCost,                  // 702.21: what ward will ask an opponent's spell or ability for as it resolves, all instances added up (information, no part of a price); null = no ward
     int? CommanderKey,                   // set on a commander card (903.3), command-zone mode
     int? AttackingPlayer,                // the player it is attacking (508.1); null if it is not attacking
     ImmutableArray<int> BlockingAttackers, // the attackers it blocks (509.1); empty if it is not blocking
@@ -181,7 +204,7 @@ public sealed record StackItemView(
 
 Field notes, in Magic terms:
 - **Own seat**: the hand is the only place a view shows cards in a hidden zone. Library size, not contents. "Counters"
-  on a player: the engine has poison counters only (always 0 today, no producers); other player counters are later
+  on a player: the engine has poison counters only (no card gives the first one yet; proliferate adds more, and ten lose the game, 704.5c); other player counters are later
   vocabulary.
 - **Other seats**: hand size and library size only. Never an id.
 - **Command zone** (903.1, a public zone): per owner. **Commander damage and casts**: shown for every seat (public,
@@ -230,7 +253,7 @@ see what (draws, searches, reveals, shuffles, 616.1 facts) is its own audited sl
 plus its own requests. When it comes it is additive (1.x). Until then, a program that wants history keeps its own views.
 **Reveals (1.2.0, open item O-46):** a card revealed as a cost of entering ("you may reveal a Mountain card from your hand",
 701.20a) is public for that moment, but no view shows it to the other seats: it is in a hidden zone before and after, and
-`PlayerView` shows only current state. The reveal is in the log (`CardRevealedEvent`). Showing it to opponents is part of
+`PlayerView` shows only current state. The reveal is in the log (`CardRevealedEvent`). The same holds for a card taken from the top of a library (1.12.0; `CardsRevealedEvent`). Showing it to opponents is part of
 these deferred view events.
 
 ## 4. `Payable`, `Affordable`, `ManaPlan`
@@ -253,7 +276,7 @@ None of them is serialized: requests are logged inside `DecisionLoggedEvent`, an
 | `Pass`, `PlayLand`, `ActivateManaAbility` | true (plain mana abilities have no mana cost) |
 | `CastSpell` | `Costs.CastTotal(…)` is payable: printed cost, cost modifiers, the commander tax from the command zone (903.8). **Untargeted.** |
 | `CastAdventure` | `Costs.SpellTotal(…, the Adventure's definition, no targets)` is payable. |
-| `ActivateAbility` | its untargeted total (`Costs.AbilityTotal`), or for a targeted ability some target's total (ward included), is payable. |
+| `ActivateAbility` | its untargeted total (`Costs.AbilityTotal`), or for a targeted ability some target's total, is payable (ward is never in it). |
 
 **`Affordable`** (ruling f6653ff item 3): the total `Payable` uses can be paid by the pool plus a plan of the seat's mana
 sources:
@@ -283,10 +306,10 @@ sources:
 
 What none of this promises:
 - **A plan staying valid after another action changes the board** (a step can trigger something, a land can leave).
-- **Ward and other target-dependent costs on casts.** A payable or affordable *targeted* cast can still meet a ward cost
-  after its targets are chosen (702.21a); if the pool cannot pay the new total, the engine rejects the payment. That is
-  the program's risk; the information to judge it is on the view (`PermanentView.WardCost`) and on the target request
-  (`TargetOption.WardCost`). An activation's target options are those the pool plus the seat's sources pay for (§4a).
+- **Ward.** A spell or ability that targets an opponent's permanent with ward is put on the stack like any other; ward then triggers and,
+  as it resolves, asks the caster to pay (§4k). If they can't or don't, the spell or ability is countered and what it cost stays paid. The
+  information to judge it is on the view (`PermanentView.WardCost`) and on the target request (`TargetOption.WardCost`): keep that much back.
+- **Other target-dependent costs on casts.** If the pool cannot pay the total with the chosen targets, the engine refuses them. An activation's target options are those the pool plus the seat's sources pay for (§4a).
 - Non-mana costs and timing are already conditions of being offered.
 
 ## 4a. Mana abilities while paying (1.1.0: `ManaSourcesRequest`, CR 601.2c, 601.2g, 605.3a)
@@ -296,7 +319,7 @@ public sealed record ManaSourcesRequest(int RequestId, int PlayerIndex, ManaCost
     ImmutableArray<int> Suggested, int? HandCardId, int? SourceObjectId, int? AbilityIndex);
 public sealed record ManaSourcesResponse(int RequestId, int PlayerIndex, ImmutableArray<int> Chosen);
 ```
-- **An activation's target options** (`AbilityTargetsRequest`) are the legal targets whose total (ward included) the pool
+- **An activation's target options** (`AbilityTargetsRequest`) are the legal targets whose total the pool
   **plus the seat's {T}-only mana sources** (the sources of §4) pays, not the pool alone. `Payable`, `Affordable` and
   `ManaPlan` on the priority action keep their §4 meaning (pool alone for `Payable`). Declared approximation D68: the full
   rule offers every legal target (601.2c) and reverses an unpayable announcement (734); an activation's target no source
@@ -308,7 +331,7 @@ public sealed record ManaSourcesResponse(int RequestId, int PlayerIndex, Immutab
   `ManaPlan` follower) never sees one. 1.4.0: a cast or activation whose shortfall no source covers never gets here. It is
   refused at its start, nothing staged or logged and the priority request still pending, with one message such as `Can't cast
   Blade Test: it costs {1}{W}, your pool is empty, and you have no untapped mana source the engine can use. If you have another
-  way to make mana, make it first.` A cast target whose total (ward and other target-dependent costs) can't be paid is refused
+  way to make mana, make it first.` A cast target whose total (a target-dependent cost) can't be paid is refused
   at the target prompt with `Can't cast <name> targeting <targets>: …`; the prompt stays open. A spell that a target-dependent
   reduction could make cheaper is not refused at its start; its chosen target is checked instead. The engine never leaves a
   payment request pending that its projected pool can't pay (checked in `FuzzTests.ValidateState`).
@@ -375,7 +398,7 @@ public sealed record CombatPreview(bool Legal, string? Rejection, int TurnsAdvan
 - **Outcomes:** each combatant's power and toughness as the first combat damage step begins, the damage it deals and is dealt
   (`DamageLine.Step`: 1 first strike, 2 regular, 0 another step), whether it dies or leaves and where, removal from combat;
   each player's life before and after, combat damage taken, life gained, commander damage after, poison, and whether they
-  would lose (with the rule; the engine's own SBAs, so life and 21 commander damage, not yet ten poison: O-40). `Complete` is false when the run stopped early: a budget (flag `Budget`) or a request the sandbox
+  would lose (with the rule; the engine's own SBAs: life, 21 commander damage, ten poison). `Complete` is false when the run stopped early: a budget (flag `Budget`) or a request the sandbox
   never answers (flag `Unexpected`, naming it).
 - **`PreviewBlocks`:** for each attacker, the creatures of its defending seat that could block it (the engine's own
   `DeclareBlockersRequest` list) and `MinimumBlockers` (2 for menace, 702.111b; every "N or more" rule).
@@ -420,6 +443,8 @@ public sealed record CombatPreview(bool Legal, string? Rejection, int TurnsAdvan
   `Min` and `Max` different options (zero allowed when `Min` is 0). Both null: exactly the spell's `TargetsRequired`, as before.
 - **Sacrifice another permanent as a cost** (602.2, 118.3; Earthquake Dragon, Buried Ruin): an `AbilityCostChoiceRequest` with
   `CostKind` "sacrifice": each option is one permanent you control that the cost allows. Asked only when there is more than one.
+  (1.11.0) "Sacrifice N": the same request, once per permanent, without those already chosen; nothing is sacrificed until all N are
+  chosen (one payment, 601.2h), and cancel backs out. Not asked when exactly N qualify.
 - **From the graveyard** (602.1; Earthquake Dragon): an ability that works only while its card is in your graveyard is offered
   as an `ActivateAbility` action whose `CardObjectId` is the graveyard card.
 
@@ -429,6 +454,46 @@ public sealed record CombatPreview(bool Legal, string? Rejection, int TurnsAdvan
   names each card exactly once: `Top` (back on top, `Top[0]` the new top card) and `Bottom` (to the bottom, the last one the new
   bottom card); either may be empty. Only the scrying seat is sent it; no other seat's view, pending or card facts change.
   Scry 0 asks nothing (701.22b); an empty library asks nothing.
+
+## 4h. Look, pay and choose as an effect resolves (1.12.0; D90)
+All of these go only to the controller of the resolving ability, and none can be cancelled.
+- **`LibraryLookRequest`** (701.20e; Dáin's Company, Herald's Horn, Gathering Stone): `Cards` are the top `Count` cards of your own library,
+  top first (fewer when it holds fewer, 609.3), with `CardDefinitions` (never serialized). Answer `LibraryLookResponse(Take, ToGraveyard)`:
+  `Take` at most `MaxTake` ids from `Eligible` (revealed, then put into your hand); `ToGraveyard` cards you did not take, only when
+  `MayGraveyard`. Both may be empty. It is asked even when nothing is `Eligible`: it is how you see the cards. The other cards stay on top or go
+  to the bottom in a random order that nobody is told; `Description` says which. An empty library asks nothing.
+- **`ChooseWordRequest`** (608.2d; Brave the Elements, Feat of Resistance, Orcrist): `WordKind` is "color" or "creatureType", `Options` every
+  legal answer (105.4, 205.3m). Answer `ChooseWordResponse(Choice)` with one of them. It can't be declined.
+- **`ChooseObjectsRequest` with `Ordered` true** (401.4; Brainstone): `Options` are cards of your own hand, and the order counts: `Chosen[0]`
+  ends on top of your library. `Ordered` is left out of the JSON when false.
+- **A payment on resolution** (118.12, 608.2g; Dawn of Hope, Ancestral Katana): "you may pay" is an `OptionalEffectRequest`, not asked when you
+  can't pay. After "yes", a `ManaSourcesRequest` if your pool can't pay, then an `AbilityManaPaymentRequest` if there is more than one way to
+  pay. Both carry `SourceStackId` (the resolving ability; null in every other payment); on the first `HandCardId` and `AbilityIndex` are null, on
+  the second `AbilityIndex` is -1.
+
+## 4i. Which cost to pay (1.13.0; D91)
+**`AlternativeCostRequest`** (118.9, 601.2b): asked first, before targets, when you may pay {0} rather than an equip ability's cost (Kíli, Bruenor,
+Forge Anew: `SourceObjectId`, `AbilityIndex`) or rather than a spell's mana cost (Flawless Maneuver: `SpellObjectId` set, `AbilityIndex` -1).
+`Options` are `free` and `printed`, each with `Cost` (before tax, increases and reductions), `Affordable` and, for `free`, `PermittedBy`.
+Answer `AlternativeCostResponse(OptionIndex)` with an affordable one; an unaffordable one is refused and asked again. Cancelable. Paying the
+printed cost still uses up the turn's first equip. `Payable` and `Affordable` of the offered action are true when either way is.
+
+## 4j. Proliferate, a target for each opponent, another player's sacrifice (1.14.0; D92)
+- **`ProliferateRequest`** (701.34a; Karn's Bastion): sent to the controller as the ability resolves. `Permanents` and `Players` are all that have a
+  counter, yours and your opponents'. Answer `ProliferateResponse(Permanents, Players)` with any of them, each at most once; both may be empty.
+  Each chosen one gets one more of every kind it has. Not targets; nothing with a counter: not asked. It can't be cancelled.
+- **`AbilityTargetsRequest.ForPlayer`** (603.3d; Hammers of Moradin, "for each opponent, tap up to one target creature that player controls"): one
+  request per opponent with a legal target, in turn order, `Min` 0; `ForPlayer` is that opponent's seat. Null, and left out of the JSON, otherwise.
+- **`ChooseObjectsRequest` for "that player sacrifices a permanent of their choice"** (701.21a; Michiko Konda): sent to the player who
+  sacrifices, not to the ability's controller; `Options` are the permanents that player controls. With one it isn't asked.
+
+## 4k. "Unless that player pays" (1.16.0; D94)
+**`OptionalEffectRequest.Cost`** (118.12a; ward, 702.21a; Esper Sentinel): a `ManaCost`, null and left out of the JSON on every other "you may". Set, the request
+means: pay this now, or the effect happens. `PlayerIndex` is the player who may pay, not the controller of the resolving ability (`SourceStackId`); `Sentence` says
+what happens if they don't. Answer `OptionalEffectResponse(true)` to pay: from the pool, else a `ManaSourcesRequest` or `AbilityManaPaymentRequest` with
+`SourceStackId` follows, as in §4h. `false` declines. A Treasure or another {T} mana source may be used for it; one with a mana cost of its own can't.
+- **Ward** asks once for each ward that triggered, each by itself. One not paid counters the spell or ability; the others then ask nothing.
+- Not asked: a cost the player can't pay, and a spell or ability that is already gone. {0} is asked (Esper Sentinel at power 0 or less).
 
 ## 5. Runner checks without `State`
 ```csharp
@@ -481,6 +546,11 @@ its submit path says about an object id the caller sends that the seat may not s
 | `ReplacementOrderRequest` | opaque entry ids; a sentence naming the event kind and a player (`DescribeProposed`: never a card) | yes today; see A-3 | "Replacement N is not a candidate…" (id only) |
 | `DiscardRequest` | own hand ids; 1.7.0: `Reason`, the effect's sentence (null for cleanup) | yes | "Card N is not in hand." (id only) |
 | `ChooseObjectsRequest` (1.7.0) | the resolving source's id, public battlefield ids, a count, a sentence | yes (public) | "Object N is not one you can choose." (id only) |
+| `ChooseObjectsRequest` with `Ordered` (1.12.0) | own hand ids, a count, a sentence | yes (own hand); only that seat is sent it (401.4) | as the row above |
+| `LibraryLookRequest` (1.12.0) | the top cards of the seat's own library and their definitions, which of them it may take, a sentence that names no card | yes: that player looks at them (701.20e); only that seat is sent it | "Card #N is not one you can take." (id only) |
+| `AlternativeCostRequest` (1.13.0) | the seat's own permanent or the card it is casting, two costs, the permitting permanent | yes (public, or its own card) | "Option N is not offered." / the cost only |
+| `ProliferateRequest` (1.14.0) | the resolving source's id, every permanent and player with a counter, a sentence | yes (counters are public, 122.1) | "Object #N is not a permanent with a counter." (id only) |
+| `ChooseWordRequest` (1.12.0) | the resolving item's id, every colour or creature type, a sentence | yes (public) | no ids taken |
 | `ScryRequest` (1.9.0) | the top cards of the seat's own library and their definitions, a count, a sentence | yes: the scrier looks at them (701.22a); only that seat is sent it | "Card #N is not one of the cards you are scrying." (id only) |
 | `DeclareAttackersRequest` / `DeclareBlockersRequest` | own creatures, public attackers | yes | `ValidateAttacker` / `ValidateBlock` check the battlefield and control first: "Attacker N is not on the battlefield." (id only); a name only for a permanent |
 | `OrderBlockersRequest` | public creatures | yes (slated for removal) | the current blockers' ids only |

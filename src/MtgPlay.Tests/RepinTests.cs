@@ -27,7 +27,7 @@ public static partial class Program
         Test("§2.9 card text: the hover text is CardFacts.Text; Abilities is not sent or shown twice", CardTextOnce);
         Test("§2.10 search, arrange, assign: the engine's sentence heads the search, cards are named; read back from a log they fall back", SearchNamed);
         Test("§2.10 P2 search: at a search prompt the searched names reach only the prompt, never the log, another seat's panel or the record (ablation)", SearchNamesP2);
-        Test("§3 page game, double strike: Frodo with double strike and first strike deals combat damage in both steps (dain seed 14, scripted clicker); replays", DoubleStrikePageGame);
+        Test("§3 page game, double strike: Frodo with double strike and first strike deals combat damage in both steps (dain seed 50, scripted clicker); replays", DoubleStrikePageGame);
     }
 
     private static string PromptJson(DecisionRequest r, PlayerView v, Func<string, string?>? nameOf = null, SortedSet<string>? defs = null)
@@ -510,14 +510,14 @@ public static partial class Program
 public static partial class Program
 {
     /// <summary>
-    /// §3: the page game through its own HTTP calls (the scripted clicker, the Dain deck at seat 0, seed 14) in which a
+    /// §3: the page game through its own HTTP calls (the scripted clicker, the Dain deck at seat 0, seed 17) in which a
     /// creature with double strike and first strike (Frodo, Determined Hero, a bot's commander, equipped) attacks
     /// unblocked and its player loses life in the first-strike damage step and again in the regular one (510.4).
     /// </summary>
     private static void DoubleStrikePageGame()
     {
         using var ui = new Ui(UiOpts());
-        ui.Post("/api/new", new { deck = "dain", seed = 14 });
+        ui.Post("/api/new", new { deck = "dain", seed = 50 });
         // (turn, defending seat) -> life by step, read from the page's own view while an unblocked double striker with
         // first strike attacks.
         var life = new SortedDictionary<(int, int), SortedDictionary<string, int>>();

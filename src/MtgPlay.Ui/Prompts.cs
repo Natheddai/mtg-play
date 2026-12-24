@@ -30,21 +30,23 @@ public static class Prompts
         nameof(SearchLibraryRequest), nameof(ArrangeLibraryTopRequest), nameof(AssignFoundCardsRequest),
         nameof(DeclareAttackersRequest), nameof(DeclareBlockersRequest), nameof(ManaSourcesRequest),
         nameof(EntryChoiceRequest), nameof(ScryRequest), nameof(AttackCostRequest), nameof(ChooseSourceRequest),
-        nameof(ChooseObjectsRequest));
+        nameof(ChooseObjectsRequest), nameof(LibraryLookRequest), nameof(ChooseWordRequest),
+        nameof(AlternativeCostRequest), nameof(ProliferateRequest));
 
     public static string ModeOf(DecisionRequest r) => r switch
     {
         MulliganRequest or PriorityActionRequest or ManaPaymentRequest or AbilityCostChoiceRequest
             or AbilityManaPaymentRequest or ManaChoiceRequest or OptionalEffectRequest or CommanderZoneChoiceRequest
-            or EntryChoiceRequest => "choice",
+            or EntryChoiceRequest or ChooseWordRequest or AlternativeCostRequest => "choice",
         BottomCardsRequest or DiscardRequest or TargetSelectionRequest or AbilityTargetsRequest
-            or ChooseCopyTargetsRequest or SearchLibraryRequest or ChooseSourceRequest or ChooseObjectsRequest => "select",
+            or ChooseCopyTargetsRequest or SearchLibraryRequest or ChooseSourceRequest or ChooseObjectsRequest or ProliferateRequest => "select",
         TriggerOrderRequest or ReplacementOrderRequest or OrderBlockersRequest or ArrangeLibraryTopRequest
             or AssignFoundCardsRequest => "order",
         DeclareAttackersRequest => "attack",
         DeclareBlockersRequest => "block",
         ManaSourcesRequest or AttackCostRequest => "sources",
         ScryRequest => "scry",
+        LibraryLookRequest => "look",
         _ => "unsupported",
     };
 
@@ -303,6 +305,37 @@ public static class Prompts
             case ScryRequest sc:
                 FoundCards(w, sc.Cards, sc.CardDefinitions, defs);
                 break;
+            case LibraryLookRequest ll:
+                FoundCards(w, ll.Cards, ll.CardDefinitions, defs);
+                break;
+            case ChooseWordRequest cw:
+                for (int i = 0; i < cw.Options.Length; i++) Opt(w, i, cw.Options[i]);
+                break;
+            case AlternativeCostRequest alt:
+                for (int i = 0; i < alt.Options.Length; i++)
+                {
+                    var o = alt.Options[i];
+                    w.WriteStartObject();
+                    w.WriteNumber("i", i);
+                    w.WriteString("label", o.Kind == "free" ? "Pay nothing" : "Pay " + HumanSeatView.CostText(o.Cost));
+                    w.WriteBoolean("affordable", o.Affordable);
+                    if (o.PermittedBy is int by && v.Battlefield.FirstOrDefault(x => x.ObjectId == by) is { } perm)
+                    { defs.Add(perm.DefinitionId); w.WriteString("def", perm.DefinitionId); }
+                    w.WriteEndObject();
+                }
+                break;
+            case ProliferateRequest pf:
+                for (int i = 0; i < pf.Permanents.Length; i++) ObjectOption(w, i, pf.Permanents[i], v, defs);
+                for (int k = 0; k < pf.Players.Length; k++)
+                {
+                    w.WriteStartObject();
+                    w.WriteNumber("i", pf.Permanents.Length + k);
+                    w.WritePropertyName("target");
+                    HumanSeatView.WriteTarget(w, TargetType.Player, pf.Players[k], "");
+                    w.WriteEndObject();
+                }
+                min = 0; max = pf.Permanents.Length + pf.Players.Length;
+                break;
             case ChooseSourceRequest cs:
                 for (int i = 0; i < cs.Options.Length; i++) ObjectOption(w, i, cs.Options[i], v, defs);
                 min = max = 1;
@@ -367,6 +400,7 @@ public static class Prompts
             case OptionalEffectRequest o:
                 w.WriteString("description", o.Description);
                 if (o.ForPlayer is int against) w.WriteNumber("forPlayer", against);   // myriad, 702.116a
+                if (o.Cost != null) w.WriteString("cost", HumanSeatView.CostText(o.Cost));   // "unless you pay", 118.12a
                 break;
             case DiscardRequest d: if (d.Reason != null) w.WriteString("reason", d.Reason); break;
             case CommanderZoneChoiceRequest c:
@@ -390,7 +424,20 @@ public static class Prompts
                 break;
             case ScryRequest sc: w.WriteString("sentence", sc.Description); break;
             case ChooseSourceRequest cs: w.WriteString("sentence", cs.Description); break;
-            case ChooseObjectsRequest co: w.WriteString("sentence", co.Description); break;
+            case ChooseObjectsRequest co:
+                w.WriteString("sentence", co.Description);
+                if (co.Ordered) w.WriteBoolean("ordered", true);   // 401.4: the order picked is the order put back
+                break;
+            case LibraryLookRequest ll:
+                w.WriteString("sentence", ll.Description);
+                w.WriteNumber("maxTake", ll.MaxTake);
+                w.WriteBoolean("mayGraveyard", ll.MayGraveyard);
+                w.WriteStartArray("eligible");
+                for (int i = 0; i < ll.Cards.Length; i++) if (ll.Eligible.Contains(ll.Cards[i])) w.WriteNumberValue(i);
+                w.WriteEndArray();
+                break;
+            case ChooseWordRequest cw: w.WriteString("sentence", cw.Description); w.WriteString("wordKind", cw.WordKind); break;
+            case ProliferateRequest pf: w.WriteString("sentence", pf.Description); break;
             case ManaSourcesRequest ms:
                 w.WriteString("cost", HumanSeatView.CostText(ms.Cost));
                 HumanSeatView.WritePool(w, "pool", ms.Pool, defs);
@@ -696,6 +743,15 @@ public static class Prompts
                 // The page names the cards that go to the bottom; both piles keep library order.
                 return new ScryResponse(id, p, sc.Cards.Where((_, i) => !pick.Contains(i)).ToImmutableArray(),
                     sc.Cards.Where((_, i) => pick.Contains(i)).ToImmutableArray());
+            case LibraryLookRequest ll:
+                // Picks are the cards taken; each pair names one card for the graveyard.
+                return new LibraryLookResponse(id, p, pick.Select(i => ll.Cards[i]).ToImmutableArray(),
+                    pairs.Select(x => ll.Cards[x[0]]).ToImmutableArray());
+            case ChooseWordRequest cw: return new ChooseWordResponse(id, p, cw.Options[pick[0]]);
+            case AlternativeCostRequest: return new AlternativeCostResponse(id, p, pick[0]);
+            case ProliferateRequest pf:
+                return new ProliferateResponse(id, p, pick.Where(i => i < pf.Permanents.Length).Select(i => pf.Permanents[i]).ToImmutableArray(),
+                    pick.Where(i => i >= pf.Permanents.Length).Select(i => pf.Players[i - pf.Permanents.Length]).ToImmutableArray());
             case ChooseSourceRequest cs: return new ChooseSourceResponse(id, p, cs.Options[pick[0]]);
             case ChooseObjectsRequest co: return new ChooseObjectsResponse(id, p, pick.Select(i => co.Options[i]).ToImmutableArray());
             case AttackCostRequest ac:
@@ -749,6 +805,10 @@ public static class Prompts
         ScryRequest sc => sc.Cards.Length,
         ChooseSourceRequest cs => cs.Options.Length,
         ChooseObjectsRequest co => co.Options.Length,
+        LibraryLookRequest ll => ll.Cards.Length,
+        ChooseWordRequest cw => cw.Options.Length,
+        AlternativeCostRequest alt => alt.Options.Length,
+        ProliferateRequest pf => pf.Permanents.Length + pf.Players.Length,
         AttackCostRequest ac => ac.Options.Length,
         _ => 0,
     };
@@ -769,7 +829,9 @@ public static class Prompts
         int min = minEl.ValueKind == JsonValueKind.Number ? minEl.GetInt32() : 1;
         return mode switch
         {
-            "choice" => (new[] { 0 }, Array.Empty<int[]>()),
+            // The first option the engine does not mark unaffordable (an alternative cost).
+            "choice" => (new[] { prompt.GetProperty("options").EnumerateArray().ToList().FindIndex(o =>
+                !o.TryGetProperty("affordable", out var a) || a.ValueKind != JsonValueKind.False) }, Array.Empty<int[]>()),
             "select" => (Enumerable.Range(0, Math.Min(min, n)).ToArray(), Array.Empty<int[]>()),
             "order" => (Enumerable.Range(0, n).ToArray(), Array.Empty<int[]>()),
             "sources" => (prompt.GetProperty("suggested").EnumerateArray().Select(e => e.GetInt32()).ToArray(), Array.Empty<int[]>()),

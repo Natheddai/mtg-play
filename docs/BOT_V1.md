@@ -439,3 +439,18 @@ Rulings: `rulings/ENGINE-2026-12-19-e6dc897-review.md` and `rulings/PLAY-2026-12
   (bot v1 never reads its seeded stream, §9 test 21).
 - **Profile rows:** the new deck cards got roles by the rules of §3 (`profiles/default.json`). `cloudshift` and `rile`
   are `protect`, so the bot never casts them in its own turn's plan.
+
+## 14. 1.3.0 (play 0.5.0: engine 0.3.60, decks 7a002ab)
+
+No ruling; the coordinator's brief (early build). Profile `default@1.3.0`: Brave the Elements, Feat of Resistance and
+Flawless Maneuver are `protect`; Path to Exile and Kitsune Dawnblade's trigger are `removal`. Abilities: Abandoned Air Temple, Dawn of Hope, Dragon's Hoard,
+Karn's Bastion, Magda, The Lonely Mountain, Brainstone and Component Pouch's roll are `draw` (spare mana); Inventors' Fair, Opal-Eye's second and Selfless
+Samurai are `never`. Triggers that ask a target: Bifur `protect`; Hammers of Moradin and the Sword of Fire and Ice
+`removal`; Imperial Subduer's trigger is `removal` and Sigarda's Aid's is `protect`.
+
+- **Look at the top cards (701.20e):** take the first eligible cards up to the maximum; nothing to the graveyard.
+- **Choose a colour:** the one most of the opponents' permanents have. **A creature type:** the one most of the bot's
+  creatures and creature cards in hand have. Ties and none: the engine's first.
+- **Alternative cost:** the free one when payable, else the first payable one.
+- **Proliferate (701.34a):** every own permanent listed, every opponent listed, never itself.
+- **"Unless you pay" (118.12a, ward):** pay.

@@ -92,7 +92,7 @@ const LOOK = `(() => {
 
 // Page text that should never be there.
 const BAD_TEXT = [/\bundefined\b/, /\bNaN\b/, /\[object /, /\bnull\b/, /cannot answer yet/, /sent something it should not/,
-  /The game hit an error/, /Exception\b/, /#\d+\b.*Card #/, /Card #\d+/, /\b[a-z]+_[a-z][a-z_]*\b/];
+  /The game hit an error/, /Exception\b/, /#\d+\b.*Card #/, /Card #\d+/, /\b[a-z]+_[a-z][a-z_]*\b/, /\{"|":\[?"/, /\b(protection|landwalk|ward):\S/];
 function readText(seen) {
   for (const re of BAD_TEXT) {
     const m = seen.text.match(re);
@@ -130,7 +130,10 @@ async function step(rng, seen, stuck) {
   const press = b => click(nth(".prompt .btns button", b.i), "button " + b.text);
   // Refused: take a pick back, as a person would.
   const taken = seen.buttons.filter(b => b.picked && !b.disabled);
-  if (seen.err && (seen.picked.length || taken.length) && rng() < 0.6)
+  // Too many picked (Confirm greys out), or refused: take a pick back, as a person would.
+  const tooMany = seen.buttons.some(b => b.disabled && /\(\d+\)$/.test(b.text) && /^(Confirm|Discard|Put on the bottom|Take|Proliferate)/.test(b.text))
+    && (seen.picked.length + taken.length > 1);
+  if ((seen.err || tooMany) && (seen.picked.length || taken.length) && rng() < 0.6)
     return taken.length ? press(pick(taken)) : click(nth(".card.picked", pick(seen.picked).i), "picked card");
   const touch = o => click(o.find, o.what);
   const named = re => forward.find(b => re.test(b.text));
@@ -157,7 +160,7 @@ async function step(rng, seen, stuck) {
     if (named(/^Use the required/) && rng() < 0.5) return press(named(/^Use the required/));
     if (go) return press(go);
   }
-  const confirm = named(/^(Confirm|Discard|Put on the bottom|Take|Keep the old|Done|Keep this order)/);
+  const confirm = named(/^(Confirm|Discard|Put on the bottom|Take|Keep the old|Done|Keep this order|Proliferate)/);
   const choices = [...things.filter(o => !o.picked), ...forward.filter(b => b !== confirm).map(b => ({ find: nth(".prompt .btns button", b.i), what: "button " + b.text }))];
   if (confirm && (rng() < (stuck > 6 ? 0.8 : 0.35) || !choices.length)) return press(confirm);
   if (choices.length) return touch(pick(choices));
@@ -182,7 +185,7 @@ async function playOn(rng, label, { maxClicks = 6000, meddle = null } = {}) {
       await page.screenshot(join(OUT, label.replace(/\W+/g, "-") + "-end.png"));
       return { clicks, ended: true };
     }
-    if (seen.start || seen.stopped) { fault("the game left the table", "back on the start page mid-game"); return { clicks, ended: false }; }
+    if (seen.start || seen.stopped) { fault("the game left the table", "back on the start page mid-game; after " + clicks + " clicks; the page had called " + await page.eval(`JSON.stringify((window.__posts || []).slice(-6))`)); return { clicks, ended: false }; }
     if (seen.err && seen.err !== lastErr) note(label + ": the page says: " + seen.err.slice(0, 200));
     lastErr = seen.err;
     if (!seen.request) {   // waiting, or an auto-pass about to happen
@@ -263,7 +266,7 @@ async function windowSizes(label) {
     if (seen.wide > 2) fault("page wider than the window", w + "x" + h + ": " + seen.wide + " pixels too wide");
     // Every answer button and offered card must still be reachable at this size.
     const reach = await page.eval(`(() => [...document.querySelectorAll(".prompt .btns button, .card.offer, .turnbar button")].filter(e => {
-      e.scrollIntoView({ block: "nearest", inline: "nearest" });
+      e.scrollIntoView({ block: "center", inline: "nearest" });
       const r = e.getBoundingClientRect();
       return ![0.5, 0.15, 0.85].some(fx => [0.5, 0.15, 0.85].some(fy => { const h = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy); return h && (h === e || e.contains(h)); }));
     }).map(e => e.textContent.trim().slice(0, 40)))()`);
@@ -292,7 +295,10 @@ async function mash(rng, times) {
     await page.mouse(x, y, rng() < 0.2 ? 2 : 1);
     if (rng() < 0.05) await page.key("Escape", "Escape", 27);
     if (rng() < 0.05) await page.key("Tab", "Tab", 9);
-    if (rng() < 0.05) await page.key("Enter", "Enter", 13, "\r");
+    if (rng() < 0.05) {   // Tab can leave the focus on a fenced button: Enter must not press those either
+      await page.eval(`(() => { const b = document.activeElement; if (b && b.tagName === "BUTTON" && /^(Concede|Quit|Report a bug|New game)/.test(b.textContent.trim())) b.blur(); })()`);
+      await page.key("Enter", "Enter", 13, "\r");
+    }
   }
   await page.settle(300);
 }
@@ -353,6 +359,12 @@ async function breaks(browser) {
       for (let i = 0; i < 6; i++) { await step(rng, await page.eval(LOOK), 0); await page.settle(300); }
       const second = page;
       page = first;
+      // Switch back as a person does: the window comes to the front and catches up before anything on it is read.
+      // Without this the first click's own focus redraws the page under it and the menu it opened goes.
+      await page.send("Page.bringToFront");
+      await page.eval(`window.dispatchEvent(new Event("focus"))`);
+      await sleep(1000);
+      await page.settle(500);
       for (let i = 0; i < 4; i++) {
         await step(rng, await page.eval(LOOK), 0);
         await page.settle(300);

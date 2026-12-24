@@ -97,6 +97,7 @@ public static partial class Program
         P6Tests();
         BugReportTests();
         VerifyFixTests();
+        RepinNewRequestTests();
 
         Console.WriteLine($"RESULT: {_pass} passed, {_fail} failed");
         return _fail == 0 ? 0 : 1;
@@ -143,7 +144,7 @@ public static partial class Program
     private static void DeckSums()
     {
         var sums = ReadSums(Path.Combine(DecksDir, "SHA256SUMS"));
-        Eq(sums.Count, 4, "deck sums");
+        Eq(string.Join(" ", sums.Keys.OrderBy(k => k, StringComparer.Ordinal)), "SOURCE.txt dain.json frodo.json slow_samurai.json vrondiss.json", "deck sums");
         foreach (var (file, sha) in sums)
             Eq(Decks.Sha256Hex(File.ReadAllBytes(Path.Combine(DecksDir, file))), sha, file);
     }
@@ -198,10 +199,10 @@ public static partial class Program
     {
         var expected = new Dictionary<string, (int standIns, string[] basics)>
         {
-            ["dain"] = (33, new[] { "plains", "mountain" }),      // colorIdentity W,R; decks 6932ea9: 46 of 79 supported
-            ["frodo"] = (26, new[] { "plains" }),                 // 6932ea9: 50 of 76
-            ["slow_samurai"] = (36, new[] { "plains" }),           // 6932ea9: 37 of 73
-            ["vrondiss"] = (29, new[] { "mountain", "forest" }),  // colorIdentity R,G; 6932ea9: 48 of 77
+            ["dain"] = (10, new[] { "plains", "mountain" }),      // colorIdentity W,R; decks 7a002ab: 69 of 79 supported
+            ["frodo"] = (11, new[] { "plains" }),                 // 7a002ab: 65 of 76
+            ["slow_samurai"] = (14, new[] { "plains" }),           // 7a002ab: 59 of 73
+            ["vrondiss"] = (20, new[] { "mountain", "forest" }),  // colorIdentity R,G; 7a002ab: 57 of 77
         };
         foreach (var (name, (count, basics)) in expected)
         {
@@ -443,17 +444,17 @@ public static partial class Program
     private static void ReplayAblation()
     {
         var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
-        var clean = Runner.PlayGame(setup, Runner.AgentsFor(Defaults, 4), 3, Defaults, keepLog: true);
+        var clean = Runner.PlayGame(setup, Runner.AgentsFor(Defaults, 4), 4, Defaults, keepLog: true);
         Assert(clean.ReplayOk, "control: VerifyReplay on the untampered game passes");
         Assert(EngineAccess.Replay(clean.Engine!).Ok, "control: a second VerifyReplay passes too (read-only)");
         // Ablation: flip one event (the first combat damage to a player deals one more) and rebuild from that log.
         // The engine's own comparison must tell the two rebuilds apart, and the runner must record replayOk false.
         bool flipped = false;
-        var bad = Runner.PlayGame(setup, Runner.AgentsFor(Defaults, 4), 3, Defaults, keepLog: false, replayOverride: e =>
+        var bad = Runner.PlayGame(setup, Runner.AgentsFor(Defaults, 4), 4, Defaults, keepLog: false, replayOverride: e =>
         {
             var copy = e.Log.ToList();
             int i = copy.FindIndex(x => x is DamageDealtEvent d && d.IsCombat && d.RecipientPlayerIndex != null);
-            Assert(i >= 0, "seed 3 has combat damage to a player");
+            Assert(i >= 0, "seed 4 has combat damage to a player");
             var d = (DamageDealtEvent)copy[i];
             copy[i] = d with { Amount = d.Amount + 1 };
             flipped = true;
