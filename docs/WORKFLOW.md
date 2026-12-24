@@ -8,7 +8,7 @@ The rest of the rules are in `CLAUDE.md`.
 - The last commit of a slice adds its report and replaces `HANDOFF.md`. After a slice tell the user: `PR <link>, CI green on Windows and Linux at <SHA>, report in reports/`.
 
 ## One record per slice
-- `reports/<date>-<head>.md`, short: result (with a link to the ruling at its commit), deviations, findings, skips. Evidence lines (gates, CI links, numbers) are never cut.
+- `reports/<date>-<head>.md`, short; it starts with `git log -3 --oneline` and `git status --short`, then: result (with a link to the ruling at its commit), deviations, findings, skips. Evidence lines (gates, CI links, numbers) are never cut.
 - `HANDOFF.md` holds only what the next builder needs; never repeat the report. It keeps the byte budgets written in its own headings (at most 10000 bytes in all). What doesn't fit moves whole to `docs/archive/handoff-archive.md` with a one-line pointer, never deleted; a trim is its own commit with no decisions in it. CI (`tools/state-budget/`, vendored from the relay) fails when the file or a section is over budget, an `O-n` vanishes without staying in the file or the archive, or the archive loses a line.
 
 ## Rulings, engine and decks
