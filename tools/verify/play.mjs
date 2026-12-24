@@ -73,6 +73,7 @@ const LOOK = `(() => {
     start: !!document.querySelector(".start .decks"),
     stopped: !!document.querySelector(".start h1") && /stopped/.test(t(document.querySelector(".start h1"))),
     over: t(document.querySelector(".over h2")),
+    popup: !!document.querySelector(".over") && !document.querySelector(".over h2"),   // a card's text, opened by clicking its name
     overText: t(document.querySelector(".over .box")),
     menu: document.getElementById("menu").hidden ? [] : list("#menu button"),
     request: prompt ? prompt.dataset.request || null : null,
@@ -116,11 +117,12 @@ async function step(rng, seen, stuck, passQuiet = false) {
     return click(nth("#menu button", b.i), "menu line " + b.text);
   }
   // The stop count: a priority the server calls quiet is passed without drawing, so both settings play the same game.
-  if (passQuiet && !seen.over && /^(Your move|You may respond)/.test(seen.ask) && seen.quiet) {
+  if (passQuiet && !seen.over && !seen.popup && /^(Your move|You may respond)/.test(seen.ask) && seen.quiet) {
     const pass = seen.buttons.find(b => !b.disabled && /^Pass/.test(b.text));
     if (!pass) return false;
     return click(nth(".prompt .btns button", pass.i), "button " + pass.text);
   }
+  if (seen.popup) return click(button(".over button", "Close"), "Close (card text)");
   if (seen.over) {   // the "take no card?" question
     return click(button(".over button", rng() < 0.7 ? "Yes" : "Back") + ' || document.querySelector(".over button")', "question box");
   }
