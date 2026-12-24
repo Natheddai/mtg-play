@@ -177,3 +177,4 @@ button.card { border-left: 0; border-right: 0; border-bottom: 0; }
 .cardtext h4 { font: 600 1.1rem var(--serif); margin: 0 0 .2rem; }
 .cardtext .tl { font-size: 12px; color: var(--ink-dim); margin-bottom: .4rem; }
 .cardtext .txt { white-space: pre-wrap; color: var(--ink); }
+.listbox.missing { max-height: 60vh; overflow: auto; }

@@ -1,6 +1,7 @@
 name: ci
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -69,20 +70,45 @@ jobs:
             out/golden2-got.jsonl
             out/human-scripted.jsonl
             out/treasure-page.jsonl
-      - name: publish the human seat's page (Windows)
+      # The Windows test build (ROADMAP "Milestone 3 release"): unzip, double-click, nothing to install. P7: this one
+      # step takes Microsoft's runtime packs from nuget.org through a temporary config; the repo's stays cleared.
+      - name: publish the self-contained Windows build
         if: runner.os == 'Windows'
         run: |
-          dotnet publish src/MtgPlay.Ui -c Release -o out/ui -p:UseAppHost=true
+          printf '%s' '<?xml version="1.0" encoding="utf-8"?><configuration><packageSources><clear /><add key="nuget.org" value="https://api.nuget.org/v3/index.json" /></packageSources></configuration>' > "$RUNNER_TEMP/nuget-publish.config"
+          dotnet publish src/MtgPlay.Ui -c Release -r win-x64 --self-contained -o out/ui \
+            -p:RestoreConfigFile="$(cygpath -w "$RUNNER_TEMP/nuget-publish.config")" -p:UseAppHost=true -p:PublishSingleFile=true \
+            -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -p:DebugSymbols=false -p:IsTransformWebConfigDisabled=true
           cp -r decks out/ui/decks
           printf '%s\r\n' \
-            '1. Install Microsoft'"'"'s free "ASP.NET Core Runtime 10.0" (x64, the Windows "Hosting Bundle" or "x64" installer) once, from https://dotnet.microsoft.com/download/dotnet/10.0' \
-            '2. Double-click MtgPlay.Ui.exe: the game opens in its own window (the address is http://127.0.0.1:5170).' \
-            '3. To stop, press Quit on the page (closing the window alone leaves it running). Finished games are saved in the out folder next to MtgPlay.Ui.exe.' > out/ui/START.txt
-          ls out/ui
+            '1. Unzip this whole folder (right-click the zip, Extract All).' \
+            '2. Double-click MtgPlay.Ui.exe. Nothing needs installing. The game opens in its own window.' \
+            '   If Windows says it protected your PC: More info, then Run anyway.' \
+            '3. To stop, press Quit on the page (closing the window alone leaves it running).' \
+            '4. Something wrong? Press Report a bug, then send the file from the bug-reports folder next to the game.' \
+            > "out/ui/READ ME.txt"
+          ls -l out/ui
+      - name: start the Windows build from a copy, start a game, save a bug report, quit
+        if: runner.os == 'Windows'
+        run: |
+          dir="$RUNNER_TEMP/unzipped"
+          cp -r out/ui "$dir"
+          url=http://127.0.0.1:5199
+          DOTNET_ROOT=/nonexistent "$dir/MtgPlay.Ui.exe" --no-browser --port 5199 &
+          for i in $(seq 60); do curl -sf "$url/api/state" > /dev/null && break; sleep 1; done
+          post() { curl -sf -X POST -H 'Content-Type: application/json' -d "$2" "$url$1"; echo; }
+          post /api/new '{"deck":"frodo","seed":0}' | grep -F '"ok":true'
+          curl -sf "$url/api/missing" | grep -o '"deck":"[a-z_]*","lines":[0-9]*'
+          post /api/report '{}' | grep -F '"ok":true'
+          report="$dir/bug-reports/bug-report-seed-0-1.txt"
+          grep -F "Seed: 0" "$report"
+          if grep -E '[A-Za-z]:\\|/Users/|runneradmin' "$report"; then echo "a path or name in the report"; exit 1; fi
+          post /api/quit '{}'
+          wait
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: runner.os == 'Windows'
         with:
-          name: mtg-play-ui-windows
+          name: mtg-play-windows
           path: out/ui/
 
   cross-os:
@@ -113,8 +139,7 @@ jobs:
   # Ruling PLAY-2026-12-17-bot-v1-step2b §3, the finish line: bot-v1 against three random-2, 1,000 games, the bot
   # rotated through the four deck seats by seed (250 each), 60 turns per player. Cut into eight seed ranges of 125
   # games that run side by side; `join` puts them back in seed order (equal to one unsplit run: suite test "finish
-  # line: 20 games ... joined equal one unsplit run"). Pull requests and manual runs only (a push to the branch would
-  # run it twice).
+  # line: 20 games ... joined equal one unsplit run"). Pull requests and manual runs only.
   finish-line-shard:
     # Judging seeds run once (ruling PLAY-2026-12-17-bot-v1-vrondiss §1; PLAY-2026-12-17-finish-line-opened §1): only
     # when the pull request opens, never on reopened, synchronize or any other action; manual runs name their own seed.

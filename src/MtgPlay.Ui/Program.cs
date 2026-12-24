@@ -41,6 +41,7 @@ public static class Program
             Port = port,
             DecksDir = decks ?? Path.Combine(home, "decks"),
             RecordsPath = outPath ?? Path.Combine(home, "out", "human-games.jsonl"),
+            ReportDir = Path.Combine(home, "bug-reports"),
         };
         await using var server = new UiServer(o);
         try { await server.StartAsync(); }

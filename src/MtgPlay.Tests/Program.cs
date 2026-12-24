@@ -95,6 +95,7 @@ public static partial class Program
         EquipAttachTests();
         TriggerTargetTests();
         P6Tests();
+        BugReportTests();
 
         Console.WriteLine($"RESULT: {_pass} passed, {_fail} failed");
         return _fail == 0 ? 0 : 1;

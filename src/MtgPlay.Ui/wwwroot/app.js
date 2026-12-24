@@ -60,8 +60,33 @@ async function answer(pick, pairs) {
     const p = prompt_();
     const res = await post("/api/answer", { requestId: p.requestId, pick: pick || [], pairs: pairs || [] });
     if (!res.ok && res.error) note = "The page sent something it should not have: " + res.error;
+    if (res.crashed) note = CRASHED;
     await load();
+    if (res.crashed) alert(CRASHED);
   } finally { busy = false; }
+}
+const CRASHED = "The game hit an error. Press Report a bug and send the file it saves.";
+
+// Saves the seed and the game log to a file the player can send.
+async function reportBug() {
+  const res = await post("/api/report");
+  alert(res.ok ? "Saved " + res.file + " in the " + res.folder + " folder, next to the game's program. Send that file, and say what went wrong."
+    : res.error);
+}
+
+// The deck cards that don't work yet, from the deck files.
+async function showMissing() {
+  const res = await (await fetch("/api/missing", { cache: "no-store" })).json();
+  const over = el("div", { class: "over", on: { click: e => { if (e.target === over) over.remove(); } } },
+    el("div", { class: "box wide" }, el("h2", {}, "Cards that don't work yet"),
+      el("p", {}, "Each of these plays as a basic land for now."),
+      el("div", { class: "listbox missing" }, res.decks.map(d => el("section", {},
+        el("h4", {}, (DECK_TITLES[d.deck] || d.deck) + ": " + d.cards.length + " of " + d.lines + " card names"),
+        el("ul", { class: "list" }, d.cards.map(c => el("li", {}, el("strong", {}, c.name + (c.count > 1 ? " ×" + c.count : "")),
+          el("div", { class: "lognote" }, "Missing: " + c.why))))))),
+      el("p", {}, el("button", { class: "btn", on: { click: () => over.remove() } }, "Close"))));
+  document.body.append(over);
+  over.querySelector(".btn").focus();
 }
 
 // 0.1.12 (PlayerApi 1.4.0, CR 734.1): Back on a prompt the engine marks cancelable drops the staged cast or activation;
@@ -315,6 +340,8 @@ function render() {
       el("span", { class: "who" }, "Priority: ", el("b", {}, prio)),
       el("span", { class: "spacer" }),
       el("span", { class: "meta" }, "Game " + S.game.id + ", seed " + S.game.seed + " · " + buildText()),
+      el("button", { class: "btn", on: { click: reportBug } }, "Report a bug"),
+      el("button", { class: "btn quiet", on: { click: showMissing } }, "Cards not working yet"),
       el("button", { class: "btn warn", on: { click: concede } }, "Concede"),
       el("button", { class: "btn quiet", on: { click: quit } }, "Quit")),
     el("section", { class: "board" },
@@ -795,13 +822,14 @@ function endOverlay() {
     el("p", {}, "Replay check: ", el("b", {}, e.replayOk ? "the game replays exactly from its log" : "FAILED" + (e.replayDifference ? " (" + e.replayDifference + ")" : ""))),
     el("p", {}, "Seed ", el("b", {}, S.game.seed), ", your rejected clicks: ", el("b", {}, S.game.rejections)),
     el("p", {}, e.recordError ? "The record could not be written: " + e.recordError : e.recordsPath ? "Saved to " + e.recordsPath : ""),
-    el("p", {}, el("button", { class: "btn primary", on: { click: () => { chosenSeed = Number(S.game.seed) + 1; chosenDeck = S.game.deck; S.game = null; render(); } } }, "New game"))));
+    el("p", {}, el("button", { class: "btn primary", on: { click: () => { chosenSeed = Number(S.game.seed) + 1; chosenDeck = S.game.deck; S.game = null; render(); } } }, "New game"), " ",
+      el("button", { class: "btn", on: { click: reportBug } }, "Report a bug"))));
 }
 
 async function concede() {
   if (busy) return;
   busy = true;
-  try { await post("/api/concede"); await load(); } finally { busy = false; }
+  try { const res = await post("/api/concede"); await load(); if (res.crashed) alert(CRASHED); } finally { busy = false; }
 }
 
 // UI-3: stops the program. The page stays; there is nothing more it can do.
@@ -827,13 +855,14 @@ function renderStart() {
     el("div", { class: "seedrow" }, el("label", { for: "seed" }, "Seed"), seedInput,
       el("button", { class: "btn quiet", on: { click: () => { chosenSeed += 1; renderStart(); } } }, "New seed")),
     el("button", { class: "btn primary", on: { click: start } }, "Start the game"),
+    el("button", { class: "btn quiet", on: { click: showMissing } }, "Cards not working yet"),
     el("button", { class: "btn quiet", on: { click: quit } }, "Quit"),
     el("p", { class: "meta build" }, buildText())));
 }
 async function start() {
   if (busy) return;
   busy = true;
-  try { await post("/api/new", { deck: chosenDeck, seed: chosenSeed }); sel = fresh(-1); note = null; await load(); }
+  try { const res = await post("/api/new", { deck: chosenDeck, seed: chosenSeed }); sel = fresh(-1); note = null; await load(); if (res.crashed) alert(CRASHED); }
   finally { busy = false; }
 }
 
