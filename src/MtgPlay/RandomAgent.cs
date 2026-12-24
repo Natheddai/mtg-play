@@ -65,6 +65,32 @@ public abstract class RandomTable : IAgent
                 // 508.1h-j: no draws, the engine's plan.
                 return new AttackCostResponse(id, p, r.Suggested);
 
+            // Play 0.5.0: the requests of PlayerApi 1.10.0-1.16.0.
+            case LibraryLookRequest r:
+            {
+                // 701.20e. Draws: NextInt for how many to take, Subset of the eligible; then, when allowed, one
+                // Chance(50) per card not taken.
+                int most = Math.Min(r.MaxTake, r.Eligible.Length);
+                var take = rng.Subset(r.Eligible, rng.NextInt(most + 1)).ToImmutableArray();
+                var yard = r.MayGraveyard ? r.Cards.Where(c => !take.Contains(c) && rng.Chance(50)).ToImmutableArray() : ImmutableArray<int>.Empty;
+                return new LibraryLookResponse(id, p, take, yard);
+            }
+
+            case ChooseWordRequest r:
+                return new ChooseWordResponse(id, p, r.Options[rng.NextInt(r.Options.Length)]);
+
+            case AlternativeCostRequest r:
+            {
+                // 118.9. Draws: one NextInt over the affordable options.
+                var can = Enumerable.Range(0, r.Options.Length).Where(i => r.Options[i].Affordable).ToList();
+                return new AlternativeCostResponse(id, p, can[rng.NextInt(can.Count)]);
+            }
+
+            case ProliferateRequest r:
+                // 701.34a. Draws: one Chance(50) per permanent, then per player.
+                return new ProliferateResponse(id, p, r.Permanents.Where(_ => rng.Chance(50)).ToImmutableArray(),
+                    r.Players.Where(_ => rng.Chance(50)).ToImmutableArray());
+
             case ChooseSourceRequest r:
                 return new ChooseSourceResponse(id, p, r.Options[rng.NextInt(r.Options.Length)]);
 
@@ -335,7 +361,7 @@ public sealed class RandomAgent : RandomTable
 {
     public const string AgentName = "random-1";
     public override string Name => AgentName;
-    public override string Version => "1.3.0";
+    public override string Version => "1.4.0";
 
     protected override DecisionResponse Priority(PriorityActionRequest r, AgentContext ctx)
     {

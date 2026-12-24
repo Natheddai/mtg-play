@@ -1,6 +1,6 @@
 {
-  "engine": "0.3.51",
-  "dsl": "0.35",
+  "engine": "0.3.58",
+  "dsl": "0.41",
   "deck": "vrondiss",
   "commander": "Vrondiss, Rage of Ancients",
   "colorIdentity": [
@@ -43,9 +43,7 @@
     {
       "name": "Brainstone",
       "count": 1,
-      "status": "residue",
-      "blocker": "{2}, {T}, Sacrifice this artifact: Draw three cards, then put two cards from your hand on top of your library in any order.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Carnelian Orb of Dragonkind",
@@ -55,9 +53,7 @@
     {
       "name": "Chain Reaction",
       "count": 1,
-      "status": "residue",
-      "blocker": "~ deals X damage to each creature, where X is the number of creatures on the battlefield.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Chaos Dragon",
@@ -118,9 +114,7 @@
     {
       "name": "Dragon's Hoard",
       "count": 1,
-      "status": "residue",
-      "blocker": "Whenever a Dragon you control enters, put a gold counter on this artifact.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Dragonborn Champion",
@@ -169,9 +163,7 @@
     {
       "name": "Explore",
       "count": 1,
-      "status": "residue",
-      "blocker": "You may play an additional land this turn.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Forest",
@@ -278,9 +270,7 @@
     {
       "name": "Patchwork Banner",
       "count": 1,
-      "status": "residue",
-      "blocker": "Creatures you control of the chosen type get +1/+1.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Path of Ancestry",
@@ -677,6 +667,57 @@
       }
     },
     {
+      "id": "brainstone",
+      "oracleId": "ffac1923-99d0-48e6-b1e7-168e5c324a80",
+      "name": "Brainstone",
+      "manaCost": "{1}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "{2}, {T}, Sacrifice this artifact: Draw three cards, then put two cards from your hand on top of your library in any order.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            },
+            {
+              "cost": "tap"
+            },
+            {
+              "cost": "sacrifice",
+              "selector": {
+                "self": true
+              }
+            }
+          ],
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 3
+            },
+            {
+              "node": "moveZone",
+              "count": 2,
+              "destination": "libraryTop",
+              "target": {
+                "of": "card",
+                "zone": "hand",
+                "mode": "chosen",
+                "controller": "you"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "carnelian_orb_of_dragonkind",
       "oracleId": "651c967c-8f71-4eb5-b22f-545e55ea050e",
       "name": "Carnelian Orb of Dragonkind",
@@ -722,6 +763,43 @@
           ]
         }
       ]
+    },
+    {
+      "id": "chain_reaction",
+      "oracleId": "086b2564-9114-4ba2-94fd-b490f98f38a7",
+      "name": "Chain Reaction",
+      "manaCost": "{2}{R}{R}",
+      "types": [
+        "Sorcery"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "text": "Chain Reaction deals X damage to each creature, where X is the number of creatures on the battlefield.",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "damage",
+            "amount": {
+              "kind": "count",
+              "of": {
+                "of": "permanent",
+                "types": [
+                  "Creature"
+                ]
+              }
+            },
+            "target": {
+              "of": "permanent",
+              "mode": "each",
+              "types": [
+                "Creature"
+              ]
+            }
+          }
+        ]
+      }
     },
     {
       "id": "cinder_glade",
@@ -1073,6 +1151,88 @@
       ]
     },
     {
+      "id": "dragon_s_hoard",
+      "oracleId": "8cf77dc4-763b-41b7-a5da-0ef2734f08e6",
+      "name": "Dragon's Hoard",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "Whenever a Dragon you control enters, put a gold counter on this artifact.\n{T}, Remove a gold counter from this artifact: Draw a card.\n{T}: Add one mana of any color.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "subtypes": [
+                "Dragon"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "addCounters",
+              "kind": "gold",
+              "count": 1,
+              "target": {
+                "self": true
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            },
+            {
+              "cost": "removeCounters",
+              "kind": "gold",
+              "count": 1
+            }
+          ],
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "W",
+              "orColors": [
+                "U",
+                "B",
+                "R",
+                "G"
+              ],
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "dragonborn_champion",
       "oracleId": "9e51ccf9-d55d-4231-8ff5-ef3ca1485c8d",
       "name": "Dragonborn Champion",
@@ -1359,6 +1519,40 @@
           ]
         }
       ]
+    },
+    {
+      "id": "explore",
+      "oracleId": "b8f566ea-8283-4afa-9ac8-737e26419283",
+      "name": "Explore",
+      "manaCost": "{1}{G}",
+      "types": [
+        "Sorcery"
+      ],
+      "colorIdentity": [
+        "G"
+      ],
+      "text": "You may play an additional land this turn.\nDraw a card.",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "additionalLand",
+            "target": {
+              "controller": "you",
+              "of": "player"
+            },
+            "count": 1
+          },
+          {
+            "node": "draw",
+            "target": {
+              "controller": "you",
+              "of": "player"
+            },
+            "count": 1
+          }
+        ]
+      }
     },
     {
       "id": "forest",
@@ -2066,6 +2260,74 @@
       ],
       "colorIdentity": [
         "R"
+      ]
+    },
+    {
+      "id": "patchwork_banner",
+      "oracleId": "4fb00dbe-1f82-4ba6-b18c-97e816d10d3a",
+      "name": "Patchwork Banner",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "As this artifact enters, choose a creature type.\nCreatures you control of the chosen type get +1/+1.\n{T}: Add one mana of any color.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "choose",
+            "choose": "creatureType"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "controller": "you",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              {
+                "chosen": "creatureType"
+              }
+            ]
+          },
+          "duration": "indefinite",
+          "power": 1,
+          "toughness": 1
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "W",
+              "orColors": [
+                "U",
+                "B",
+                "R",
+                "G"
+              ],
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        }
       ]
     },
     {

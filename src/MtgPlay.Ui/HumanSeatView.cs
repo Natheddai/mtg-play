@@ -149,6 +149,11 @@ public static class HumanSeatView
         w.WriteNumber("damage", p.Damage);
         w.WriteBoolean("isToken", p.IsToken);
         w.WriteNumber("plusOne", p.PlusOneCounters);
+        // 1.10.0 (122.1): every other kind of counter.
+        w.WriteStartArray("counters");
+        if (p.Counters is { IsDefault: false } counters)
+            foreach (var c in counters) { w.WriteStartObject(); w.WriteString("name", c.Name); w.WriteNumber("count", c.Count); w.WriteEndObject(); }
+        w.WriteEndArray();
         if (p.AttachedToObjectId is int at) { w.WriteStartObject("attachedTo"); w.WriteNumber("oid", at); w.WriteEndObject(); }
         else w.WriteNull("attachedTo");
         w.WriteStartArray("attachedHere");

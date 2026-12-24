@@ -68,7 +68,7 @@ public static class AgentRegistry
 /// <summary>Play's own version: the human seat's agentVersion in its records. Bumped with HANDOFF.md.</summary>
 public static class PlayVersion
 {
-    public const string Current = "0.4.1";
+    public const string Current = "0.5.0";
 }
 
 /// <summary>

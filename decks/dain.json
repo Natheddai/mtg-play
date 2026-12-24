@@ -1,6 +1,6 @@
 {
-  "engine": "0.3.51",
-  "dsl": "0.35",
+  "engine": "0.3.58",
+  "dsl": "0.41",
   "deck": "dain",
   "commander": "Dáin of the Ancient Halls",
   "colorIdentity": [
@@ -11,9 +11,7 @@
     {
       "name": "Abandoned Air Temple",
       "count": 1,
-      "status": "residue",
-      "blocker": "{3}{W}, {T}: Put a +1/+1 counter on each creature you control.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Aerial Responder",
@@ -41,7 +39,7 @@
       "name": "Balin, Loremaster",
       "count": 1,
       "status": "residue",
-      "blocker": "Storied.",
+      "blocker": "Whenever ~ or another Dwarf you control enters, you may discard your hand.",
       "refusal": null
     },
     {
@@ -52,9 +50,7 @@
     {
       "name": "Bifur, Melodic Rider",
       "count": 1,
-      "status": "residue",
-      "blocker": "Storied.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Blade of Selves",
@@ -74,9 +70,7 @@
     {
       "name": "Bruenor Battlehammer",
       "count": 1,
-      "status": "residue",
-      "blocker": "Each creature you control gets +2/+0 for each Equipment attached to it.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Cadric, Soul Kindler",
@@ -129,22 +123,18 @@
     {
       "name": "Dáin, Lord of the Iron Hills",
       "count": 1,
-      "status": "residue",
-      "blocker": "Storied.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Dáin's Company",
       "count": 1,
-      "status": "residue",
-      "blocker": "This creature has lifelink as long as you control another Dwarf.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Depala, Pilot Exemplar",
       "count": 1,
       "status": "residue",
-      "blocker": "Other Dwarves you control get +1/+1.",
+      "blocker": "Each Vehicle you control gets +1/+1 as long as it's a creature.",
       "refusal": null
     },
     {
@@ -209,9 +199,7 @@
     {
       "name": "Excalibur, Sword of Eden",
       "count": 1,
-      "status": "residue",
-      "blocker": "This spell costs {X} less to cast, where X is the total mana value of historic permanents you control.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Fíli and Kíli, Joyous",
@@ -221,9 +209,7 @@
     {
       "name": "Fíli the Pathfinder",
       "count": 1,
-      "status": "residue",
-      "blocker": "Storied.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Furycalm Snarl",
@@ -248,9 +234,7 @@
     {
       "name": "Giott, King of the Dwarves",
       "count": 1,
-      "status": "residue",
-      "blocker": "Whenever ~ or another Dwarf you control enters and whenever an Equipment you control enters, you may discard a card.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Glóin the Mighty // Easy Pickings",
@@ -267,9 +251,7 @@
     {
       "name": "Hammers of Moradin",
       "count": 1,
-      "status": "residue",
-      "blocker": "Myriad.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Helm of the Host",
@@ -281,23 +263,17 @@
     {
       "name": "Iron Hills Blacksmith",
       "count": 1,
-      "status": "residue",
-      "blocker": "When this creature enters, create a colorless Equipment artifact token named Axe with \"Equipped creature gets +1/+0\" and equip {2}.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Kíli the Resourceful",
       "count": 1,
-      "status": "residue",
-      "blocker": "Storied.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Koll, the Forgemaster",
       "count": 1,
-      "status": "residue",
-      "blocker": "Whenever another nontoken creature you control dies, if it was enchanted or equipped, return it to its owner's hand.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Lightning Greaves",
@@ -314,9 +290,7 @@
     {
       "name": "Magda, Brazen Outlaw",
       "count": 1,
-      "status": "residue",
-      "blocker": "Other Dwarves you control get +1/+0.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Masterwork of Ingenuity",
@@ -343,16 +317,12 @@
     {
       "name": "Orcrist, Goblin-cleaver",
       "count": 1,
-      "status": "residue",
-      "blocker": "Whenever equipped creature deals combat damage to a player, choose a creature type.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Ori, Plate Stacker",
       "count": 1,
-      "status": "residue",
-      "blocker": "When ~ enters, destroy all artifacts and enchantments your opponents control.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Path of Mettle // Metzali, Tower of Triumph",
@@ -387,9 +357,7 @@
     {
       "name": "Shadowspear",
       "count": 1,
-      "status": "residue",
-      "blocker": "{1}: Permanents your opponents control lose hexproof and indestructible until end of turn.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Spectator Seating",
@@ -404,9 +372,7 @@
     {
       "name": "Storm-Kiln Artist",
       "count": 1,
-      "status": "residue",
-      "blocker": "This creature gets +1/+0 for each artifact you control.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Sunbillow Verge",
@@ -426,9 +392,7 @@
     {
       "name": "The Lonely Mountain",
       "count": 1,
-      "status": "compiler_unsupported",
-      "blocker": "Slot",
-      "refusal": "Slot"
+      "status": "supported"
     },
     {
       "name": "The Reaver Cleaver",
@@ -438,9 +402,7 @@
     {
       "name": "Thorin Oakenshield",
       "count": 1,
-      "status": "residue",
-      "blocker": "Storied.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Thorin, Company's Leader",
@@ -450,9 +412,7 @@
     {
       "name": "Thorin, King of Durin's Folk",
       "count": 1,
-      "status": "residue",
-      "blocker": "Other Dwarves you control get +1/+0 for each artifact token you control.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Thorin, Mountain-king",
@@ -481,6 +441,90 @@
     }
   ],
   "cards": [
+    {
+      "id": "abandoned_air_temple",
+      "oracleId": "9575d7ce-f26d-4b90-87a3-6329e9799572",
+      "name": "Abandoned Air Temple",
+      "types": [
+        "Land"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "This land enters tapped unless you control a basic land.\n{T}: Add {W}.\n{3}{W}, {T}: Put a +1/+1 counter on each creature you control.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "enterTapped"
+          },
+          "duration": "indefinite",
+          "unless": {
+            "condition": "controls",
+            "selector": {
+              "of": "permanent",
+              "supertypes": [
+                "Basic"
+              ],
+              "types": [
+                "Land"
+              ]
+            },
+            "atLeast": 1
+          }
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "W",
+              "amount": 1,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}{W}"
+            },
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addCounters",
+              "kind": "p1p1",
+              "count": 1,
+              "target": {
+                "of": "permanent",
+                "mode": "each",
+                "controller": "you",
+                "types": [
+                  "Creature"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
     {
       "id": "aerial_responder",
       "oracleId": "69b1b0ec-9db0-48d1-a7b5-71281aca16fe",
@@ -624,6 +668,76 @@
               "amount": "{2}"
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "bifur_melodic_rider",
+      "oracleId": "b8d563e4-e2bc-4e8b-8841-6655beff9138",
+      "name": "Bifur, Melodic Rider",
+      "manaCost": "{4}{R/W}{R/W}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dwarf",
+        "Bard"
+      ],
+      "colorIdentity": [
+        "R",
+        "W"
+      ],
+      "power": 4,
+      "toughness": 5,
+      "text": "Storied (If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game.)\nWhenever Bifur enters or attacks, put a +1/+1 counter on target creature.\nAs long as you have an enduring story, if a triggered ability of a Dwarf you control triggers, that ability triggers an additional time.",
+      "keywords": [
+        "storied"
+      ],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            },
+            "orOn": [
+              "attacks"
+            ]
+          },
+          "effects": [
+            {
+              "node": "addCounters",
+              "kind": "p1p1",
+              "count": 1,
+              "target": {
+                "of": "permanent",
+                "types": [
+                  "Creature"
+                ],
+                "mode": "target"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "static",
+          "static": "extraTrigger",
+          "duration": "asLongAs",
+          "affected": {
+            "of": "permanent",
+            "controller": "you",
+            "mode": "each",
+            "subtypes": [
+              "Dwarf"
+            ]
+          },
+          "while": {
+            "condition": "enduringStory"
+          }
         }
       ]
     },
@@ -795,6 +909,61 @@
               "amount": "{3}"
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "bruenor_battlehammer",
+      "oracleId": "ea7de96f-db69-421d-a951-ffaeac140379",
+      "name": "Bruenor Battlehammer",
+      "manaCost": "{2}{R}{W}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dwarf",
+        "Warrior"
+      ],
+      "colorIdentity": [
+        "R",
+        "W"
+      ],
+      "power": 5,
+      "toughness": 3,
+      "text": "Each creature you control gets +2/+0 for each Equipment attached to it.\nYou may pay {0} rather than pay the equip cost of the first equip ability you activate each turn.",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "controller": "you",
+            "mode": "each",
+            "of": "permanent",
+            "types": [
+              "Creature"
+            ]
+          },
+          "duration": "indefinite",
+          "power": {
+            "kind": "attachedTo",
+            "of": {
+              "anySubtypes": [
+                "Equipment"
+              ]
+            },
+            "to": "affected",
+            "times": 2
+          },
+          "toughness": 0
+        },
+        {
+          "kind": "static",
+          "static": "freeFirstEquip",
+          "players": "you",
+          "duration": "whileSourceRemains"
         }
       ]
     },
@@ -1020,6 +1189,118 @@
                   ]
                 }
               }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dain_lord_of_the_iron_hills",
+      "oracleId": "5b79b68a-db71-4638-824e-ab89b1716c86",
+      "name": "Dáin, Lord of the Iron Hills",
+      "manaCost": "{1}{W}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dwarf",
+        "Noble"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 2,
+      "toughness": 2,
+      "text": "Vigilance\nStoried (If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game.)\nAs long as you have an enduring story, creatures can't attack you unless their controller pays {1} for each of those creatures.",
+      "keywords": [
+        "vigilance",
+        "storied"
+      ],
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "attackCost",
+          "cost": "{1}",
+          "defender": "you",
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "types": [
+              "Creature"
+            ]
+          },
+          "duration": "asLongAs",
+          "while": {
+            "condition": "enduringStory"
+          }
+        }
+      ]
+    },
+    {
+      "id": "dain_s_company",
+      "oracleId": "ae03782f-8f05-4ce2-a049-005b1b688faf",
+      "name": "Dáin's Company",
+      "manaCost": "{R}{W}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dwarf",
+        "Warrior"
+      ],
+      "colorIdentity": [
+        "R",
+        "W"
+      ],
+      "power": 2,
+      "toughness": 2,
+      "text": "This creature has lifelink as long as you control another Dwarf.\nWhen this creature enters, look at the top four cards of your library. You may reveal a Dwarf or Equipment card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "lifelink",
+          "affected": {
+            "self": true
+          },
+          "duration": "asLongAs",
+          "while": {
+            "condition": "controls",
+            "selector": {
+              "of": "permanent",
+              "subtypes": [
+                "Dwarf"
+              ],
+              "other": true
+            }
+          }
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "lookTop",
+              "count": 4,
+              "take": {
+                "filter": {
+                  "of": "card",
+                  "anySubtypes": [
+                    "Dwarf",
+                    "Equipment"
+                  ]
+                },
+                "upTo": 1
+              },
+              "rest": "bottomRandom"
             }
           ]
         }
@@ -1562,6 +1843,71 @@
       ]
     },
     {
+      "id": "excalibur_sword_of_eden",
+      "oracleId": "9fb6bd72-031b-40a1-83c5-8a1c82f84e12",
+      "name": "Excalibur, Sword of Eden",
+      "manaCost": "{12}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "This spell costs {X} less to cast, where X is the total mana value of historic permanents you control. (Artifacts, legendaries, and Sagas are historic.)\nEquipped creature gets +10/+0 and has vigilance.\nEquip legendary creature {2}",
+      "costModifier": {
+        "direction": "reduce",
+        "amount": {
+          "totalManaValue": {
+            "of": "permanent",
+            "controller": "you",
+            "historic": true
+          }
+        }
+      },
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 10,
+          "toughness": 0
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "vigilance"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ],
+          "target": {
+            "of": "permanent",
+            "supertypes": [
+              "Legendary"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "id": "fili_and_kili_joyous",
       "oracleId": "392f6cd3-3895-42b3-8bb9-6b0c6a689a29",
       "name": "Fíli and Kíli, Joyous",
@@ -1611,6 +1957,94 @@
                     "Saga"
                   ]
                 }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fili_the_pathfinder",
+      "oracleId": "c91c7d6b-a502-4b66-9509-3c1eda00e763",
+      "name": "Fíli the Pathfinder",
+      "manaCost": "{3}{W}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dwarf",
+        "Scout"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 2,
+      "toughness": 2,
+      "text": "Storied (If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game.)\nAs long as you have an enduring story, creatures you control get +1/+1.\nWhenever Fíli or another nontoken Dwarf you control enters, create a 2/2 red Dwarf creature token.",
+      "keywords": [
+        "storied"
+      ],
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "power": 1,
+          "toughness": 1,
+          "affected": {
+            "of": "permanent",
+            "controller": "you",
+            "mode": "each",
+            "types": [
+              "Creature"
+            ]
+          },
+          "duration": "asLongAs",
+          "while": {
+            "condition": "enduringStory"
+          }
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "anyOf": [
+                {
+                  "self": true
+                },
+                {
+                  "of": "permanent",
+                  "controller": "you",
+                  "token": false,
+                  "subtypes": [
+                    "Dwarf"
+                  ],
+                  "other": true
+                }
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "createToken",
+              "name": "Dwarf",
+              "power": 2,
+              "toughness": 2,
+              "types": [
+                "Creature"
+              ],
+              "subtypes": [
+                "Dwarf"
+              ],
+              "colors": [
+                "R"
+              ],
+              "target": {
+                "controller": "you",
+                "of": "player"
               }
             }
           ]
@@ -1863,6 +2297,68 @@
       ]
     },
     {
+      "id": "giott_king_of_the_dwarves",
+      "oracleId": "c629fa91-e13c-494b-a95f-a91b7c52035a",
+      "name": "Giott, King of the Dwarves",
+      "manaCost": "{R}{W}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dwarf",
+        "Noble"
+      ],
+      "colorIdentity": [
+        "R",
+        "W"
+      ],
+      "power": 1,
+      "toughness": 1,
+      "text": "Double strike\nWhenever Giott or another Dwarf you control enters and whenever an Equipment you control enters, you may discard a card. If you do, draw a card.",
+      "keywords": [
+        "double_strike"
+      ],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "anySubtypes": [
+                "Dwarf",
+                "Equipment"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "discard",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1,
+              "optional": true
+            },
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1,
+              "ifYouDid": true
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "gloin_the_mighty",
       "oracleId": "6505a53b-00db-44c4-8eaa-09a1a01451a4",
       "name": "Glóin the Mighty",
@@ -1937,6 +2433,269 @@
       }
     },
     {
+      "id": "hammers_of_moradin",
+      "oracleId": "97e260c9-3e78-402b-8d97-af4b515b278b",
+      "name": "Hammers of Moradin",
+      "manaCost": "{2}{W}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dwarf",
+        "Cleric"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 3,
+      "toughness": 3,
+      "text": "Myriad (Whenever this creature attacks, for each opponent other than defending player, you may create a token copy that's tapped and attacking that player or a planeswalker they control. Exile the tokens at end of combat.)\nWhenever this creature attacks, for each opponent, tap up to one target creature that player controls.",
+      "abilities": [
+        {
+          "kind": "keyword",
+          "keyword": "myriad"
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "tap",
+              "target": {
+                "mode": "target",
+                "of": "permanent",
+                "types": [
+                  "Creature"
+                ],
+                "controller": "eachOpponent",
+                "quantity": {
+                  "kind": "upTo",
+                  "n": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "iron_hills_blacksmith",
+      "oracleId": "9febdfa8-8af2-4aba-b2e6-cb2baad7e02b",
+      "name": "Iron Hills Blacksmith",
+      "manaCost": "{1}{W}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dwarf",
+        "Artificer"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 1,
+      "toughness": 1,
+      "text": "Double strike\nWhen this creature enters, create a colorless Equipment artifact token named Axe with \"Equipped creature gets +1/+0\" and equip {2}.",
+      "keywords": [
+        "double_strike"
+      ],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "createToken",
+              "name": "Axe",
+              "types": [
+                "Artifact"
+              ],
+              "subtypes": [
+                "Equipment"
+              ],
+              "abilities": [
+                {
+                  "kind": "static",
+                  "static": "modifyPT",
+                  "affected": {
+                    "of": "permanent",
+                    "relation": "host"
+                  },
+                  "duration": "indefinite",
+                  "power": 1,
+                  "toughness": 0
+                },
+                {
+                  "kind": "keyword",
+                  "keyword": "equip",
+                  "costs": [
+                    {
+                      "cost": "mana",
+                      "amount": "{2}"
+                    }
+                  ]
+                }
+              ],
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kili_the_resourceful",
+      "oracleId": "840de40b-590e-4bf0-8d16-22b0eff61202",
+      "name": "Kíli the Resourceful",
+      "manaCost": "{1}{W}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dwarf",
+        "Scout"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 1,
+      "toughness": 2,
+      "text": "Storied (If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game.)\nAs long as you have an enduring story, you may pay {0} rather than pay the equip cost of the first equip ability you activate each turn.\nWhenever another Dwarf or Equipment you control enters, draw a card. This ability triggers only once each turn.",
+      "keywords": [
+        "storied"
+      ],
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "freeFirstEquip",
+          "players": "you",
+          "duration": "asLongAs",
+          "while": {
+            "condition": "enduringStory"
+          }
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "anySubtypes": [
+                "Dwarf",
+                "Equipment"
+              ],
+              "other": true
+            }
+          },
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ],
+          "limit": "oncePerTurn"
+        }
+      ]
+    },
+    {
+      "id": "koll_the_forgemaster",
+      "oracleId": "344dc8b0-302a-4721-99b6-5a6626a349c1",
+      "name": "Koll, the Forgemaster",
+      "manaCost": "{R}{W}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dwarf",
+        "Warrior"
+      ],
+      "colorIdentity": [
+        "R",
+        "W"
+      ],
+      "power": 2,
+      "toughness": 2,
+      "text": "Whenever another nontoken creature you control dies, if it was enchanted or equipped, return it to its owner's hand.\nCreature tokens you control that are enchanted or equipped get +1/+1.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "dies",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "token": false,
+              "types": [
+                "Creature"
+              ],
+              "other": true,
+              "attachedBy": {
+                "anySubtypes": [
+                  "Aura",
+                  "Equipment"
+                ]
+              }
+            }
+          },
+          "effects": [
+            {
+              "node": "moveZone",
+              "destination": "hand",
+              "target": {
+                "of": "permanent",
+                "ref": "triggerObject"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "power": 1,
+          "toughness": 1,
+          "affected": {
+            "of": "permanent",
+            "controller": "you",
+            "mode": "each",
+            "types": [
+              "Creature"
+            ],
+            "token": true,
+            "attachedBy": {
+              "anySubtypes": [
+                "Aura",
+                "Equipment"
+              ]
+            }
+          },
+          "duration": "indefinite"
+        }
+      ]
+    },
+    {
       "id": "lightning_greaves",
       "oracleId": "ca204b66-8d0c-431a-8d34-282f7c2d17da",
       "name": "Lightning Greaves",
@@ -1976,6 +2735,108 @@
             {
               "cost": "mana",
               "amount": "{0}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "magda_brazen_outlaw",
+      "oracleId": "3d268e48-3004-4384-bf52-e63243fb5e02",
+      "name": "Magda, Brazen Outlaw",
+      "manaCost": "{1}{R}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dwarf",
+        "Berserker"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "power": 2,
+      "toughness": 1,
+      "text": "Other Dwarves you control get +1/+0.\nWhenever a Dwarf you control becomes tapped, create a Treasure token.\nSacrifice five Treasures: Search your library for an artifact or Dragon card, put that card onto the battlefield, then shuffle.",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "power": 1,
+          "toughness": 0,
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "controller": "you",
+            "subtypes": [
+              "Dwarf"
+            ],
+            "other": true
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "becomesTapped",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "subtypes": [
+                "Dwarf"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "createToken",
+              "predefined": "Treasure",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "sacrifice",
+              "selector": {
+                "of": "permanent",
+                "subtypes": [
+                  "Treasure"
+                ],
+                "controller": "you"
+              },
+              "count": 5
+            }
+          ],
+          "effects": [
+            {
+              "node": "search",
+              "filter": {
+                "of": "card",
+                "anyOf": [
+                  {
+                    "types": [
+                      "Artifact"
+                    ]
+                  },
+                  {
+                    "subtypes": [
+                      "Dragon"
+                    ]
+                  }
+                ]
+              },
+              "shuffle": "after",
+              "destination": "battlefield"
             }
           ]
         }
@@ -2099,6 +2960,155 @@
       ],
       "colorIdentity": [
         "R"
+      ]
+    },
+    {
+      "id": "orcrist_goblin_cleaver",
+      "oracleId": "cc65821a-1893-4087-b461-35cf9fd26c71",
+      "name": "Orcrist, Goblin-cleaver",
+      "manaCost": "{3}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +2/+2 and has trample.\nWhenever equipped creature deals combat damage to a player, choose a creature type. Create a Treasure token for each creature you control of that type.\nEquip {3}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 2,
+          "toughness": 2
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "trample"
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "dealsDamage",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            },
+            "combat": true,
+            "recipient": {
+              "of": "player"
+            }
+          },
+          "effects": [
+            {
+              "node": "choose",
+              "choice": "creatureType"
+            },
+            {
+              "node": "createToken",
+              "predefined": "Treasure",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": {
+                "kind": "count",
+                "of": {
+                  "of": "permanent",
+                  "controller": "you",
+                  "types": [
+                    "Creature"
+                  ],
+                  "subtypes": [
+                    {
+                      "chosen": "creatureType"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ori_plate_stacker",
+      "oracleId": "7fc9f7e3-5347-4ea1-9bec-9e04ed78d16a",
+      "name": "Ori, Plate Stacker",
+      "manaCost": "{5}{W}{W}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dwarf",
+        "Bard"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 3,
+      "toughness": 3,
+      "text": "When Ori enters, destroy all artifacts and enchantments your opponents control. You gain 1 life for each permanent destroyed this way.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "destroy",
+              "target": {
+                "of": "permanent",
+                "anyTypes": [
+                  "Artifact",
+                  "Enchantment"
+                ],
+                "controller": "opponent",
+                "mode": "each"
+              }
+            },
+            {
+              "node": "gainLife",
+              "amount": {
+                "kind": "destroyedThisWay"
+              },
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        }
       ]
     },
     {
@@ -2465,6 +3475,89 @@
       ]
     },
     {
+      "id": "shadowspear",
+      "oracleId": "8b27326f-e7b8-4a4d-b589-df459246d19a",
+      "name": "Shadowspear",
+      "manaCost": "{1}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +1/+1 and has trample and lifelink.\n{1}: Permanents your opponents control lose hexproof and indestructible until end of turn.\nEquip {2}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 1,
+          "toughness": 1
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "trample"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "lifelink"
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{1}"
+            }
+          ],
+          "effects": [
+            {
+              "node": "removeKeyword",
+              "keywords": [
+                "hexproof",
+                "indestructible"
+              ],
+              "duration": "untilEndOfTurn",
+              "target": {
+                "of": "permanent",
+                "mode": "each",
+                "controller": "opponent"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "spectator_seating",
       "oracleId": "cf6d10ed-85c3-48f2-8ba0-2960e03b408b",
       "name": "Spectator Seating",
@@ -2554,6 +3647,72 @@
           "effects": [
             {
               "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "storm_kiln_artist",
+      "oracleId": "a145ff8c-5812-4bcb-bd16-9839dc25121d",
+      "name": "Storm-Kiln Artist",
+      "manaCost": "{3}{R}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dwarf",
+        "Shaman"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "power": 2,
+      "toughness": 2,
+      "text": "This creature gets +1/+0 for each artifact you control.\nMagecraft — Whenever you cast or copy an instant or sorcery spell, create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "self": true
+          },
+          "duration": "indefinite",
+          "power": {
+            "kind": "count",
+            "of": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Artifact"
+              ]
+            }
+          },
+          "toughness": 0
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "castSpell",
+            "source": {
+              "of": "spell",
+              "controller": "you",
+              "anyTypes": [
+                "Instant",
+                "Sorcery"
+              ]
+            },
+            "orCopied": true
+          },
+          "effects": [
+            {
+              "node": "createToken",
+              "predefined": "Treasure",
               "target": {
                 "controller": "you",
                 "of": "player"
@@ -2767,6 +3926,91 @@
       ]
     },
     {
+      "id": "the_lonely_mountain",
+      "oracleId": "3678c06f-8a33-4a6d-bf20-5b92d5c05a95",
+      "name": "The Lonely Mountain",
+      "types": [
+        "Land"
+      ],
+      "subtypes": [
+        "Mountain"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "text": "({T}: Add {R}.)\nThis land enters tapped unless you control an Equipment.\n{4}{R}, {T}: Create a 2/2 red Dwarf creature token. This ability costs {1} less to activate for each Equipment you control. Activate only as a sorcery.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "enterTapped"
+          },
+          "duration": "indefinite",
+          "unless": {
+            "condition": "controls",
+            "selector": {
+              "of": "permanent",
+              "subtypes": [
+                "Equipment"
+              ]
+            },
+            "atLeast": 1
+          }
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{4}{R}"
+            },
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "createToken",
+              "name": "Dwarf",
+              "power": 2,
+              "toughness": 2,
+              "types": [
+                "Creature"
+              ],
+              "subtypes": [
+                "Dwarf"
+              ],
+              "colors": [
+                "R"
+              ],
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ],
+          "costModifier": {
+            "direction": "reduce",
+            "amount": {
+              "mana": "{1}",
+              "per": {
+                "of": "permanent",
+                "controller": "you",
+                "subtypes": [
+                  "Equipment"
+                ]
+              }
+            }
+          },
+          "timing": "sorcery"
+        }
+      ]
+    },
+    {
       "id": "the_reaver_cleaver",
       "oracleId": "37a2a31d-51e6-4c07-b4c2-b206ad40eb42",
       "name": "The Reaver Cleaver",
@@ -2865,6 +4109,54 @@
       ]
     },
     {
+      "id": "thorin_oakenshield",
+      "oracleId": "bdd41af0-bbd1-4ecd-a699-99f006f5e5ce",
+      "name": "Thorin Oakenshield",
+      "manaCost": "{R}{W}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dwarf",
+        "Noble"
+      ],
+      "colorIdentity": [
+        "R",
+        "W"
+      ],
+      "power": 3,
+      "toughness": 2,
+      "text": "Trample\nStoried (If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game.)\nAs long as you have an enduring story, artifacts and creatures you control have ward {1}.",
+      "keywords": [
+        "trample",
+        "storied"
+      ],
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "ward",
+          "cost": "{1}",
+          "affected": {
+            "of": "permanent",
+            "controller": "you",
+            "mode": "each",
+            "anyTypes": [
+              "Artifact",
+              "Creature"
+            ]
+          },
+          "duration": "asLongAs",
+          "while": {
+            "condition": "enduringStory"
+          }
+        }
+      ]
+    },
+    {
       "id": "thorin_company_s_leader",
       "oracleId": "7926b4c1-9a93-4193-ae6f-e75bbcd762ec",
       "name": "Thorin, Company's Leader",
@@ -2937,6 +4229,81 @@
               "duration": "untilEndOfTurn"
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "thorin_king_of_durin_s_folk",
+      "oracleId": "6aabead3-3c81-40b8-8a8d-8f817094d84d",
+      "name": "Thorin, King of Durin's Folk",
+      "manaCost": "{3}{R}{W}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dwarf",
+        "Noble"
+      ],
+      "colorIdentity": [
+        "R",
+        "W"
+      ],
+      "power": 4,
+      "toughness": 4,
+      "text": "Whenever Thorin or another Dwarf you control enters, create a Treasure token.\nOther Dwarves you control get +1/+0 for each artifact token you control.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "subtypes": [
+                "Dwarf"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "createToken",
+              "predefined": "Treasure",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "power": {
+            "kind": "count",
+            "of": {
+              "of": "permanent",
+              "controller": "you",
+              "token": true,
+              "types": [
+                "Artifact"
+              ]
+            }
+          },
+          "toughness": 0,
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "controller": "you",
+            "subtypes": [
+              "Dwarf"
+            ],
+            "other": true
+          },
+          "duration": "indefinite"
         }
       ]
     },

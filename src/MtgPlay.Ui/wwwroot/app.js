@@ -458,6 +458,7 @@ function cardBody(def, p) {
     if (p.isCommander) tags.push(el("span", { class: "tag" }, "commander"));
     if (p.isToken) tags.push(el("span", { class: "tag" }, "token"));
     if (p.plusOne) tags.push(el("span", { class: "tag" }, "+1/+1 ×" + p.plusOne));
+    for (const c of p.counters) tags.push(el("span", { class: "tag" }, keywordText(c.name) + " counter ×" + c.count));
     if (p.summoningSick && types.includes("Creature")) tags.push(el("span", { class: "tag sick" }, "summoning sick"));
     if (p.attacking !== null) tags.push(el("span", { class: "tag atk" }, "attacking " + seatName(p.attacking)));
     if (p.blocking.length) tags.push(el("span", { class: "tag blk" }, "blocking " + p.blocking.map(b => objName(b.oid)).join(", ")));
@@ -627,7 +628,57 @@ function promptBar(p) {
       // §1 (PlayerApi 1.2.0, 614.12a): headed by the entering card; a reveal or copy option names its card and shows its text.
       ask = "As " + nameOf(p.def) + " enters"; hint = p.description || "";
       btns = p.options.map(o => cardBtn(o.def, optionText(p, o), () => answer([o.i]))); break;
+    case "LibraryLookRequest": {
+      ask = p.sentence || "Look at the top of your library";
+      // picks: cards taken into hand; pairs: cards sent to the graveyard.
+      const inYard = i => sel.pairs.some(q => q[0] === i);
+      hint = "Top of your library first. " + (p.eligible.length ? "You may take up to " + p.maxTake + " into your hand." : "There is nothing here you can take.") +
+        " The others stay in your library. Press Done when ready.";
+      btns = p.options.map(o => {
+        const taken = sel.picks.includes(o.i), canTake = p.eligible.includes(o.i);
+        const take = () => {
+          if (taken) sel.picks = sel.picks.filter(x => x !== o.i);
+          else {
+            if (sel.picks.length >= p.maxTake) sel.picks.shift();   // one too many: the earliest pick goes back
+            sel.picks.push(o.i); sel.pairs = sel.pairs.filter(q => q[0] !== o.i);
+          }
+          render();
+        };
+        const yard = () => {
+          if (inYard(o.i)) sel.pairs = sel.pairs.filter(q => q[0] !== o.i);
+          else { sel.pairs.push([o.i]); sel.picks = sel.picks.filter(x => x !== o.i); }
+          render();
+        };
+        return el("span", { class: "scry" }, cardBtn(o.def, optionText(p, o), () => showCard(o.def)),
+          canTake && p.maxTake > 0 ? btn("Take", take, taken ? "picked" : "") : null,
+          p.mayGraveyard ? btn("Graveyard", yard, inYard(o.i) ? "picked" : "") : null);
+      }).concat([btn("Done" + (sel.picks.length ? " (take " + sel.picks.length + ")" : ""), () => answer(sel.picks.slice(), sel.pairs.slice()), "primary")]);
+      break;
+    }
+    case "ChooseWordRequest": {
+      ask = p.sentence || (p.wordKind === "color" ? "Choose a colour" : "Choose a creature type");
+      if (p.wordKind === "color") { btns = p.options.map(o => btn(cap(o.label), () => answer([o.i]))); break; }
+      // Several hundred creature types: those of your own creatures first, then all, in a list that scrolls.
+      const mine = new Set([...v.you.hand.flatMap(c => (facts(c.def) || {}).subtypes || []),
+        ...v.battlefield.filter(q => q.controller === v.you.seat).flatMap(q => q.subtypes)]);
+      const one = o => btn(o.label, () => answer([o.i]), mine.has(o.label) ? "primary" : "");
+      hint = "Types your own cards have come first.";
+      btns = [el("div", { class: "words" }, p.options.filter(o => mine.has(o.label)).map(one), p.options.filter(o => !mine.has(o.label)).map(one))];
+      break;
+    }
+    case "AlternativeCostRequest":
+      ask = "Which cost do you pay?";
+      btns = p.options.map(o => btn(o.label + (o.def ? " (" + nameOf(o.def) + ")" : ""), () => answer([o.i]), "", !o.affordable));
+      break;
+    case "ProliferateRequest":
+      ask = p.sentence || "Proliferate";
+      hint = "Click any permanents and players to give each one more of every counter it has. Choosing none is allowed.";
+      btns = [confirmBtn(p, "Proliferate")]; break;
     case "OptionalEffectRequest":
+      if (p.cost !== undefined) {   // "unless you pay"
+        ask = p.description || "Pay " + p.cost + "?";
+        btns = [btn("Pay " + p.cost, () => answer([0]), "primary"), btn("Don’t pay", () => answer([1]))]; break;
+      }
       ask = (p.description || "Use this optional effect?") + (p.forPlayer !== undefined ? " (against " + seatName(p.forPlayer) + ")" : ""); btns = [btn("Yes", () => answer([0]), "primary"), btn("No", () => answer([1]))]; break;
     case "CommanderZoneChoiceRequest":
       ask = "Move " + objName(p.commander.oid) + " to the command zone?"; hint = p.description || "";
@@ -650,6 +701,8 @@ function promptBar(p) {
     case "ChooseObjectsRequest":
       ask = p.sentence || "Choose " + (p.max === 1 ? "one" : p.max);
       hint = "Click the highlighted cards or the buttons.";
+      if (p.ordered) hint += " The first one you pick ends up on top." +
+        (sel.picks.length ? " Order: " + sel.picks.map(i => optionText(p, p.options[i])).join(", then ") + "." : "");
       btns = [confirmBtn(p, "Confirm")].concat(listButtons(p)); break;
     case "AttackCostRequest":
       ask = "Pay " + p.cost + " to attack: your pool has " + p.poolText + ". Tap mana:";

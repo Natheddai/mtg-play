@@ -14,7 +14,7 @@ namespace MtgPlay;
 public sealed class BotV1Agent : IAgent, ICoverageReporter
 {
     public const string AgentName = "bot-v1";
-    public const string AgentVersion = "1.2.0";
+    public const string AgentVersion = "1.3.0";
     public string Name => AgentName;
     public string Version => AgentVersion;
     public string? Profile => _core.Profile.Id;
@@ -139,6 +139,20 @@ public sealed partial class BotV1Core
                 return Scry(r);
             case AttackCostRequest r:
                 return new AttackCostResponse(id, p, r.Suggested);
+            // 1.3.0 (PlayerApi 1.10.0-1.16.0, docs/BOT_V1.md §14).
+            case LibraryLookRequest r:
+                return new LibraryLookResponse(id, p, r.Eligible.Take(r.MaxTake).ToImmutableArray(), ImmutableArray<int>.Empty);
+            case ChooseWordRequest r:
+                return new ChooseWordResponse(id, p, ChooseWord(r));
+            case AlternativeCostRequest r:
+                // The free cost when it is offered and payable, else the first payable one.
+                return new AlternativeCostResponse(id, p, Enumerable.Range(0, r.Options.Length)
+                    .OrderBy(i => r.Options[i].Affordable ? 0 : 1).ThenBy(i => r.Options[i].Kind == "free" ? 0 : 1).First());
+            case ProliferateRequest r:
+                // Every own permanent with a counter, and every opponent with one (poison); never itself.
+                return new ProliferateResponse(id, p,
+                    r.Permanents.Where(o => Permanent(o)?.Controller == seat).ToImmutableArray(),
+                    r.Players.Where(x => x != seat).ToImmutableArray());
             case ChooseSourceRequest r:
                 return new ChooseSourceResponse(id, p, r.Options[0]);
             case ChooseObjectsRequest r:
@@ -743,8 +757,23 @@ public sealed partial class BotV1Core
         return SearchOrder(cards, D);
     }
 
+    /// <summary>A colour: the one most of the opponents' permanents have. A creature type: the one most of the seat's
+    /// creatures and creature cards in hand have. Ties and none: the first in the engine's list.</summary>
+    private string ChooseWord(ChooseWordRequest r)
+    {
+        var seen = r.WordKind == "color"
+            ? _view.Battlefield.Where(b => b.Controller != _seat).SelectMany(b => b.Colors.IsDefault ? Enumerable.Empty<string>() : b.Colors)
+            : _view.Battlefield.Where(b => b.Controller == _seat && IsCreature(b)).SelectMany(b => b.Subtypes.IsDefault ? Enumerable.Empty<string>() : b.Subtypes)
+                .Concat(_view.Self.Hand.Select(c => Facts(c.DefinitionId)).Where(f => f != null && Has(f.Types, "Creature"))
+                    .SelectMany(f => f!.Subtypes.IsDefault ? Enumerable.Empty<string>() : f.Subtypes));
+        var count = seen.GroupBy(x => x, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
+        return r.Options.Select((o, i) => (o, i)).OrderByDescending(x => count.GetValueOrDefault(x.o)).ThenBy(x => x.i).First().o;
+    }
+
     private bool OptionalAnswer(OptionalEffectRequest r)
     {
+        // 118.12a: "unless you pay" is asked only when the seat can pay; paying keeps its spell or ability.
+        if (r.Cost != null) return true;
         var source = _view.Stack.FirstOrDefault(s => s.StackId == r.SourceStackId)?.DefinitionId;
         foreach (var row in Profile.Optional)
             if (row.Matches(source, r.Description)) return row.Answer;
