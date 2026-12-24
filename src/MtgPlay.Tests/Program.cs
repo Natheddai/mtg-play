@@ -98,6 +98,7 @@ public static partial class Program
         BugReportTests();
         VerifyFixTests();
         RepinNewRequestTests();
+        QuietStopTests();
 
         Console.WriteLine($"RESULT: {_pass} passed, {_fail} failed");
         return _fail == 0 ? 0 : 1;
@@ -199,10 +200,10 @@ public static partial class Program
     {
         var expected = new Dictionary<string, (int standIns, string[] basics)>
         {
-            ["dain"] = (10, new[] { "plains", "mountain" }),      // colorIdentity W,R; decks 7a002ab: 69 of 79 supported
-            ["frodo"] = (11, new[] { "plains" }),                 // 7a002ab: 65 of 76
-            ["slow_samurai"] = (14, new[] { "plains" }),           // 7a002ab: 59 of 73
-            ["vrondiss"] = (20, new[] { "mountain", "forest" }),  // colorIdentity R,G; 7a002ab: 57 of 77
+            ["dain"] = (9, new[] { "plains", "mountain" }),      // colorIdentity W,R; decks 72270b2: 70 of 79 supported
+            ["frodo"] = (6, new[] { "plains" }),                 // 72270b2: 70 of 76
+            ["slow_samurai"] = (12, new[] { "plains" }),           // 72270b2: 61 of 73
+            ["vrondiss"] = (11, new[] { "mountain", "forest" }),  // colorIdentity R,G; 72270b2: 66 of 77
         };
         foreach (var (name, (count, basics)) in expected)
         {

@@ -14,7 +14,7 @@ namespace MtgPlay;
 public sealed class BotV1Agent : IAgent, ICoverageReporter
 {
     public const string AgentName = "bot-v1";
-    public const string AgentVersion = "1.3.0";
+    public const string AgentVersion = "1.4.0";
     public string Name => AgentName;
     public string Version => AgentVersion;
     public string? Profile => _core.Profile.Id;
@@ -138,10 +138,25 @@ public sealed partial class BotV1Core
             case ScryRequest r:
                 return Scry(r);
             case AttackCostRequest r:
-                return new AttackCostResponse(id, p, r.Suggested);
+                {
+                var paid = AttackCosts.Answer(r);
+                if (paid is CancelResponse) _noTaxTurn = _view.TurnNumber;
+                return paid;
+            }
             // 1.3.0 (PlayerApi 1.10.0-1.16.0, docs/BOT_V1.md §14).
             case LibraryLookRequest r:
-                return new LibraryLookResponse(id, p, r.Eligible.Take(r.MaxTake).ToImmutableArray(), ImmutableArray<int>.Empty);
+                return new LibraryLookResponse(id, p, r.Groups is { } groups ? CastRequests.FromGroups(groups, r.MaxTake)
+                    : r.Eligible.Take(r.MaxTake).ToImmutableArray(), ImmutableArray<int>.Empty);
+            // 1.4.0 (PlayerApi 1.17.0-1.22.0, docs/BOT_V1.md §15).
+            case ChooseModesRequest r:
+                // As few modes as allowed (at least one), the first legal ones.
+                return new ChooseModesResponse(id, p, CastRequests.LegalModes(r).Take(Math.Clamp(1, r.Least, r.Most)).ToImmutableArray());
+            case GiftRequest:
+                return new GiftResponse(id, p, null);
+            case ChooseXRequest r:
+                return new ChooseXResponse(id, p, r.Most);
+            case FreeCastRequest r:
+                return FreeCast(r);
             case ChooseWordRequest r:
                 return new ChooseWordResponse(id, p, ChooseWord(r));
             case AlternativeCostRequest r:
@@ -172,7 +187,7 @@ public sealed partial class BotV1Core
             case ManaPaymentRequest:
                 return new ManaPaymentResponse(id, p, null!);
             case ManaSourcesRequest r:
-                return new ManaSourcesResponse(id, p, r.Suggested);
+                return CastRequests.Suggested(r);
             case AbilityCostChoiceRequest r:
                 return new AbilityCostChoiceResponse(id, p, CheapestSet(r.Options));
             case AbilityManaPaymentRequest:
@@ -180,7 +195,10 @@ public sealed partial class BotV1Core
             case ManaChoiceRequest:
                 return new ManaChoiceResponse(id, p, 0);
             case EntryChoiceRequest r:
-                return new EntryChoiceResponse(id, p, r.Options.IsDefaultOrEmpty ? RandomTable.NoneChoice : r.Options[0]);
+                // An Aura that enters without being cast (§4o) goes on a permanent of the bot's own when it can.
+                var mine = r.EntryKind == "enchant" && !r.Options.IsDefaultOrEmpty
+                    ? r.Options.FirstOrDefault(o => int.TryParse(o, out var oid) && Permanent(oid)?.Controller == seat) : null;
+                return new EntryChoiceResponse(id, p, mine ?? (r.Options.IsDefaultOrEmpty ? RandomTable.NoneChoice : r.Options[0]));
             case TriggerOrderRequest r:
                 return new TriggerOrderResponse(id, p, r.TriggerIds);
             case ReplacementOrderRequest r:
@@ -202,6 +220,8 @@ public sealed partial class BotV1Core
             case DeclareAttackersRequest r:
                 {
                 var chosen = Attack(r);
+                if (chosen is DeclareAttackersResponse t && _noTaxTurn == _view.TurnNumber)
+                    chosen = t with { Assignments = AttackCosts.Free(r, t.Assignments) };
                 return chosen is DeclareAttackersResponse d
                     ? d with { Assignments = AttackCosts.Affordable(r, d.Assignments, a => _preview.PreviewCombat(AttackCosts.Proposal(r.PlayerIndex, a)).Legal) }
                     : chosen;
@@ -211,6 +231,21 @@ public sealed partial class BotV1Core
             default:
                 throw new UnknownRequestKind(request.Kind ?? request.GetType().Name);
         }
+    }
+
+    // The turn in which an attack cost was cancelled: the bot then attacks only where it costs nothing.
+    private int _noTaxTurn = -1;
+    // Free casts already tried from one resolving source this turn: a cancel asks the same question again (§4q).
+    private readonly HashSet<(int Turn, int Source, int Card)> _freeTried = new();
+
+    /// <summary>The free cast of the card with the highest mana value not yet tried; nothing when all were.</summary>
+    private FreeCastResponse FreeCast(FreeCastRequest r)
+    {
+        var pick = Enumerable.Range(0, r.Options.Length)
+            .Where(i => !_freeTried.Contains((_view.TurnNumber, r.SourceObjectId, r.Options[i].CardObjectId)))
+            .OrderByDescending(i => r.Options[i].ManaValue).ThenBy(i => i).Cast<int?>().FirstOrDefault();
+        if (pick is int k) _freeTried.Add((_view.TurnNumber, r.SourceObjectId, r.Options[k].CardObjectId));
+        return new FreeCastResponse(r.RequestId, r.PlayerIndex, pick);
     }
 
     // bot v1 never reads its stream (§9.21): where no rule picks, it takes the first options in the engine's order.

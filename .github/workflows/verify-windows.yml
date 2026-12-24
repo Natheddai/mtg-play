@@ -38,7 +38,6 @@ jobs:
             '3. To stop, press Quit on the page (closing the window alone leaves it running).' \
             '4. Something wrong? Press Report a bug, then send the file from the bug-reports folder next to the game.' \
             '"Cards not working yet" at the top lists the deck cards that play as basic lands for now.' \
-            "Known fault: Norn's Annex (Frodo deck) can crash the game when roughly 20 or more creatures attack its owner." \
             > "out/ui/READ ME.txt"
           powershell -NoProfile -Command "Compress-Archive -Path out/ui/* -DestinationPath out/game.zip; Expand-Archive out/game.zip -DestinationPath \"\$env:RUNNER_TEMP\\My Games\\MTG play\""
       - name: hide every installed .NET, so the program has only what the zip holds

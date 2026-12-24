@@ -454,3 +454,16 @@ Samurai are `never`. Triggers that ask a target: Bifur `protect`; Hammers of Mor
 - **Alternative cost:** the free one when payable, else the first payable one.
 - **Proliferate (701.34a):** every own permanent listed, every opponent listed, never itself.
 - **"Unless you pay" (118.12a, ward):** pay.
+
+## 15. 1.4.0 (play 0.6.0: engine 0.3.67, decks 72270b2)
+
+No ruling; the coordinator's brief (finish line after the Norn's Annex fix). Profile `default@1.3.0` unchanged: a new
+card without a row in it is played by the general rules.
+
+- **Attack costs with {W/P}** (random agents too): the engine's suggestion, which since 0.3.67 takes the least life.
+  If it would still take all of the payer's life, the attack is cancelled and only attackers that cost nothing attack
+  that turn.
+- **Modes:** the first legal ones, as few as allowed (at least one). **Gift:** none. **X:** the most offered.
+- **Free cast:** the card with the highest mana value, each once a turn, then nothing.
+- **Convoke:** the engine's suggestion with its creatures. **Look groups:** one card for each group where possible.
+- **An Aura entering without being cast:** on a permanent the bot controls when it can.

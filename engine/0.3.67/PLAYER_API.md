@@ -1,4 +1,4 @@
-# Player surface (`PlayerApi` 1.16.0)
+# Player surface (`PlayerApi` 1.23.0)
 
 Status: **built in engine 0.3.32** (rulings f6a4b8c and f6653ff; DECISIONS D64). This file is the surface's documentation
 and ships in `dist/engine-player-<engine version>/`. Step 1 (the walkthrough, `f6653ff`) was approved with the additions of
@@ -67,6 +67,11 @@ previews never roll. `ManaChoiceRequest.Amount` can be a counted number, and an 
 **1.16.0 (engine 0.3.60, ruling ENGINE-2026-12-24-ward-trigger, D94):** ward is a triggered ability. No new request; a new question: `OptionalEffectRequest.Cost`, "pay
 this, or the effect happens", §4k. **It goes to a player who doesn't control the ability**: for ward, whoever controls the spell or ability that targeted the
 creature. `WardCost` is information, never part of a price: every legal target is offered, whatever the seat can pay. Additive; Play must answer it at its next re-pin (P5).
+**1.17.0 (engine 0.3.61, ruling ENGINE-2026-12-24-modes-cast-choices, D95):** two new requests, `ChooseModesRequest` (answer `ChooseModesResponse`) and `GiftRequest`
+(answer `GiftResponse`); `TargetSelectionRequest.Mode` and `ChooseCopyTargetsRequest.Mode`; `SeatView.HexproofThisTurn`; `StackItemView.Description` of a spell or ability with
+chosen modes or a promised gift says what was chosen. All in §4l. Additive; Play must answer both at its next re-pin (P5).
+**1.18.0 (engine 0.3.62, ruling ENGINE-2026-12-24-x-costs, D96):** one new request, `ChooseXRequest` (answer `ChooseXResponse`); `LibraryLookRequest.Groups`, `Least` and `Destinations`
+with `LibraryLookResponse.Destination`; `ChooseCopyTargetsRequest.Count`; `StackItemView.X` and `ManaValue`; `PlayerView.Revealed`. All in §4m. Additive; Play must answer all three at its next re-pin (P5).
 **Sentences vs log text:** `Sentence` is what a player reads. `Purpose` and every `Description` string are **log text**:
 they are written into the log as they were at 0.3.38 and keep those bytes; a program shows `Sentence`, not them. A request
 read back from a log has `Sentence` null and `CardDefinitions` empty (never serialized). `StackItemView.Description` is
@@ -109,7 +114,7 @@ every listed member's shape and meaning unchanged is a **patch**. Only the membe
 | `PlayerSeat.CardFacts(string definitionId) → CardFactsView?` | A card's printed facts, only for cards this seat may know (section 2a). | Bots need costs, types and P/T of what they see. |
 | every `DecisionRequest` / `DecisionResponse` record in `Decisions.cs`, and the records they carry (`AvailableAction`, `ManaStep`, `TargetOption`, `Target`, `ManaAllocation`, `AttackerOption`, `AttackerInfo`, `BlockerOption`, `AttackAssignment`, `BlockAssignment`) | The decision protocol: each request lists every legal answer; the program picks one. | Already shaped for this. |
 | `AvailableAction.Payable`, `.Affordable`, `.ManaPlan`; `ManaStep` | Section 4. | So no program re-derives costs. |
-| `AvailableAction.IsManaAbility`, `.TargetsRequired` (1.5.0, never serialized) | Whether the entry is a mana ability by the engine's own test (605.1a); how many targets its next target request asks for (0 or 1 today; a cost question, §4i, may come first). | So a bot needn't guess either from the card. |
+| `AvailableAction.IsManaAbility`, `.TargetsRequired` (1.5.0, never serialized) | Whether the entry is a mana ability by the engine's own test (605.1a); how many targets its next target request asks for (0 or 1 today; a cost question, §4i, or X, §4m, may come first). | So a bot needn't guess either from the card. |
 | `CardFactsView.TargetsRequired`, `.AdventureTargetsRequired`, `.EntersTapped` (1.5.0) | Targets of the card's spell and of its Adventure; true when it always enters tapped (a conditional one is false: the engine decides as it enters). | Planning a turn. |
 | `PlayerSeat.PreviewCombat`, `.PreviewBlocks` (1.5.0) | Section 4c. | So a bot can weigh attacks and blocks with the engine's own rules. |
 | `PlayerView` and the records it carries; `CardFactsView`; `GameStatusView` | Sections 2, 2a, 5. | |
@@ -199,7 +204,8 @@ public sealed record StackItemView(
     int StackId, StackItemKind Kind, string DefinitionId, int Controller,
     int? SourceObjectId,                 // the source if it is still a public object; null if it left to a hidden zone
     ImmutableArray<Target> Targets, bool IsCopy, bool AsAdventure,
-    string? Description);                // a triggered ability's name / the activated ability's sentence; null for a spell
+    string? Description)                 // a triggered ability's name / the activated ability's sentence; null for a spell
+{ int? X; int? ManaValue; }              // 1.18.0, §4m
 ```
 
 Field notes, in Magic terms:
@@ -222,7 +228,7 @@ Field notes, in Magic terms:
 - **Revealed information** (a card revealed by a search with `reveal`, `CardsRevealedEvent`): **not in v1's view.** A
   later minor version adds it (with `EventsFor`, section 3).
 - **Not in v1**: queued triggers (not yet on the stack), continuous and replacement effects as entries, play permissions
-  from exile (they show up as `CastSpell` actions in the priority request, which is what a program needs).
+  from a graveyard (they show up as `CastSpell` actions in the priority request). Those from exile are in the view since 1.21.0 (§4p).
 
 **The invariant:** no object id of a card in a hidden zone (any library; another seat's hand) appears anywhere in
 `ViewFor(seat)`, and the view does not change when the identities of the cards in those zones change. The
@@ -327,7 +333,7 @@ public sealed record ManaSourcesResponse(int RequestId, int PlayerIndex, Immutab
   paying: float its mana first.
 - **When it is asked:** after targets and cost choices, once the total is locked (601.2f), **only when the pool cannot pay
   it** and some choice of sources can (601.2g). A cast (`HandCardId` set) or an activation (`SourceObjectId`,
-  `AbilityIndex` set). **No request is asked when the pool already pays**, so a program that floats mana first (every
+  `AbilityIndex` set). **No request is asked when the pool already pays** (except for a spell with convoke or improvise, §4n), so a program that floats mana first (every
   `ManaPlan` follower) never sees one. 1.4.0: a cast or activation whose shortfall no source covers never gets here. It is
   refused at its start, nothing staged or logged and the priority request still pending, with one message such as `Can't cast
   Blade Test: it costs {1}{W}, your pool is empty, and you have no untapped mana source the engine can use. If you have another
@@ -495,6 +501,79 @@ what happens if they don't. Answer `OptionalEffectResponse(true)` to pay: from t
 - **Ward** asks once for each ward that triggered, each by itself. One not paid counters the spell or ability; the others then ask nothing.
 - Not asked: a cost the player can't pay, and a spell or ability that is already gone. {0} is asked (Esper Sentinel at power 0 or less).
 
+## 4l. Modes and gift (1.17.0; D95)
+Asked in this order as a spell is cast: modes, the way to pay (§4i), gift, then targets, then costs. All are `Cancelable`; nothing is logged or paid before the last answer.
+- **`ChooseModesRequest`** (700.2, 601.2b, 602.2b; Return to Nature, Umezawa's Jitte): for a spell `SpellObjectId` is set and `AbilityIndex` is -1; for an ability `SourceObjectId`
+  and `AbilityIndex` name it. `Options`: every printed mode with its number, a sentence, `Legal` and, if not, `WhyNot` (a mode with no legal target, 700.2a). Answer
+  `ChooseModesResponse(Modes)` with `Least` to `Most` different legal numbers, in any order; they happen in printed order. It is asked even when only one mode can be chosen.
+  A spell or ability with no choosable mode isn't offered.
+- **`TargetSelectionRequest.Mode`**: the mode these targets are for, one request for each chosen mode that targets; null, and left out of the JSON, otherwise. The same object may be
+  chosen for two modes (115.3). A modal ability's target is asked by `AbilityTargetsRequest`, as always.
+- **`ChooseCopyTargetsRequest.Mode`** (700.2g): a copy has the same modes; its new targets are asked mode by mode. An empty answer keeps that mode's targets.
+- **`GiftRequest`** (702.174; Dawn's Truce): `Gift` is "card". Answer `GiftResponse(Opponent)` with a seat from `Opponents`, or null to promise nothing.
+- **`SeatView.HexproofThisTurn`** (702.11c): opponents can't target that player this turn. Such a player isn't in an opponent's options.
+
+## 4m. {X} (1.18.0; D96)
+- **`ChooseXRequest`** (107.3a, 601.2b, 602.2b; Magmaquake, Tyvar's Stand): asked after modes, the way to pay and the gift, before targets. For a spell `SpellObjectId` is set and
+  `AbilityIndex` is -1; for an ability `SourceObjectId` and `AbilityIndex`. `Cost` is the cost as printed. Answer `ChooseXResponse(X)`, a whole number from `Least` (0) to `Most`.
+  It is asked even when `Most` is 0. `Cancelable`; nothing is logged or paid before the last answer. A spell cast without paying its mana cost has X = 0 and isn't asked (107.3b).
+- **`Most`** is what the pool and the mana sources the engine plans can pay, after increases, commander tax and reductions. A source it doesn't plan (a mana ability with a mana or other cost of its own) isn't
+  counted: use that one first, then cast. With a reduction that depends on the target, `Most` is for the best target; the target question still offers every legal target, and refuses one whose total can't be paid (the question stays open).
+- The offers in `PriorityActionRequest` price a card with {X} at X = 0: castable means castable with some X.
+- **`StackItemView.X`**: the number chosen, null without one (public). **`StackItemView.ManaValue`**: a spell's mana value on the stack, X counted (202.3e); null for an ability.
+- **`TargetSelectionRequest`** for "up to X target ..." (Klauth's Will): `Min` 0, `Max` at most X.
+- **`ChooseCopyTargetsRequest.Count`** (707.10c): a copy of a spell with several targets has as many as the original: name exactly `Count` different ones, or keep the old ones. Absent: the number the card prints (one, for a mode).
+- **`LibraryLookRequest` with `Groups`** (701.20a; Green Sun's Twilight): the cards are revealed to everyone, and every seat sees them in `PlayerView.Revealed` while the choice is open. `Groups` has one list
+  for each "a [kind of] card": take at most one card from each, a card counting for one of them only (INT-64). Take at least `Least` (INT-63). `Destinations` are "hand", or "hand" and "battlefield":
+  `LibraryLookResponse.Destination` names one for all the cards taken, null means the first. `ToGraveyard` stays empty. The rest go to the bottom in a random order that nobody is told.
+
+## 4n. Convoke and improvise (1.19.0; D97)
+- **`ManaSourcesRequest.Convoke`** (702.51a, 702.126a; Obelisk of Urd, The Wandering Rescuer): for a spell with convoke or improvise, one `ConvokeOption(ObjectId, Pays)` for each way to tap one of your
+  untapped creatures (improvise: artifacts) instead of paying mana: `Pays` is one of its colours that the total asks for, or null for {1}. Null when there is nothing to tap; then the request is as before.
+- **Answer** `ManaSourcesResponse(Chosen) { Convoke = [indices] }`; left out: none. A permanent counts once, over both lists. Tapping one that would pay for nothing is refused, and what is left must be payable
+  from `Pool` and the chosen sources. A refusal leaves the question open.
+- **`SuggestedConvoke`** goes with `Suggested`: the two together always pay. A bot that answers with `Suggested` alone is refused when mana isn't enough. Mana comes first, then as few creatures as possible, the weakest first.
+- For such a spell the question is asked **also when the pool can pay** (then both suggestions are empty), but not for a total of {0}.
+- The next `ManaPaymentRequest.Cost` is what the tapped permanents leave (it can be {0}). They are tapped after the mana abilities, so "becomes tapped" triggers go on the stack above the spell.
+- An offer's `Affordable` and `ChooseXRequest.Most` count these permanents. `ManaPlan` holds only its mana steps: tapping a creature for convoke isn't an action of its own.
+- If using a source, or a player who leaves while it is used, makes a staged creature unable to pay, the cast is taken back (734.1): nothing is tapped, the card stays, the mana stays in your pool, and you have priority.
+- **Restricted mana** already in the pool (Fíli and Kíli, Haven of the Spirit Dragon) now counts in this question, for spells it may be spent on.
+
+## 4o. What an Aura enchants (1.20.0; D98)
+
+An Aura put onto the battlefield without being cast (Banishing Light gives one back) enchants what the player it enters under chooses (303.4f).
+That player gets an `EntryChoiceRequest` with `EntryKind` `enchant`: `Options` are the ids of every permanent it may enchant, `AllowNone` is
+false, and it is asked even when there is one option. It isn't a target, so an opponent's hexproof creature can be listed. With nothing to
+enchant nothing is asked and the card stays where it is. A bot should put a helpful Aura on its own creature and not take the first option.
+An Aura that is cast asks the usual `TargetSelectionRequest`.
+
+## 4p. Cards played from exile (1.21.0; D99)
+
+- `PlayLand`, `CastSpell` and `CastAdventure` offers can name a card in **exile** (`CardObjectId`). Look the card up in `PlayerView.Exile` too, not only in the hand. Everything after the offer is the same:
+  a land uses the land play, a spell its cost and its timing.
+- `CardView.Playable` on a card in `PlayerView.Exile`: `Player` who may play it, `Until` (`untilEndOfTurn`, `untilEndOfYourNextTurn`, `untilYourNextEndStep`, `noLimit`; "your" is that player's) and
+  `SpellOnly` (cast only: a card its own Adventure exiled). Null when nobody may play it. Every seat sees it. A card not played in time stays in exile and `Playable` goes back to null.
+- `untilYourNextEndStep` ends as that end step begins: the last chance is your second main phase (instants: until the step ends).
+- `EntryChoiceRequest` with `EntryKind` `word`: "as this enters, choose Khans or Dragons". `Options` are the words, `AllowNone` is false. `PermanentView` shows the word where it shows a chosen color or type.
+
+## 4q. A spell cast while something resolves (1.22.0; D100)
+
+- `FreeCastRequest`: "you may cast a spell with mana value 5 or less from your hand without paying its mana cost". Each option is a way to cast one card of the seat's own hand: `CardObjectId`, `DefinitionId` (the
+  Adventure half has its own) and `ManaValue`. Answer with `FreeCastResponse`: the index, or null to cast nothing. Only the caster is sent it. It can't be cancelled; null is the way out.
+- After an index come the usual questions of a cast (modes, gift, targets, a discard as a cost, mana sources, payment), each `Cancelable`. **A cancel goes back to `FreeCastRequest`, not to priority**, so a program
+  that cancels must be ready for the same request again. There is no question about another way to pay, and X is 0 and isn't asked. The price may still be more than nothing: an additional cost or a tax is paid as ever.
+- After the cast nobody gets priority until the first spell or ability has finished. Then the active player does, with the new spell on the stack.
+
+## 4r. More ways to pay for a spell (1.23.0; D101)
+
+- `AlternativeCostRequest` (§4i) has three new `Kind`s for a spell: `manaValue` (Kentaro: generic mana equal to the spell's mana value), `overload` (Winds of Abandon) and `flashback` (Prismatic Strands, a card in the seat's own graveyard).
+  It is asked whenever a card has more than one way, so also when only one of them can be used now. `Affordable` is false for the others and `WhyNot` says why: no legal target, nothing to tap, or the total. `Tap` is set for a flashback cost that taps a permanent.
+- **`overload` changes the spell:** "target" becomes "each", so no targets are asked after it. `TargetsRequired` of the offer is that of the printed spell while the printed spell can be cast, and 0 when only the overloaded one can. Read `Options[i].Kind` before you choose: the first affordable option is not always the one you want.
+- A card with flashback is offered as `CastSpell` from the graveyard. With only one way there is no question.
+- `AbilityCostChoiceRequest` has the `CostKind` `tap`: which permanent to tap for that cost, one per option, asked after the targets. `SpellObjectId` is set. Not asked when only one will do. The chosen permanent can't also make mana for the same spell.
+- `SearchLibraryRequest` may come to each of several players in turn from one spell (Winds of Abandon), one request for each creature that player lost.
+- `ManaSourcesRequest.Suggested` now spends the least life that still pays (before: as much as could stand in for mana).
+
 ## 5. Runner checks without `State`
 ```csharp
 public sealed record GameStatusView(
@@ -548,7 +627,11 @@ its submit path says about an object id the caller sends that the seat may not s
 | `ChooseObjectsRequest` (1.7.0) | the resolving source's id, public battlefield ids, a count, a sentence | yes (public) | "Object N is not one you can choose." (id only) |
 | `ChooseObjectsRequest` with `Ordered` (1.12.0) | own hand ids, a count, a sentence | yes (own hand); only that seat is sent it (401.4) | as the row above |
 | `LibraryLookRequest` (1.12.0) | the top cards of the seat's own library and their definitions, which of them it may take, a sentence that names no card | yes: that player looks at them (701.20e); only that seat is sent it | "Card #N is not one you can take." (id only) |
-| `AlternativeCostRequest` (1.13.0) | the seat's own permanent or the card it is casting, two costs, the permitting permanent | yes (public, or its own card) | "Option N is not offered." / the cost only |
+| `AlternativeCostRequest` (1.13.0) | the seat's own permanent or the card it is casting, the costs, the permitting permanent; 1.23.0: why a way can't be used, what it taps | yes (public, or its own card) | "Option N is not offered." / the cost only |
+| `ChooseModesRequest` (1.17.0) | the card being cast or the source's id, the printed modes, which can be chosen | yes: a hidden hand card is shown only to its own seat; the reason a mode can't be chosen reads public targets | "Mode N ..." (a number only) |
+| `GiftRequest` (1.17.0) | the card being cast, the opponents' seats | yes (its own card) | no ids taken |
+| `ChooseXRequest` (1.18.0) | the card being cast or the source's id, its printed cost, the greatest X the seat can pay | yes: only that seat is sent it, and the greatest X reads its own pool and permanents | "X must be 0 to N, not M" (numbers only) |
+| `LibraryLookRequest` with `Groups` (1.18.0) | the revealed cards, which of them fit each kind, where they may go | yes (revealed to everyone, 701.20a) | no ids taken |
 | `ProliferateRequest` (1.14.0) | the resolving source's id, every permanent and player with a counter, a sentence | yes (counters are public, 122.1) | "Object #N is not a permanent with a counter." (id only) |
 | `ChooseWordRequest` (1.12.0) | the resolving item's id, every colour or creature type, a sentence | yes (public) | no ids taken |
 | `ScryRequest` (1.9.0) | the top cards of the seat's own library and their definitions, a count, a sentence | yes: the scrier looks at them (701.22a); only that seat is sent it | "Card #N is not one of the cards you are scrying." (id only) |
@@ -558,7 +641,8 @@ its submit path says about an object id the caller sends that the seat may not s
 | `ArrangeLibraryTopRequest` / `AssignFoundCardsRequest` | the cards it found; 1.3.0: `CardDefinitions` for them | yes (own search) | checked against the found cards (no names) |
 | `CommanderZoneChoiceRequest` | own commander's id and name, including at 903.9b as it would be drawn or put into its library | yes: the rule gives the owner this choice, so the owner learns it | no ids taken |
 | `OptionalEffectRequest` | the resolving item and the effect's sentence | yes (public) | no ids taken |
-| `EntryChoiceRequest` (1.2.0) | the entering card (its definition: it is about to be public), and as options own hand card ids (a reveal), battlefield permanent ids (a copy), or names (a type, a color) | yes (own hand, public battlefield) | checked against `Options`: "'N' is not one of the reveal options." (the id only) |
+| `FreeCastRequest` (1.22.0) | the resolving source's id, own hand card ids with their definitions and mana values | yes (own hand); only that seat is sent it | "Option N is not offered." (the index only) |
+| `EntryChoiceRequest` (1.2.0) | the entering card (its definition: it is about to be public), and as options own hand card ids (a reveal), battlefield permanent ids (a copy; since 1.20.0 also `EntryKind` `enchant`, §4o), or names (a type, a color, since 1.21.0 a `word`, §4p) | yes (own hand, public battlefield) | checked against `Options`: "'N' is not one of the reveal options." (the id only) |
 
 **Findings:**
 - **A-1 (leak, fixed): `Pending` is one public property.** A program that reads it while another seat is deciding sees
