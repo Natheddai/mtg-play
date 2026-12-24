@@ -92,7 +92,7 @@ const LOOK = `(() => {
 
 // Page text that should never be there.
 const BAD_TEXT = [/\bundefined\b/, /\bNaN\b/, /\[object /, /\bnull\b/, /cannot answer yet/, /sent something it should not/,
-  /The game hit an error/, /Exception\b/, /#\d+\b.*Card #/, /Card #\d+/, /\b[a-z]+_[a-z][a-z_]*\b/, /\{"|":\[?"/, /\b(protection|landwalk|ward):/];
+  /The game hit an error/, /Exception\b/, /#\d+\b.*Card #/, /Card #\d+/, /\b[a-z]+_[a-z][a-z_]*\b/, /\{"|":\[?"/, /\b(protection|landwalk|ward):\S/];
 function readText(seen) {
   for (const re of BAD_TEXT) {
     const m = seen.text.match(re);

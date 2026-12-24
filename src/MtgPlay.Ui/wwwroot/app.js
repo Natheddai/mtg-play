@@ -10,6 +10,7 @@ const menu = document.getElementById("menu");
 
 let S = null;               // the last /api/state body
 let sel = fresh(-1);        // the selection for the pending request
+let gone = false;          // Quit was pressed
 let note = null;            // a message from the page itself (a stopped mana plan, a page error)
 let busy = false;
 let autoPass = localStorage.getItem("autoPass") !== "off";  // pass for the user when the engine offers nothing to do
@@ -32,7 +33,9 @@ const COLOR_LETTER = { White: "W", Blue: "U", Black: "B", Red: "R", Green: "G", 
 async function load() {
   hideMenu();
   const r = await fetch("/api/state", { cache: "no-store" });
-  S = await r.json();
+  const state = await r.json();
+  if (gone) return;   // Quit was pressed while this was on its way: keep the last page
+  S = state;
   const p = prompt_();
   if (!p || p.requestId !== sel.requestId) sel = fresh(p ? p.requestId : -1);
   render();
@@ -917,6 +920,7 @@ async function concede() {
 // UI-3: stops the program. The page stays; there is nothing more it can do.
 async function quit() {
   if (S.game && !S.game.end && !confirm("Quit now? The game in progress is not saved.")) return;
+  gone = true;
   try { await post("/api/quit"); } catch (e) { /* the program may stop before the answer arrives */ }
   S = null;
   app.replaceChildren(el("div", { class: "start" }, el("h1", {}, "The game has stopped."), el("p", { class: "lede" }, "You can close this window.")));
