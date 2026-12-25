@@ -123,3 +123,10 @@ Replaced each slice. Read second, after `CLAUDE.md`.
   activated ability does; bushido absent from `Keywords`). See `docs/BOT_V1.md` §8.
 - **O-24** (0.2.0) bot-v1 as Frodo won 0 of 12 in a smoke run: the tall style equips the commander, which the combat
   stand-in keeps home. Check again in step 2b.
+
+## Block "2026-12-25, O-28 closed (play 0.6.0)"
+
+- **O-28** (0.5.0) **Engine fault:** with Norn's Annex and many attackers, `RequestAttackCost` lists every way to pay
+  (`ManaCost.Resolutions`, 2^attackers) and runs out of memory. CLI seed 7389 (bot-v1 + 3 random-2, rotated, 60 per
+  seat) reproduces it; so do 7349 and 7433. Listed as a known fault in the app. After the engine fix: re-pin, rerun the finish line on
+  fresh seeds, remove the notes (`app.js`, `verify-windows.yml`).

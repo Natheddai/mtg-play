@@ -31,17 +31,21 @@ public static class Prompts
         nameof(DeclareAttackersRequest), nameof(DeclareBlockersRequest), nameof(ManaSourcesRequest),
         nameof(EntryChoiceRequest), nameof(ScryRequest), nameof(AttackCostRequest), nameof(ChooseSourceRequest),
         nameof(ChooseObjectsRequest), nameof(LibraryLookRequest), nameof(ChooseWordRequest),
-        nameof(AlternativeCostRequest), nameof(ProliferateRequest));
+        nameof(AlternativeCostRequest), nameof(ProliferateRequest), nameof(ChooseModesRequest), nameof(GiftRequest),
+        nameof(ChooseXRequest), nameof(FreeCastRequest), nameof(ChooseManaMixRequest));
 
     public static string ModeOf(DecisionRequest r) => r switch
     {
         MulliganRequest or PriorityActionRequest or ManaPaymentRequest or AbilityCostChoiceRequest
             or AbilityManaPaymentRequest or ManaChoiceRequest or OptionalEffectRequest or CommanderZoneChoiceRequest
-            or EntryChoiceRequest or ChooseWordRequest or AlternativeCostRequest => "choice",
+            or EntryChoiceRequest or ChooseWordRequest or AlternativeCostRequest or GiftRequest or ChooseXRequest
+            or FreeCastRequest => "choice",
         BottomCardsRequest or DiscardRequest or TargetSelectionRequest or AbilityTargetsRequest
-            or ChooseCopyTargetsRequest or SearchLibraryRequest or ChooseSourceRequest or ChooseObjectsRequest or ProliferateRequest => "select",
+            or ChooseCopyTargetsRequest or SearchLibraryRequest or ChooseSourceRequest or ChooseObjectsRequest or ProliferateRequest
+            or ChooseModesRequest => "select",
         TriggerOrderRequest or ReplacementOrderRequest or OrderBlockersRequest or ArrangeLibraryTopRequest
             or AssignFoundCardsRequest => "order",
+        ChooseManaMixRequest => "mix",
         DeclareAttackersRequest => "attack",
         DeclareBlockersRequest => "block",
         ManaSourcesRequest or AttackCostRequest => "sources",
@@ -70,6 +74,47 @@ public static class Prompts
     /// </summary>
     public static bool NothingToDo(PriorityActionRequest r) =>
         !r.Available.Any(a => a.Type != PriorityActionType.Pass && !IsManaAbility(a) && (a.Payable || a.Affordable));
+
+    /// <summary>
+    /// 0.6.0, "Only stop when something is happening" (the user's playtest of 0.5.0): whether this priority is one the
+    /// page stops at with that setting on. It stops: with mana in the pool; with an opponent's spell or ability on the
+    /// stack; in the declare blockers or first-strike damage step while the seat is attacked or has a creature
+    /// attacking or blocking; in its own main phase with an empty stack when something it can pay for needs sorcery
+    /// speed (a land drop counts); at an opponent's end step when it can pay for something. The page only ever passes.
+    /// </summary>
+    public static bool SomethingHappening(PriorityActionRequest r, PlayerView v, Func<string, CardFactsView?>? factsOf)
+    {
+        int me = r.PlayerIndex;
+        if (v.Self.ManaPool.Total > 0 || v.Stack.Any(s => s.Controller != me)) return true;
+        var can = r.Available.Where(a => a.Type != PriorityActionType.Pass && !IsManaAbility(a) && (a.Payable || a.Affordable)).ToList();
+        if (v.Step is TurnStep.DeclareBlockers or TurnStep.FirstStrikeDamage && v.Battlefield.Any(p => p.AttackingPlayer == me
+                || (p.Controller == me && (p.AttackingPlayer != null || !p.BlockingAttackers.IsDefaultOrEmpty))))
+            return true;
+        if (v.ActivePlayer == me && v.Step is TurnStep.Main1 or TurnStep.Main2)
+            return v.Stack.IsEmpty && can.Any(a => NeedsSorceryTiming(a, v, factsOf));
+        return v.ActivePlayer != me && v.Step == TurnStep.End && can.Count > 0;
+    }
+
+    /// <summary>Whether an offer is one the seat could not take at instant speed: a land, a spell that is not an instant
+    /// and has no flash, an equip or "only as a sorcery" ability, or a planeswalker's. Unknown facts count as yes, so
+    /// that the page stops rather than passes.</summary>
+    private static bool NeedsSorceryTiming(AvailableAction a, PlayerView v, Func<string, CardFactsView?>? factsOf)
+    {
+        var f = factsOf?.Invoke(a.DefinitionId);
+        switch (a.Type)
+        {
+            case PriorityActionType.PlayLand:
+                return true;
+            case PriorityActionType.CastSpell:
+            case PriorityActionType.CastAdventure:
+                if (a.Type == PriorityActionType.CastAdventure && f?.AdventureId is { } half) f = factsOf?.Invoke(half);
+                return f == null || !(f.Types.Contains("Instant") || f.Keywords.Any(k => k.Equals("flash", StringComparison.OrdinalIgnoreCase)));
+            default:
+                if (a.Sentence is { } s && (s.StartsWith("Equip", StringComparison.Ordinal) || s.Contains("only as a sorcery", StringComparison.OrdinalIgnoreCase)))
+                    return true;
+                return v.Battlefield.Any(p => p.ObjectId == a.CardObjectId && p.Types.Contains("Planeswalker"));
+        }
+    }
 
     /// <summary>0.2.1 (PlayerApi 1.5.0, HANDOFF O-8 closed): a mana ability by the engine's own test (605.1a,
     /// <c>AvailableAction.IsManaAbility</c>), replacing 0.1.11's reading of the sentence ("&lt;cost&gt;: Add …").</summary>
@@ -230,10 +275,13 @@ public static class Prompts
                 if (e.AllowNone) Opt(w, e.Options.Length, "None");
                 break;
             case TriggerOrderRequest t:
-                for (int i = 0; i < t.TriggerIds.Length; i++) Opt(w, i, $"Trigger {i + 1}");
+                for (int i = 0; i < t.TriggerIds.Length; i++) OrderOption(w, i, $"Trigger {i + 1}", t.Items);
                 break;
             case ReplacementOrderRequest rr:
-                for (int i = 0; i < rr.CandidateReplacementIds.Length; i++) Opt(w, i, $"Replacement {i + 1}");
+                for (int i = 0; i < rr.CandidateReplacementIds.Length; i++) OrderOption(w, i, $"Replacement {i + 1}", rr.Items);
+                break;
+            case ChooseManaMixRequest mix:
+                for (int i = 0; i < mix.Colors.Length; i++) Opt(w, i, mix.Colors[i].ToString());
                 break;
             case OrderBlockersRequest ob:
                 foreach (var (id, i) in ob.BlockerIds.Select((x, i) => (x, i))) PermanentOption(w, i, id, v, defs);
@@ -301,12 +349,51 @@ public static class Prompts
                     HumanSeatView.WritePool(w, "produced", o.Produced);
                     w.WriteEndObject();
                 }
+                // Convoke and improvise (§4n): one more option per creature or artifact that may be tapped instead.
+                if (r is ManaSourcesRequest { Convoke: { } convoke })
+                    for (int i = 0; i < convoke.Length; i++)
+                    {
+                        var perm = v.Battlefield.FirstOrDefault(x => x.ObjectId == convoke[i].ObjectId);
+                        w.WriteStartObject();
+                        w.WriteNumber("i", sources.Length + i);
+                        w.WriteNumber("oid", convoke[i].ObjectId);
+                        if (perm != null) { defs.Add(perm.DefinitionId); w.WriteString("def", perm.DefinitionId); }
+                        w.WriteString("makes", "tap to help pay " + (convoke[i].Pays is { } c ? Letter(c) : "{1}"));
+                        w.WriteBoolean("sacrifices", false);
+                        w.WriteStartObject("produced"); w.WriteEndObject();
+                        w.WriteEndObject();
+                    }
                 break;
             case ScryRequest sc:
                 FoundCards(w, sc.Cards, sc.CardDefinitions, defs);
                 break;
             case LibraryLookRequest ll:
                 FoundCards(w, ll.Cards, ll.CardDefinitions, defs);
+                break;
+            case ChooseModesRequest cm:
+                // Only the legal modes are offered; "i" is the place in the printed list, as PickModes reads it.
+                for (int i = 0; i < cm.Options.Length; i++)
+                    if (cm.Options[i].Legal) Opt(w, i, cm.Options[i].Sentence);
+                min = cm.Least; max = cm.Most;
+                break;
+            case GiftRequest g:
+                for (int i = 0; i < g.Opponents.Length; i++) Opt(w, i, "Promise the gift to player " + (g.Opponents[i] + 1).ToString(CultureInfo.InvariantCulture));
+                Opt(w, g.Opponents.Length, "No gift");
+                break;
+            case ChooseXRequest cx:
+                for (int x = cx.Least; x <= cx.Most; x++) Opt(w, x - cx.Least, "X = " + x.ToString(CultureInfo.InvariantCulture));
+                break;
+            case FreeCastRequest fc:
+                for (int i = 0; i < fc.Options.Length; i++)
+                {
+                    var o = fc.Options[i];
+                    defs.Add(o.DefinitionId);
+                    w.WriteStartObject();
+                    w.WriteNumber("i", i);
+                    w.WriteString("def", o.DefinitionId);
+                    w.WriteEndObject();
+                }
+                Opt(w, fc.Options.Length, "Cast nothing");
                 break;
             case ChooseWordRequest cw:
                 for (int i = 0; i < cw.Options.Length; i++) Opt(w, i, cw.Options[i]);
@@ -317,7 +404,13 @@ public static class Prompts
                     var o = alt.Options[i];
                     w.WriteStartObject();
                     w.WriteNumber("i", i);
-                    w.WriteString("label", o.Kind == "free" ? "Pay nothing" : "Pay " + HumanSeatView.CostText(o.Cost));
+                    w.WriteString("label", o.Kind switch
+                    {
+                        "free" => "Pay nothing",
+                        "overload" => "Overload (each instead of target): pay " + HumanSeatView.CostText(o.Cost),
+                        "flashback" => "Flashback: pay " + HumanSeatView.CostText(o.Cost),
+                        _ => "Pay " + HumanSeatView.CostText(o.Cost),
+                    });
                     w.WriteBoolean("affordable", o.Affordable);
                     if (o.PermittedBy is int by && v.Battlefield.FirstOrDefault(x => x.ObjectId == by) is { } perm)
                     { defs.Add(perm.DefinitionId); w.WriteString("def", perm.DefinitionId); }
@@ -363,7 +456,11 @@ public static class Prompts
         w.WriteEndArray();
         if (min is int mn) w.WriteNumber("min", mn); else w.WriteNull("min");
         if (max is int mx) w.WriteNumber("max", mx); else w.WriteNull("max");
-        if (r is PriorityActionRequest pa) w.WriteBoolean("nothingToDo", NothingToDo(pa));
+        if (r is PriorityActionRequest pa)
+        {
+            w.WriteBoolean("nothingToDo", NothingToDo(pa));
+            w.WriteBoolean("quiet", !SomethingHappening(pa, v, factsOf));
+        }
 
         // What the request is about, for the prompt line.
         switch (r)
@@ -395,6 +492,7 @@ public static class Prompts
                 break;
             case TriggerOrderRequest t: w.WriteString("description", t.Description); break;
             case ReplacementOrderRequest rr: w.WriteString("description", rr.Description); break;
+            case ChooseManaMixRequest mix: w.WriteNumber("amount", mix.Amount); break;
             case OrderBlockersRequest ob:
                 w.WriteStartObject("attacker"); w.WriteNumber("oid", ob.AttackerId); w.WriteEndObject(); break;
             case OptionalEffectRequest o:
@@ -432,18 +530,31 @@ public static class Prompts
                 w.WriteString("sentence", ll.Description);
                 w.WriteNumber("maxTake", ll.MaxTake);
                 w.WriteBoolean("mayGraveyard", ll.MayGraveyard);
+                w.WriteNumber("least", ll.Least);
+                if (ll.Destinations is { } places && places.Length > 1)
+                {
+                    w.WriteStartArray("destinations");
+                    foreach (var d in places) w.WriteStringValue(d);
+                    w.WriteEndArray();
+                }
                 w.WriteStartArray("eligible");
                 for (int i = 0; i < ll.Cards.Length; i++) if (ll.Eligible.Contains(ll.Cards[i])) w.WriteNumberValue(i);
                 w.WriteEndArray();
                 break;
             case ChooseWordRequest cw: w.WriteString("sentence", cw.Description); w.WriteString("wordKind", cw.WordKind); break;
             case ProliferateRequest pf: w.WriteString("sentence", pf.Description); break;
+            // §4t (1.25.0): with SourceStackId set, an ability is resolving and asks how much to pay for its source.
+            case ChooseXRequest cx:
+                w.WriteString("sentence", cx.Description);
+                if (cx.SourceStackId is not null) { w.WriteStartObject("pays"); w.WriteNumber("oid", cx.SourceObjectId); w.WriteEndObject(); }
+                break;
             case ManaSourcesRequest ms:
                 w.WriteString("cost", HumanSeatView.CostText(ms.Cost));
                 HumanSeatView.WritePool(w, "pool", ms.Pool, defs);
                 w.WriteString("poolText", PoolText(ms.Pool, nameOf));
                 w.WriteStartArray("suggested");
                 foreach (var i in ms.Suggested) w.WriteNumberValue(i);
+                if (ms.SuggestedConvoke is { } tapped) foreach (var i in tapped) w.WriteNumberValue(ms.Options.Length + i);
                 w.WriteEndArray();
                 if (ms.HandCardId is int hc)
                 {
@@ -714,6 +825,12 @@ public static class Prompts
             case EntryChoiceRequest e: return new EntryChoiceResponse(id, p, pick[0] < e.Options.Length ? e.Options[pick[0]] : RandomTable.NoneChoice);
             case TriggerOrderRequest t: return new TriggerOrderResponse(id, p, pick.Select(i => t.TriggerIds[i]).ToImmutableArray());
             case ReplacementOrderRequest rr: return new ReplacementOrderResponse(id, p, pick.Select(i => rr.CandidateReplacementIds[i]).ToImmutableArray());
+            case ChooseManaMixRequest mix:
+                // One pair per colour used: [colour index, how much of it].
+                if (pairs.Any(x => x.Length != 2 || x[0] < 0 || x[0] >= mix.Colors.Length || x[1] < 1)
+                    || pairs.Select(x => x[0]).Distinct().Count() != pairs.Length || pairs.Sum(x => x[1]) != mix.Amount)
+                { error = "choose exactly " + mix.Amount + " mana"; return null; }
+                return new ChooseManaMixResponse(id, p, pairs.Select(x => new ManaAmount(mix.Colors[x[0]], x[1])).ToImmutableArray());
             case OrderBlockersRequest ob: return new OrderBlockersResponse(id, p, pick.Select(i => ob.BlockerIds[i]).ToImmutableArray());
             case OptionalEffectRequest: return new OptionalEffectResponse(id, p, pick[0] == 0);
             case CommanderZoneChoiceRequest: return new CommanderZoneChoiceResponse(id, p, pick[0] == 0);
@@ -735,9 +852,12 @@ public static class Prompts
             case ManaSourcesRequest ms:
             {
                 // At most one option per permanent is the engine's rule too; checked here only as a page bug guard.
-                var oids = pick.Select(i => ms.Options[i].ObjectId).ToList();
+                var oids = pick.Select(i => i < ms.Options.Length ? ms.Options[i].ObjectId : ms.Convoke!.Value[i - ms.Options.Length].ObjectId).ToList();
                 if (oids.Distinct().Count() != oids.Count) { error = "one way of tapping per permanent"; return null; }
-                return new ManaSourcesResponse(id, p, pick.ToImmutableArray());
+                return new ManaSourcesResponse(id, p, pick.Where(i => i < ms.Options.Length).ToImmutableArray())
+                {
+                    Convoke = ms.Convoke == null ? null : pick.Where(i => i >= ms.Options.Length).Select(i => i - ms.Options.Length).ToImmutableArray(),
+                };
             }
             case ScryRequest sc:
                 // The page names the cards that go to the bottom; both piles keep library order.
@@ -745,8 +865,18 @@ public static class Prompts
                     sc.Cards.Where((_, i) => pick.Contains(i)).ToImmutableArray());
             case LibraryLookRequest ll:
                 // Picks are the cards taken; each pair names one card for the graveyard.
-                return new LibraryLookResponse(id, p, pick.Select(i => ll.Cards[i]).ToImmutableArray(),
-                    pairs.Select(x => ll.Cards[x[0]]).ToImmutableArray());
+                // An index past the cards names the other place for all the cards taken (1.18.0): Cards.Length + k.
+                return new LibraryLookResponse(id, p, pick.Where(i => i < ll.Cards.Length).Select(i => ll.Cards[i]).ToImmutableArray(),
+                    pairs.Select(x => ll.Cards[x[0]]).ToImmutableArray())
+                {
+                    Destination = pick.Where(i => i >= ll.Cards.Length).Select(i => ll.Destinations!.Value[i - ll.Cards.Length]).FirstOrDefault(),
+                };
+            case ChooseModesRequest cm:
+                if (pick.Any(i => !cm.Options[i].Legal)) { error = "that mode can't be chosen"; return null; }
+                return new ChooseModesResponse(id, p, pick.Select(i => cm.Options[i].Index).ToImmutableArray());
+            case GiftRequest g: return new GiftResponse(id, p, pick[0] < g.Opponents.Length ? g.Opponents[pick[0]] : null);
+            case ChooseXRequest cx: return new ChooseXResponse(id, p, cx.Least + pick[0]);
+            case FreeCastRequest fc: return new FreeCastResponse(id, p, pick[0] < fc.Options.Length ? pick[0] : null);
             case ChooseWordRequest cw: return new ChooseWordResponse(id, p, cw.Options[pick[0]]);
             case AlternativeCostRequest: return new AlternativeCostResponse(id, p, pick[0]);
             case ProliferateRequest pf:
@@ -801,17 +931,34 @@ public static class Prompts
         AssignFoundCardsRequest a => a.Cards.Length,
         DeclareAttackersRequest da => da.LegalAttackers.Length,
         DeclareBlockersRequest db => db.LegalBlockers.Length,
-        ManaSourcesRequest ms => ms.Options.Length,
+        ManaSourcesRequest ms => ms.Options.Length + (ms.Convoke?.Length ?? 0),
+        ChooseModesRequest cm => cm.Options.Length,
+        GiftRequest g => g.Opponents.Length + 1,
+        ChooseXRequest cx => cx.Most - cx.Least + 1,
+        FreeCastRequest fc => fc.Options.Length + 1,
         ScryRequest sc => sc.Cards.Length,
         ChooseSourceRequest cs => cs.Options.Length,
         ChooseObjectsRequest co => co.Options.Length,
-        LibraryLookRequest ll => ll.Cards.Length,
+        LibraryLookRequest ll => ll.Cards.Length + (ll.Destinations is { } places && places.Length > 1 ? places.Length : 0),
         ChooseWordRequest cw => cw.Options.Length,
         AlternativeCostRequest alt => alt.Options.Length,
         ProliferateRequest pf => pf.Permanents.Length + pf.Players.Length,
         AttackCostRequest ac => ac.Options.Length,
         _ => 0,
     };
+
+    /// <summary>A trigger or replacement to order: the card's name, the ability's text and what set it off (§4s). A log
+    /// from before 1.24.0 has no items, and the row keeps its number.</summary>
+    private static void OrderOption(Utf8JsonWriter w, int i, string numbered, ImmutableArray<OrderItem>? items)
+    {
+        if (items is not { IsDefault: false } list || i >= list.Length) { Opt(w, i, numbered); return; }
+        w.WriteStartObject();
+        w.WriteNumber("i", i);
+        w.WriteString("label", list[i].SourceName);
+        w.WriteString("text", list[i].Text);
+        if (list[i].Cause is { } cause) w.WriteString("cause", cause);
+        w.WriteEndObject();
+    }
 
     private static ImmutableArray<Target> Targets(ImmutableArray<TargetOption> options, int[] pick) =>
         pick.Select(i => new Target(options[i].Type, options[i].Id)).ToImmutableArray();

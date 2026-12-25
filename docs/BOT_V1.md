@@ -454,3 +454,22 @@ Samurai are `never`. Triggers that ask a target: Bifur `protect`; Hammers of Mor
 - **Alternative cost:** the free one when payable, else the first payable one.
 - **Proliferate (701.34a):** every own permanent listed, every opponent listed, never itself.
 - **"Unless you pay" (118.12a, ward):** pay.
+
+## 15. 1.4.0 (play 0.6.0: engine 0.3.69, decks 72270b2)
+
+No ruling; the coordinator's brief (finish line after the Norn's Annex fix). Profile `default@1.3.0` unchanged: a new
+card without a row in it is played by the general rules.
+
+- **Mana in any combination** (1.24.0): all of the first colour listed.
+- **Attack costs with {W/P}** (random agents too): the engine's suggestion, which since 0.3.67 takes the least life.
+  If it would still take all of the payer's life, the attack is cancelled and only attackers that cost nothing attack
+  that turn.
+- **Modes:** the first legal ones, as few as allowed (at least one). **Gift:** none. **X:** the most offered.
+- **Free cast:** the card with the highest mana value, each once a turn, then nothing.
+- **Convoke:** the engine's suggestion with its creatures. **Look groups:** one card for each group where possible.
+- **An Aura entering without being cast:** on a permanent the bot controls when it can.
+- **Profile `default@1.4.0`:** `haven_of_the_spirit_dragon#1` = never (no change in play: an ability without a row was
+  never activated), `ossification` and its trigger = removal (cast when an opposing creature is worth exiling),
+  `return_to_nature` = never (it cannot hit creatures, and without care the bot would destroy its own artifact),
+  `tyvar_s_stand` = protect (never cast in bot v1). These change play, so the finish line was rerun on seeds 9000-9999.
+- **Look with a least number or two destinations:** bot-v1 takes one card per group and leaves them in the hand.

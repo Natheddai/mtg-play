@@ -1,7 +1,7 @@
 // The verify run: start the packaged app as a player would, play whole games by clicking its page, and try to break
 // it. Usage (see .claude/skills/verify/SKILL.md):
 //   node tools/verify/play.mjs --app out/ui/MtgPlay.Ui.exe [--games 1] [--seed 0] [--decks frodo,dain] [--headed]
-//                              [--only games|breaks] [--out out/verify]
+//                              [--only games|breaks|stops] [--out out/verify]
 // Exit 0: no fault. Exit 1: faults, listed in <out>/report.md with screenshots.
 import { spawn, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -73,11 +73,14 @@ const LOOK = `(() => {
     start: !!document.querySelector(".start .decks"),
     stopped: !!document.querySelector(".start h1") && /stopped/.test(t(document.querySelector(".start h1"))),
     over: t(document.querySelector(".over h2")),
+    popup: !!document.querySelector(".over") && !document.querySelector(".over h2"),   // a card's text, opened by clicking its name
     overText: t(document.querySelector(".over .box")),
     menu: document.getElementById("menu").hidden ? [] : list("#menu button"),
     request: prompt ? prompt.dataset.request || null : null,
     ask: t(document.querySelector(".prompt .ask")) || t(prompt),
     hint: t(document.querySelector(".prompt .hint")),
+    busy: typeof busy !== "undefined" && !!busy,
+    quiet: typeof prompt_ === "function" && !!(prompt_() && prompt_().quiet),
     err: all(".prompt .err").map(t).join(" | "),
     buttons: list(".prompt .btns button"),
     loose: list(".you .stats .btns button"),
@@ -105,7 +108,7 @@ function readText(seen) {
 let slowestConcede = 0;
 const asked = new Map();   // prompt heading -> times met, for the report
 
-async function step(rng, seen, stuck) {
+async function step(rng, seen, stuck, passQuiet = false) {
   const pick = list => list[Math.floor(rng() * list.length)];
   const click = (find, what) => page.click(find, what);
   if (seen.menu.length) {
@@ -113,6 +116,13 @@ async function step(rng, seen, stuck) {
     const b = good.length && rng() < 0.9 ? pick(good) : pick(seen.menu);
     return click(nth("#menu button", b.i), "menu line " + b.text);
   }
+  // The stop count: a priority the server calls quiet is passed without drawing, so both settings play the same game.
+  if (passQuiet && !seen.over && !seen.popup && /^(Your move|You may respond)/.test(seen.ask) && seen.quiet) {
+    const pass = seen.buttons.find(b => !b.disabled && /^Pass/.test(b.text));
+    if (!pass) return false;
+    return click(nth(".prompt .btns button", pass.i), "button " + pass.text);
+  }
+  if (seen.popup) return click(button(".over button", "Close"), "Close (card text)");
   if (seen.over) {   // the "take no card?" question
     return click(button(".over button", rng() < 0.7 ? "Yes" : "Back") + ' || document.querySelector(".over button")', "question box");
   }
@@ -170,8 +180,8 @@ async function step(rng, seen, stuck) {
 }
 
 /** Plays the game now on the page to its end by clicking. `meddle(n, seen)` may do something odd between clicks. */
-async function playOn(rng, label, { maxClicks = 6000, meddle = null } = {}) {
-  let clicks = 0, stuck = 0, last = "", idle = 0, lastErr = "", shot = false;
+async function playOn(rng, label, { maxClicks = 6000, meddle = null, passQuiet = false } = {}) {
+  let stops = 0, clicks = 0, stuck = 0, last = "", idle = 0, lastErr = "", shot = false;
   for (;;) {
     await page.settle();
     const seen = await page.eval(LOOK);
@@ -183,7 +193,7 @@ async function playOn(rng, label, { maxClicks = 6000, meddle = null } = {}) {
       if (/could not be written/.test(seen.overText)) fault("record not written", seen.overText);
       if (s.game.end.endedBy !== "won") note(label + ": ended by " + s.game.end.endedBy);
       await page.screenshot(join(OUT, label.replace(/\W+/g, "-") + "-end.png"));
-      return { clicks, ended: true };
+      return { clicks, ended: true, stops, result: seen.over + ", turn " + s.view.turn };
     }
     if (seen.start || seen.stopped) { fault("the game left the table", "back on the start page mid-game; after " + clicks + " clicks; the page had called " + await page.eval(`JSON.stringify((window.__posts || []).slice(-6))`)); return { clicks, ended: false }; }
     if (seen.err && seen.err !== lastErr) note(label + ": the page says: " + seen.err.slice(0, 200));
@@ -197,6 +207,7 @@ async function playOn(rng, label, { maxClicks = 6000, meddle = null } = {}) {
     if (/passing for you/.test(seen.hint)) { await sleep(200); const again = await page.eval(LOOK); if (again.request !== seen.request) continue; }
     stuck = seen.request === last ? stuck + 1 : 0;
     if (stuck === 0) {
+      if (/^(Your move|You may respond)/.test(seen.ask) && !/passing for you/.test(seen.hint)) stops++;
       const head = seen.ask.replace(/\d+/g, "#").split(/ for | of /)[0].slice(0, 60);
       asked.set(head, (asked.get(head) || 0) + 1);
     }
@@ -208,7 +219,13 @@ async function playOn(rng, label, { maxClicks = 6000, meddle = null } = {}) {
     }
     if (clicks >= maxClicks) { note(label + ": stopped after " + clicks + " clicks"); return { clicks, ended: false }; }
     if (meddle) await meddle(clicks, await page.eval(LOOK));
-    await step(rng, await page.eval(LOOK), stuck);
+    let now = await page.eval(LOOK);
+    if (passQuiet) {
+      // One snapshot, and never a draw on a question the page is answering itself: rng draws must not depend on timing.
+      if (/passing for you/.test(now.hint)) { await sleep(500); const later = await page.eval(LOOK); if (later.request !== now.request) continue; now = later; }
+      if (now.busy || !now.request) continue;
+    }
+    await step(rng, now, stuck, passQuiet);
     clicks++;
   }
 }
@@ -418,6 +435,26 @@ async function quitting() {
   if (!seen.stopped) fault("quit", "the page does not say the game has stopped");
 }
 
+/** One whole game twice on the same seed, "Only stop when something is happening" off and then on: how often the
+ *  game stopped for priority each time. Auto-pass is on both times (its default). */
+async function stopCount(deck, seed) {
+  const runs = [];
+  for (const setting of ["off", "on"]) {
+    where = "stop count, toggle " + setting;
+    await page.goto(URL_);
+    await page.eval(`localStorage.setItem("onlyHappening", ${JSON.stringify(setting)})`);
+    if (!(await newGame(deck, seed))) return;
+    const run = await playOn(random(seed), where, { passQuiet: true });
+    if (!run.ended) return fault("stop count", "the game with the toggle " + setting + " did not end");
+    runs.push(run);
+  }
+  await page.eval(`localStorage.removeItem("onlyHappening")`);
+  const [off, on] = runs;
+  note("priority stops, " + deck + " seed " + seed + ": " + off.stops + " with the toggle off (" + off.result + "), " + on.stops + " with it on (" + on.result + ")");
+  if (off.result !== on.result) note("stop count: the two games ended differently, so the counts are not of one game");
+  if (on.stops >= off.stops) fault("stop count", "the toggle did not reduce the stops: " + off.stops + " off, " + on.stops + " on");
+}
+
 // ------------------------------------------------------------------ Windows only: the start a double-click does
 async function doubleClickStart() {
   if (process.platform !== "win32") return note("not on Windows: the double-click start and its window are not checked");
@@ -466,7 +503,8 @@ try {
   if (!(await up())) throw new Error("the program did not start: " + server.text);
   browser = await launch({ headed: flag("headed") });
   page = await browser.page(URL_, fault);
-  if (ONLY !== "breaks") {
+  if (ONLY === "all" || ONLY === "stops") await stopCount(DECKS[0], SEED);
+  if (ONLY !== "breaks" && ONLY !== "stops") {
     for (let g = 0; g < GAMES; g++) {
       const deck = DECKS[g % DECKS.length], seed = SEED + g, label = "game " + deck + " seed " + seed;
       where = label;
@@ -478,7 +516,7 @@ try {
       note(label + ": " + Math.round((Date.now() - began) / 1000) + " s");
     }
   }
-  if (ONLY !== "games") await breaks(browser);
+  if (ONLY !== "games" && ONLY !== "stops") await breaks(browser);
   await quitting();
   const code = await within(server.done, 20000);
   if (code !== 0) fault("quit", "the program did not stop after Quit: " + code);

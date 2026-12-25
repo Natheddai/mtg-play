@@ -23,6 +23,10 @@ public abstract class RandomTable : IAgent
     public const int BlockPercent = 50;       // DeclareBlockers, per blocker
     public const int MenaceRetries = 5;
 
+    private int _noTaxTurn = -1;   // the turn in which an attack cost was cancelled
+    private static int TurnOf(AgentContext ctx) => ctx.Me?.View().TurnNumber ?? 0;   // no seat in a constructed test
+    private readonly HashSet<(int Turn, int Source, int Card)> _freeTried = new();
+
     /// <summary>The priority rule: the one place random-1 and random-2 differ.</summary>
     protected abstract DecisionResponse Priority(PriorityActionRequest r, AgentContext ctx);
 
@@ -62,18 +66,65 @@ public abstract class RandomTable : IAgent
             }
 
             case AttackCostRequest r:
-                // 508.1h-j: no draws, the engine's plan.
-                return new AttackCostResponse(id, p, r.Suggested);
+            {
+                // 508.1h-j: no draws; the engine's plan, with mana in place of life where sources are left.
+                var paid = AttackCosts.Answer(r);
+                if (paid is CancelResponse) _noTaxTurn = TurnOf(ctx);
+                return paid;
+            }
 
             // Play 0.5.0: the requests of PlayerApi 1.10.0-1.16.0.
             case LibraryLookRequest r:
             {
                 // 701.20e. Draws: NextInt for how many to take, Subset of the eligible; then, when allowed, one
                 // Chance(50) per card not taken.
+                // With Groups (1.18.0) no draw for the cards: one from each group, as many as that allows.
                 int most = Math.Min(r.MaxTake, r.Eligible.Length);
-                var take = rng.Subset(r.Eligible, rng.NextInt(most + 1)).ToImmutableArray();
+                var take = r.Groups is { } groups ? CastRequests.FromGroups(groups, r.MaxTake)
+                    : rng.Subset(r.Eligible, rng.NextInt(most + 1)).ToImmutableArray();
                 var yard = r.MayGraveyard ? r.Cards.Where(c => !take.Contains(c) && rng.Chance(50)).ToImmutableArray() : ImmutableArray<int>.Empty;
                 return new LibraryLookResponse(id, p, take, yard);
+            }
+
+            // Play 0.6.0: the requests of PlayerApi 1.17.0-1.22.0.
+            case ChooseModesRequest r:
+            {
+                // 700.2. Draws: one NextInt for how many modes, then Subset of the legal ones.
+                var legal = CastRequests.LegalModes(r);
+                int low = Math.Min(r.Least, legal.Count), high = Math.Min(r.Most, legal.Count);
+                return new ChooseModesResponse(id, p, rng.Subset(legal.ToImmutableArray(), low + rng.NextInt(high - low + 1)).ToImmutableArray());
+            }
+
+            case GiftRequest r:
+            {
+                // 702.174. Draws: one NextInt over the opponents and "no gift".
+                int k = rng.NextInt(r.Opponents.Length + 1);
+                return new GiftResponse(id, p, k < r.Opponents.Length ? r.Opponents[k] : null);
+            }
+
+            case ChooseXRequest r:
+                // 107.3a. Draws: one NextInt from Least to Most.
+                return new ChooseXResponse(id, p, r.Least + rng.NextInt(r.Most - r.Least + 1));
+
+            case ChooseManaMixRequest r:
+            {
+                // 106.1. Draws: one NextInt over the colours for each mana.
+                var counts = new int[r.Colors.Length];
+                for (int k = 0; k < r.Amount; k++) counts[rng.NextInt(r.Colors.Length)]++;
+                return new ChooseManaMixResponse(id, p, r.Colors.Select((c, i) => new ManaAmount(c, counts[i])).Where(m => m.Count > 0).ToImmutableArray());
+            }
+
+            case FreeCastRequest r:
+            {
+                // Draws: one NextInt over the cards not yet tried and "nothing". A cancel asks again (§4q), so each
+                // card is tried once a turn for one source.
+                int turn = TurnOf(ctx);
+                var open = Enumerable.Range(0, r.Options.Length)
+                    .Where(i => !_freeTried.Contains((turn, r.SourceObjectId, r.Options[i].CardObjectId))).ToList();
+                int k = rng.NextInt(open.Count + 1);
+                if (k == open.Count) return new FreeCastResponse(id, p, null);
+                _freeTried.Add((turn, r.SourceObjectId, r.Options[open[k]].CardObjectId));
+                return new FreeCastResponse(id, p, open[k]);
             }
 
             case ChooseWordRequest r:
@@ -121,7 +172,7 @@ public abstract class RandomTable : IAgent
 
             case ManaSourcesRequest r:
                 // PlayerApi 1.1.0 (CR 601.2g, 605.3a; ruling PLAY-2026-12-10-repin-0.3.34 §2): no draws, the engine's plan.
-                return new ManaSourcesResponse(id, p, r.Suggested);
+                return CastRequests.Suggested(r);
 
             case AbilityCostChoiceRequest r:
                 return new AbilityCostChoiceResponse(id, p, rng.NextInt(r.Options.Length));
@@ -158,7 +209,7 @@ public abstract class RandomTable : IAgent
                 // the number of options.
                 if (rng.Chance(KeepTargetsPercent))
                     return new ChooseCopyTargetsResponse(id, p, ImmutableArray<Target>.Empty);
-                int k = Math.Min(SeatReads.CopyTargetCount(ctx.Me.View(), r.SourceStackId), r.Options.Length);
+                int k = Math.Min(r.Count ?? SeatReads.CopyTargetCount(ctx.Me.View(), r.SourceStackId), r.Options.Length);
                 var picks = rng.Subset(r.Options, k).Select(o => new Target(o.Type, o.Id)).ToImmutableArray();
                 return new ChooseCopyTargetsResponse(id, p, picks);
             }
@@ -197,7 +248,9 @@ public abstract class RandomTable : IAgent
                     int who = a.CanAttackPlayerIndices[rng.NextInt(a.CanAttackPlayerIndices.Length)];
                     list.Add(new AttackAssignment(a.CreatureId, who));
                 }
-                return new DeclareAttackersResponse(id, p, AttackCosts.Affordable(r, list.ToImmutable(), ctx.Me));
+                var attacks = list.ToImmutable();
+                if (_noTaxTurn == TurnOf(ctx)) attacks = AttackCosts.Free(r, attacks);
+                return new DeclareAttackersResponse(id, p, AttackCosts.Affordable(r, attacks, ctx.Me));
             }
 
             case DeclareBlockersRequest r:
@@ -361,7 +414,7 @@ public sealed class RandomAgent : RandomTable
 {
     public const string AgentName = "random-1";
     public override string Name => AgentName;
-    public override string Version => "1.4.0";
+    public override string Version => "1.5.0";
 
     protected override DecisionResponse Priority(PriorityActionRequest r, AgentContext ctx)
     {

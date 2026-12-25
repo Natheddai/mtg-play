@@ -14,6 +14,7 @@ let gone = false;          // Quit was pressed
 let note = null;            // a message from the page itself (a stopped mana plan, a page error)
 let busy = false;
 let autoPass = localStorage.getItem("autoPass") !== "off";  // pass for the user when the engine offers nothing to do
+let onlyHappening = localStorage.getItem("onlyHappening") === "on";  // pass unless something is happening (the server's quiet)
 let chosenDeck = null, chosenSeed = 0;
 
 function fresh(requestId) { return { requestId, picks: [], pairs: [], armed: null }; }
@@ -45,15 +46,19 @@ async function load(onlyIfChanged) {
   render();
   maybeAutoPass();
 }
-// Auto-pass: when the engine offers only Pass, mana abilities, or things it marks unpayable (the server's nothingToDo).
+// Auto-pass: when the engine offers only Pass, mana abilities, or things it marks unpayable (the server's nothingToDo);
+// with "Only stop when something is happening" also when the server calls the moment quiet. It only ever passes.
+function passesForYou(p) {
+  return !!p && p.kind === "PriorityActionRequest" && ((autoPass && p.nothingToDo) || (onlyHappening && p.quiet && !note));
+}
 function maybeAutoPass() {
   const p = prompt_();
-  if (!autoPass || !p || p.kind !== "PriorityActionRequest" || !p.nothingToDo || (S.game && (S.game.end || S.game.lastRejection))) return;
+  if (!passesForYou(p) || (S.game && (S.game.end || S.game.lastRejection))) return;
   const pass = p.options.find(o => o.action === "Pass");
   if (!pass) return;
   setTimeout(() => {
     const q = prompt_();
-    if (autoPass && !busy && q && q.requestId === p.requestId) answer([pass.i]);
+    if (passesForYou(q) && !busy && q.requestId === p.requestId) answer([pass.i]);
   }, 150);
 }
 async function post(path, body) {
@@ -88,9 +93,6 @@ async function showMissing() {
   const res = await (await fetch("/api/missing", { cache: "no-store" })).json();
   const over = el("div", { class: "over", on: { click: e => { if (e.target === over) over.remove(); } } },
     el("div", { class: "box wide" }, el("h2", {}, "Cards that don't work yet"),
-      el("p", { class: "known" }, el("strong", {}, "Known fault: Norn’s Annex (Frodo deck) can crash the game. "),
-        "If a very large group of creatures (roughly 20 or more) attacks the player who has it, whether you or a computer player is attacking, " +
-        "the game runs out of memory and stops. Report a bug still saves the seed and the game log."),
       el("p", {}, "Each of the cards below plays as a basic land for now."),
       el("div", { class: "listbox missing" }, res.decks.map(d => el("section", {},
         el("h4", {}, (DECK_TITLES[d.deck] || d.deck) + ": " + d.cards.length + " of " + d.lines + " card names"),
@@ -617,10 +619,14 @@ function promptBar(p) {
       hint = n ? "Glowing cards can be played or used. Dim ones are offered but you may lack the mana." : "Nothing to play right now.";
       const pass = p.options.find(o => o.action === "Pass");
       if (p.nothingToDo && autoPass) hint = "Nothing you can do: passing for you.";
+      else if (passesForYou(p)) hint = "Nothing is happening: passing for you.";
       btns = pass ? [btn(passLabel(), () => answer([pass.i]), "primary")] : [];
       btns.push(el("label", { class: "autopass" }, el("input", { type: "checkbox", checked: autoPass, on: { change: e => {
         autoPass = e.target.checked; localStorage.setItem("autoPass", autoPass ? "on" : "off"); render(); maybeAutoPass(); } } }),
         " Auto-pass when I can’t do anything"));
+      btns.push(el("label", { class: "autopass" }, el("input", { type: "checkbox", class: "onlyhappening", checked: onlyHappening, on: { change: e => {
+        onlyHappening = e.target.checked; localStorage.setItem("onlyHappening", onlyHappening ? "on" : "off"); render(); maybeAutoPass(); } } }),
+        " Only stop when something is happening"));
       break;
     }
     case "TargetSelectionRequest":
@@ -663,7 +669,11 @@ function promptBar(p) {
       ask = p.sentence || "Look at the top of your library";
       // picks: cards taken into hand; pairs: cards sent to the graveyard.
       const inYard = i => sel.pairs.some(q => q[0] === i);
-      hint = "Top of your library first. " + (p.eligible.length ? "You may take up to " + p.maxTake + " into your hand." : "There is nothing here you can take.") +
+      const places = p.destinations || [];
+      const into = places.length ? "" : " into your hand";
+      hint = "Top of your library first. " + (!p.eligible.length ? "There is nothing here you can take."
+        : p.least > 0 ? "Take " + (p.least === p.maxTake ? p.least : "at least " + p.least + " and at most " + p.maxTake) + into + "."
+        : "You may take up to " + p.maxTake + into + ".") +
         " The others stay in your library. Press Done when ready.";
       btns = p.options.map(o => {
         const taken = sel.picks.includes(o.i), canTake = p.eligible.includes(o.i);
@@ -683,9 +693,42 @@ function promptBar(p) {
         return el("span", { class: "scry" }, cardBtn(o.def, optionText(p, o), () => showCard(o.def)),
           canTake && p.maxTake > 0 ? btn("Take", take, taken ? "picked" : "") : null,
           p.mayGraveyard ? btn("Graveyard", yard, inYard(o.i) ? "picked" : "") : null);
-      }).concat([btn("Done" + (sel.picks.length ? " (take " + sel.picks.length + ")" : ""), () => answer(sel.picks.slice(), sel.pairs.slice()), "primary")]);
+      });
+      // "hand", or "hand" and "battlefield": one place for all the cards taken, named by an index past the cards.
+      const done = (label, extra) => {
+        const b = btn(label + (sel.picks.length ? " (" + sel.picks.length + ")" : ""),
+          () => answer(sel.picks.concat(extra), sel.pairs.slice()), "primary");
+        b.disabled = sel.picks.length < (p.least || 0);
+        return b;
+      };
+      if (places.length && sel.picks.length)
+        btns = btns.concat(places.map((d, k) => done(d === "battlefield" ? "Done: onto the battlefield" : "Done: into your hand", [p.options.length + k])));
+      else btns = btns.concat([done("Done", [])]);
       break;
     }
+    case "ChooseModesRequest":
+      ask = "Choose " + (p.min === p.max ? p.min : p.min + " to " + p.max) + " mode" + (p.max === 1 ? "" : "s");
+      btns = [confirmBtn(p, "Confirm")].concat(listButtons(p)); break;
+    case "GiftRequest":
+      ask = "Promise a gift? (the opponent you name draws a card)"; btns = p.options.map(o => btn(o.label, () => answer([o.i]))); break;
+    case "ChooseXRequest":
+      ask = p.pays ? "Pay how much for " + objName(p.pays.oid) + "?" : p.sentence || "Choose X"; btns = p.options.map(o => btn(o.label, () => answer([o.i]))); break;
+    case "ChooseManaMixRequest": {
+      // 106.1: one click for each mana; the answer is sent when the amount is reached.
+      ask = "Choose " + p.amount + " mana in any combination of colours";
+      const had = i => sel.picks.filter(x => x === i).length;
+      hint = sel.picks.length + " of " + p.amount + " chosen.";
+      btns = p.options.map(o => btn(o.label + (had(o.i) ? " (" + had(o.i) + ")" : ""), () => {
+        sel.picks.push(o.i);
+        if (sel.picks.length === p.amount) return answer([], p.options.filter(c => had(c.i)).map(c => [c.i, had(c.i)]));
+        render();
+      }));
+      if (sel.picks.length) btns.push(btn("Start over", () => { sel.picks.length = 0; render(); }));
+      break;
+    }
+    case "FreeCastRequest":
+      ask = "Cast one of these without paying its mana cost?";
+      btns = p.options.map(o => cardBtn(o.def, o.def ? nameOf(o.def) : o.label, () => answer([o.i]))); break;
     case "ChooseWordRequest": {
       ask = p.sentence || (p.wordKind === "color" ? "Choose a colour" : "Choose a creature type");
       if (p.wordKind === "color") { btns = p.options.map(o => btn(cap(o.label), () => answer([o.i]))); break; }
@@ -774,7 +817,9 @@ function promptBar(p) {
       ask = { TriggerOrderRequest: "Put your triggers on the stack in an order", ReplacementOrderRequest: "Choose the order of the replacement effects",
         OrderBlockersRequest: "Order the blockers of " + (p.attacker ? objName(p.attacker.oid) : "the attacker"),
         ArrangeLibraryTopRequest: "Arrange the top of your library", AssignFoundCardsRequest: "Assign the cards you found" }[p.kind];
-      hint = (p.description ? p.description + " " : "") + (p.slots ? "Slots, in order: " + p.slots.join(", ") + ". " : "") + "Click them in the order you want, or keep the order shown.";
+      // The engine's text, without its rule numbers.
+      hint = (p.description ? p.description.replace(/\s*\([^()]*\d{3}\.\d+[a-z]?[^()]*\)/g, "") + " " : "")
+        + (p.kind === "TriggerOrderRequest" ? "The first one you click resolves last. " : p.kind === "ReplacementOrderRequest" ? "The first one you click applies first. " : "") + (p.slots ? "Slots, in order: " + p.slots.join(", ") + ". " : "") + "Click them in the order you want, or keep the order shown.";
       btns = orderButtons(p); break;
     default:
       ask = "The engine asks “" + p.kind + "”, which this page cannot answer yet.";
@@ -848,11 +893,17 @@ function orderButtons(p) {
   const out = [];
   for (const o of p.options) {
     const at = sel.picks.indexOf(o.i);
-    out.push(cardBtn(o.def, (at >= 0 ? (at + 1) + ". " : "") + optionText(p, o), () => {
+    const pickIt = () => {
       if (at >= 0) sel.picks.splice(at, 1); else sel.picks.push(o.i);
       if (sel.picks.length === p.options.length) return answer(sel.picks.slice());
       render();
-    }, at >= 0 ? "picked" : ""));
+    };
+    const place = at >= 0 ? (at + 1) + ". " : "";
+    if (o.text === undefined) out.push(cardBtn(o.def, place + optionText(p, o), pickIt, at >= 0 ? "picked" : ""));
+    // Rows are numbered as listed, so two that read the same can still be told apart.
+    else out.push(el("button", { class: "btn orderrow" + (at >= 0 ? " picked" : ""), on: { click: pickIt } },
+      el("strong", {}, place + o.label + " (" + (o.i + 1) + ")"), el("span", { class: "abtext" }, o.text),
+      o.cause ? el("span", { class: "lognote" }, "Because: " + o.cause) : null));
   }
   out.push(el("button", { class: "btn primary", on: { click: () => answer(p.options.map(o => o.i)) } }, "Keep this order"));
   return out;
