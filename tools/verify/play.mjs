@@ -415,7 +415,7 @@ async function breaks(browser) {
       await page.click(button(".over button", "New game"), "New game");
       if (!(await page.eval(LOOK)).start) fault("new game", "New game did not show the start page");
       await page.reload();
-      if (!(await page.eval(LOOK)).start) note("after New game a reload shows the finished game again");
+      if (!(await page.eval(LOOK)).start) fault("new game", "after New game a reload shows the finished game again");
     }
   }
 

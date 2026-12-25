@@ -103,6 +103,8 @@ public sealed class UiServer : IAsyncDisposable
         app.MapGet("/app.js", () => Asset("app.js", "text/javascript; charset=utf-8"));
         app.MapGet("/api/state", () => Json(State()));
         app.MapPost("/api/new", async (HttpRequest rq) => Json(NewGame(await ReadBody(rq))));
+        // "New game" on the end screen: the finished game is forgotten, so a reload shows the start page (O-27).
+        app.MapPost("/api/leave", () => Json(Leave()));
         app.MapPost("/api/answer", async (HttpRequest rq) => Json(AnswerReq(await ReadBody(rq))));
         app.MapPost("/api/concede", () => Json(Concede()));
         app.MapPost("/api/report", () => Json(Report()));
@@ -244,6 +246,18 @@ public sealed class UiServer : IAsyncDisposable
             _answers.Clear();
             _problem = null;
             return Guard(Advance);
+        }
+    }
+
+    private string Leave()
+    {
+        lock (_lock)
+        {
+            if (_game == null) return Ok();
+            if (_game.EndedBy == null && _problem == null) return Error("the game is still in progress");
+            _game = null;
+            _log = null;
+            return Ok();
         }
     }
 

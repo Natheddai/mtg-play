@@ -965,6 +965,13 @@ function showCard(def, extra) {
   over.querySelector(".btn").focus();
 }
 
+async function newAfterEnd() {
+  const seed = Number(S.game.seed) + 1, deck = S.game.deck;
+  await post("/api/leave");
+  chosenSeed = seed; chosenDeck = deck; sel = fresh(-1); note = null;
+  await load();
+}
+
 function endOverlay() {
   const v = view(), e = S.game.end, st = v.status;
   const won = st.winner === v.you.seat;
@@ -977,7 +984,7 @@ function endOverlay() {
     el("p", {}, "Replay check: ", el("b", {}, e.replayOk ? "the game replays exactly from its log" : "FAILED" + (e.replayDifference ? " (" + e.replayDifference + ")" : ""))),
     el("p", {}, "Seed ", el("b", {}, S.game.seed), ", your rejected clicks: ", el("b", {}, S.game.rejections)),
     el("p", {}, e.recordError ? "The record could not be written: " + e.recordError : e.recordsPath ? "Saved to " + e.recordsPath : ""),
-    el("p", {}, el("button", { class: "btn primary", on: { click: () => { chosenSeed = Number(S.game.seed) + 1; chosenDeck = S.game.deck; S.game = null; render(); } } }, "New game"), " ",
+    el("p", {}, el("button", { class: "btn primary", on: { click: newAfterEnd } }, "New game"), " ",
       el("button", { class: "btn", on: { click: reportBug } }, "Report a bug"))));
 }
 
