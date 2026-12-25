@@ -99,6 +99,7 @@ public static partial class Program
         VerifyFixTests();
         RepinNewRequestTests();
         QuietStopTests();
+        WindowTests();
 
         Console.WriteLine($"RESULT: {_pass} passed, {_fail} failed");
         return _fail == 0 ? 0 : 1;

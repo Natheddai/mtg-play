@@ -12,18 +12,21 @@ does not start or stop.
 
 ## On real Windows (the proof)
 GitHub's `windows-latest` runner, workflow `verify-windows`: it builds the self-contained zip, unpacks it into a folder
-with a space in its name, hides the runner's .NET, starts the program from Explorer, then plays and breaks it.
+whose path has a space, hides the runner's .NET, starts the program from Explorer, then plays and breaks it.
 
 - A pull request that touches the page, the server, the runner, the engine, the decks or the script runs it by itself.
 - By hand: `gh api -X POST repos/Natheddai/mtg-play/actions/workflows/verify-windows.yml/dispatches -f ref=<branch> -f 'inputs[games]=4' -f 'inputs[seed]=0'`
-- A clean run uploads the build it tested as `mtg-play-windows`: that artifact is the one to hand out.
-- Results: the job log ends `RESULT <n> fault(s)`; the artifact `verify-windows` holds `report.md` and screenshots.
+- Three jobs run side by side: `play (games)` (the full games), `play (rest)` (starts, stops, breaks, quitting) and
+  `versions` (`tools/verify/versions.mjs`: this build opened over 0.5.0 to 0.7.0, and the program after its window closes).
+- A clean `play (games)` uploads the build it played as `mtg-play-<version>-windows`: that artifact is the one to hand out.
+- Results: the job log ends `RESULT <n> fault(s)`; the artifacts `verify-windows-*` hold `report.md` and screenshots.
   Where artifact downloads are blocked, the job log has the whole report.
 
 ## Here (quick, while fixing)
 ```bash
 dotnet publish src/MtgPlay.Ui -c Release -o out/local && cp -r decks out/local/decks
-node tools/verify/play.mjs --app out/local/MtgPlay.Ui.dll --games 4        # --only games | breaks, --seed N, --headed
+node tools/verify/play.mjs --app out/local/MtgPlay.Ui.dll --games 4        # --only games | breaks | stops | rest, --seed N, --headed
+xvfb-run -a node tools/verify/versions.mjs --app out/local/MtgPlay.Ui.dll --old <a released build's MtgPlay.Ui.dll>
 ```
 A full game takes about 4 minutes, the break tries about 8.
 

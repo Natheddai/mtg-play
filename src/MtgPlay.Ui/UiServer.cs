@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using MtgEngine;
 
@@ -31,6 +32,8 @@ public sealed record UiOptions
     public Func<Runner.Session, string?>? DebugLogLine { get; init; }
     /// <summary>Test only: switches one request check off (the ablations of the cross-site tests). Never set by the program.</summary>
     public RequestCheck SkipCheck { get; init; } = RequestCheck.None;
+    /// <summary>Stop the program this many seconds after the last window closed (<see cref="Presence"/>). 0 = never.</summary>
+    public int StopAfterSeconds { get; init; }
 }
 
 /// <summary>The three request checks (ruling PLAY-2026-12-12-ui-slice2 §1, UI-1 review finding 1).</summary>
@@ -104,6 +107,8 @@ public sealed class UiServer : IAsyncDisposable
         app.MapPost("/api/concede", () => Json(Concede()));
         app.MapPost("/api/report", () => Json(Report()));
         app.MapGet("/api/missing", () => Json(Missing()));
+        // Held open by each window for as long as it shows the page.
+        app.MapGet("/api/presence", (HttpContext ctx) => Hold(ctx, app.Lifetime.ApplicationStopping));
         // UI-3: the Quit button. The answer goes out first, then the program stops.
         app.MapPost("/api/quit", (HttpContext ctx) =>
         {
@@ -115,6 +120,40 @@ public sealed class UiServer : IAsyncDisposable
         _app = app;
         Addresses = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.ToList();
         _port = new Uri(Addresses[0]).Port;
+        if (_o.StopAfterSeconds > 0) _ = StopWhenNoWindow(app.Lifetime);
+    }
+
+    private readonly Presence _presence = new();
+
+    private async Task Hold(HttpContext ctx, CancellationToken stopping)
+    {
+        using var end = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, stopping);
+        ctx.Response.ContentType = "text/event-stream";
+        ctx.Response.Headers.CacheControl = "no-store";
+        _presence.Opened();
+        try
+        {
+            await ctx.Response.WriteAsync("retry: 1000\n\n", end.Token);
+            while (true)
+            {
+                await ctx.Response.Body.FlushAsync(end.Token);
+                await Task.Delay(TimeSpan.FromSeconds(5), end.Token);
+                await ctx.Response.WriteAsync(":\n\n", end.Token);
+            }
+        }
+        catch (Exception e) when (e is OperationCanceledException or IOException) { }
+        finally { _presence.Closed(); }
+    }
+
+    private async Task StopWhenNoWindow(IHostApplicationLifetime lifetime)
+    {
+        using var second = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await second.WaitForNextTickAsync(lifetime.ApplicationStopping))
+                if (_presence.Tick(_o.StopAfterSeconds)) { lifetime.StopApplication(); return; }
+        }
+        catch (OperationCanceledException) { }
     }
 
     private int _port = -1;

@@ -246,7 +246,7 @@ public static partial class Program
         Assert(P6Prompt(discard, b.View()).GetProperty("reason").GetString() == "Thrill of Possibility", "reason");
 
         using var ui = new UiServerHandle(s => s);
-        Assert(MtgPlay.Ui.Program.IsRunningGame(ui.Url).GetAwaiter().GetResult(), "the running game is recognised");
+        Assert(MtgPlay.Ui.OtherCopy.At(ui.Url).GetAwaiter().GetResult()?.Version == PlayVersion.Current, "the running game is recognised");
         using var http = new HttpClient();
         var quit = http.PostAsync(ui.Url + "/api/quit", new StringContent("{}", Encoding.UTF8, "application/json")).GetAwaiter().GetResult();
         Assert(quit.IsSuccessStatusCode, "quit answered");

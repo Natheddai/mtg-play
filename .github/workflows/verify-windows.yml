@@ -11,8 +11,14 @@ on:
 permissions:
   contents: read
 
+# Three jobs side by side, so the whole check ends within 40 minutes (O-30): the full games; everything else
+# play.mjs does; and a new version opened over the released ones, with the closed window.
 jobs:
-  verify:
+  play:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [games, rest]
     runs-on: windows-latest
     timeout-minutes: 120
     defaults:
@@ -35,11 +41,16 @@ jobs:
             '1. Unzip this whole folder (right-click the zip, Extract All).' \
             '2. Double-click MtgPlay.Ui.exe. Nothing needs installing. The game opens in its own window.' \
             '   If Windows says it protected your PC: More info, then Run anyway.' \
-            '3. To stop, press Quit on the page (closing the window alone leaves it running).' \
+            '3. To stop, press Quit on the page. If you only close the window, the game stops by itself a few minutes later.' \
             '4. Something wrong? Press Report a bug, then send the file from the bug-reports folder next to the game.' \
-            '"Cards not working yet" at the top lists the deck cards that play as basic lands for now, and the known faults.' \
+            '"Known problems" lists what goes wrong and the deck cards that play as basic lands for now.' \
             > "out/ui/READ ME.txt"
-          powershell -NoProfile -Command "Compress-Archive -Path out/ui/* -DestinationPath out/game.zip; Expand-Archive out/game.zip -DestinationPath \"\$env:RUNNER_TEMP\\My Games\\MTG play\""
+          # The folder and the download carry the version, so two of them can never be taken for one another.
+          version="$(grep -oP 'Current = "\K[0-9.]+' src/MtgPlay/Agents.cs)"
+          test -n "$version"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          mkdir -p out/pkg && cp -r out/ui "out/pkg/mtg-play-$version"
+          powershell -NoProfile -Command "Compress-Archive -Path out/pkg/mtg-play-$version -DestinationPath out/mtg-play-$version.zip; Expand-Archive out/mtg-play-$version.zip -DestinationPath \"\$env:RUNNER_TEMP\\My Games\""
       - name: hide every installed .NET, so the program has only what the zip holds
         shell: powershell
         run: |
@@ -61,19 +72,65 @@ jobs:
           SEED: ${{ github.event.inputs.seed || '0' }}
           DOTNET_ROOT: C:\nonexistent
         run: |
-          app="$(cygpath -u "$RUNNER_TEMP")/My Games/MTG play/MtgPlay.Ui.exe"
-          node tools/verify/play.mjs --app "$(cygpath -m "$app")" --games "$GAMES" --seed "$SEED" --headed --out out/verify
+          app="$(cygpath -u "$RUNNER_TEMP")/My Games/mtg-play-$VERSION/MtgPlay.Ui.exe"
+          node tools/verify/play.mjs --app "$(cygpath -m "$app")" --games "$GAMES" --seed "$SEED" --only ${{ matrix.part }} --headed --out out/verify
       - name: the report
         if: always()
         run: cat out/verify/report.md
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: verify-windows
+          name: verify-windows-${{ matrix.part }}
           path: out/verify/
-      # The build to hand out: the very files the run above was zipped from, and only when it found no fault.
+      # The build to hand out: the very files the games above were played from, and only when they found no fault.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: matrix.part == 'games'
         with:
-          name: mtg-play-windows
-          path: out/ui/
+          name: mtg-play-${{ env.VERSION }}-windows
+          path: out/pkg/
           retention-days: 90
+
+  # A new version opened while a released one is still running (0.5.0 to 0.7.0, each built from its own commit), and
+  # the program after its window is closed.
+  versions:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: 10.0.x
+      - name: publish this build and the released ones
+        run: |
+          printf '%s' '<?xml version="1.0" encoding="utf-8"?><configuration><packageSources><clear /><add key="nuget.org" value="https://api.nuget.org/v3/index.json" /></packageSources></configuration>' > "$RUNNER_TEMP/nuget-publish.config"
+          config="$(cygpath -w "$RUNNER_TEMP/nuget-publish.config")"
+          publish() {   # publish <source folder> <output folder>
+            (cd "$1" && dotnet publish src/MtgPlay.Ui -c Release -r win-x64 --self-contained -o "$2" \
+              -p:RestoreConfigFile="$config" -p:UseAppHost=true -p:PublishSingleFile=true \
+              -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -p:DebugSymbols=false -p:IsTransformWebConfigDisabled=true)
+            cp -r "$1/decks" "$2/decks"
+          }
+          out="$(cygpath -m "$RUNNER_TEMP")/versions"
+          publish . "$out/new"
+          for release in 0.5.0:dc7f4d7 0.6.0:cb52f4f 0.7.0:f078d3c; do
+            git worktree add --detach "$RUNNER_TEMP/src-${release%:*}" "${release#*:}"
+            publish "$(cygpath -u "$RUNNER_TEMP")/src-${release%:*}" "$out/${release%:*}"
+          done
+      - name: open the new version over each old one, then close its window
+        run: |
+          out="$(cygpath -m "$RUNNER_TEMP")/versions"
+          node tools/verify/versions.mjs --app "$out/new/MtgPlay.Ui.exe" \
+            --old "$out/0.5.0/MtgPlay.Ui.exe,$out/0.6.0/MtgPlay.Ui.exe,$out/0.7.0/MtgPlay.Ui.exe" --out out/versions
+      - name: the report
+        if: always()
+        run: cat out/versions/report.md
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: verify-windows-versions
+          path: out/versions/

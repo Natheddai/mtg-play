@@ -73,7 +73,8 @@ class Page {
       this.faults("page script error", p.exceptionDetails.exception?.description || p.exceptionDetails.text);
     else if (method === "Runtime.consoleAPICalled" && p.type === "error")
       this.faults("console error", p.args.map(a => a.value ?? a.description).join(" "));
-    else if (method === "Network.requestWillBeSent") this.pending.add(p.requestId);
+    // The presence stream is open for as long as the page is; it is not something to wait for.
+    else if (method === "Network.requestWillBeSent") { if (!p.request.url.endsWith("/api/presence")) this.pending.add(p.requestId); }
     else if (method === "Network.loadingFinished" || method === "Network.loadingFailed") this.pending.delete(p.requestId);
     else if (method === "Network.responseReceived" && p.response.status >= 400 && !p.response.url.endsWith("favicon.ico"))
       this.faults("server error", p.response.status + " " + new URL(p.response.url).pathname);

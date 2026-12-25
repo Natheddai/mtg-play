@@ -40,7 +40,10 @@ async function load(onlyIfChanged) {
   if (onlyIfChanged && (text === shown || busy)) return;   // nothing new: leave the page, and an open menu, alone
   if (onlyIfChanged) hideMenu();
   shown = text;
+  const before = S && S.play;
   S = JSON.parse(text);
+  // Another version took over the address while this window stayed open: load its page.
+  if (before && S.play !== before) return location.reload();
   const p = prompt_();
   if (!p || p.requestId !== sel.requestId) sel = fresh(p ? p.requestId : -1);
   render();
@@ -1029,5 +1032,8 @@ async function start() {
 
 // A second window on the same game catches up when you come back to it.
 window.addEventListener("focus", () => { if (!busy && S && S.game && !S.game.end) load(true); });
+
+// Held open while this window shows the game: the program stops a few minutes after the last window closed.
+const presence = new EventSource("/api/presence");
 
 load();
