@@ -15,10 +15,10 @@ namespace MtgPlay.Tests;
 /// </summary>
 public static partial class Program
 {
-    /// <summary>SHA-256 of profiles/default.json as committed for default@1.4.0 (1.4.0: rows for Haven of the Spirit Dragon, Ossification, Return to Nature and Tyvar's Stand; 1.3.0: three protect, two removal rows) (test 22; 1.0.1 added the two Metzali rows,
+    /// <summary>SHA-256 of profiles/default.json as committed for default@1.4.1 (1.4.1: Cori Mountain Monastery's ability "never", Winds of Abandon "removal"; 1.4.0: rows for Haven of the Spirit Dragon, Ossification, Return to Nature and Tyvar's Stand; 1.3.0: three protect, two removal rows) (test 22; 1.0.1 added the two Metzali rows,
     /// decks cfe9a2f; 1.1.0 changed only the version, for bot v1.1's rules R1 and R2; 1.2.0 added rows for Cloudshift and
     /// Rile).</summary>
-    public const string DefaultProfileSha256 = "74a4388ec50074b3ebe2a22dcda139049977f226709885b03e5c86fe70b3b1d4";
+    public const string DefaultProfileSha256 = "377f55f6afc343a0e277a580f026edbf4d4577371815c93114d8b1967191c0dd";
     private const int BotGamesPerSeat = 6;
 
     private static void BotV1Tests()
@@ -1071,7 +1071,7 @@ public static partial class Program
     {
         var path = Path.Combine(Root, BotProfile.DefaultPath);
         var p = BotProfile.Load(path);
-        Assert(p.Id == "default@1.4.0", p.Id);
+        Assert(p.Id == "default@1.4.1", p.Id);
         Assert(p.Sha256 == DefaultProfileSha256, $"profiles/default.json sha256 {p.Sha256}, pinned {DefaultProfileSha256}");
         var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
         foreach (var key in p.Roles.Keys)

@@ -1,6 +1,6 @@
 {
   "name": "default",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "mulligan": {
     "keep7MinLands": 2, "keep7MaxLands": 6, "keep7MinSpells": 1,
     "keep6MinLands": 2, "keep6MaxLands": 5,
@@ -39,6 +39,7 @@
     "commander_s_sphere#0": "never",
     "commander_s_sphere#1": "never",
     "component_pouch#1": "draw",
+    "cori_mountain_monastery#0": "never",
     "cultivate": "ramp",
     "dawn_of_hope#0": "draw",
     "desert#0": "never",
@@ -105,6 +106,7 @@
     "thorin_mountain_king#trigger": "protect",
     "tyvar_s_stand": "protect",
     "warstorm_surge#trigger": "removal",
+    "winds_of_abandon": "removal",
     "withstand_death": "protect",
     "wrathful_red_dragon#trigger": "removal",
     "wrench#0": "never",

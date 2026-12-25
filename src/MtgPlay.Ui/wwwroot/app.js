@@ -88,6 +88,15 @@ async function reportBug() {
     : res.error);
 }
 
+// Faults still open that hit a deck card (typed by hand: update at each re-pin).
+const KNOWN_FAULTS = [
+  "A very long game with a large board can slow to a crawl.",
+  "Crucible of the Spirit Dragon and Haven of the Spirit Dragon: a Dragon that only their mana can pay for is not offered until that mana is made. Use the land first, then cast.",
+  "Mask of Memory: if the creature wearing it changes controller, the card draw follows the creature's controller, not the Mask's.",
+  "A search that finds nothing writes no line in the game log.",
+  "Some choices are worded badly or leave out what they are about.",
+];
+
 // The deck cards that don't work yet, from the deck files.
 async function showMissing() {
   const res = await (await fetch("/api/missing", { cache: "no-store" })).json();
@@ -98,6 +107,8 @@ async function showMissing() {
         el("h4", {}, (DECK_TITLES[d.deck] || d.deck) + ": " + d.cards.length + " of " + d.lines + " card names"),
         el("ul", { class: "list" }, d.cards.map(c => el("li", {}, el("strong", {}, c.name + (c.count > 1 ? " ×" + c.count : "")),
           el("div", { class: "lognote" }, "Missing: " + c.why))))))),
+      el("h3", {}, "Known faults"),
+      el("ul", {}, KNOWN_FAULTS.map(f => el("li", {}, f))),
       el("p", {}, el("button", { class: "btn", on: { click: () => over.remove() } }, "Close"))));
   document.body.append(over);
   over.querySelector(".btn").focus();

@@ -1,6 +1,6 @@
 {
-  "engine": "0.3.65",
-  "dsl": "0.43",
+  "engine": "0.3.69",
+  "dsl": "0.45",
   "deck": "slow_samurai",
   "commander": "Konda, Lord of Eiganjo",
   "colorIdentity": [
@@ -15,9 +15,7 @@
     {
       "name": "Banner of Kinship",
       "count": 1,
-      "status": "residue",
-      "blocker": "This artifact enters with a fellowship counter on it for each creature you control of the chosen type.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Door of Destinies",
@@ -27,9 +25,7 @@
     {
       "name": "Konda's Banner",
       "count": 1,
-      "status": "residue",
-      "blocker": "~ can be attached only to a legendary creature.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Obelisk of Urd",
@@ -111,9 +107,7 @@
     {
       "name": "Buster Sword",
       "count": 1,
-      "status": "residue",
-      "blocker": "Whenever equipped creature deals combat damage to a player, draw a card, then you may cast a spell from your hand with mana value less than or equal to that damage without paying its mana cost.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Chronicle of Victory",
@@ -285,9 +279,7 @@
     {
       "name": "Kentaro, the Smiling Cat",
       "count": 1,
-      "status": "residue",
-      "blocker": "You may pay {X} rather than pay the mana cost for Samurai spells you cast, where X is that spell's mana value.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Orcrist, Goblin-cleaver",
@@ -382,9 +374,7 @@
     {
       "name": "Winds of Abandon",
       "count": 1,
-      "status": "residue",
-      "blocker": "Exile target creature you don't control.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Blade of Selves",
@@ -433,6 +423,85 @@
           "kind": "keyword",
           "keyword": "bushido",
           "n": 5
+        }
+      ]
+    },
+    {
+      "id": "banner_of_kinship",
+      "oracleId": "8c220dbd-6572-4715-aae6-dd09a4252d68",
+      "name": "Banner of Kinship",
+      "manaCost": "{5}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "As this artifact enters, choose a creature type. This artifact enters with a fellowship counter on it for each creature you control of the chosen type.\nCreatures you control of the chosen type get +1/+1 for each fellowship counter on this artifact.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "choose",
+            "choose": "creatureType"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "enterWithCounters",
+            "kind": "fellowship",
+            "amount": {
+              "kind": "count",
+              "of": {
+                "of": "permanent",
+                "controller": "you",
+                "types": [
+                  "Creature"
+                ],
+                "subtypes": [
+                  {
+                    "chosen": "creatureType"
+                  }
+                ]
+              }
+            }
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "controller": "you",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              {
+                "chosen": "creatureType"
+              }
+            ]
+          },
+          "duration": "indefinite",
+          "power": {
+            "kind": "countersOn",
+            "counter": "fellowship",
+            "of": "source"
+          },
+          "toughness": {
+            "kind": "countersOn",
+            "counter": "fellowship",
+            "of": "source"
+          }
         }
       ]
     },
@@ -510,6 +579,73 @@
             "counter": "charge",
             "of": "source"
           }
+        }
+      ]
+    },
+    {
+      "id": "konda_s_banner",
+      "oracleId": "a355908b-4359-4bfe-9bc4-ccf721ab3a13",
+      "name": "Konda's Banner",
+      "manaCost": "{2}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Konda's Banner can be attached only to a legendary creature.\nCreatures that share a color with equipped creature get +1/+1.\nCreatures that share a creature type with equipped creature get +1/+1.\nEquip {2}",
+      "attachOnlyTo": {
+        "of": "permanent",
+        "types": [
+          "Creature"
+        ],
+        "supertypes": [
+          "Legendary"
+        ]
+      },
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "types": [
+              "Creature"
+            ],
+            "sharesWithHost": "color"
+          },
+          "power": 1,
+          "toughness": 1,
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "types": [
+              "Creature"
+            ],
+            "sharesWithHost": "creatureType"
+          },
+          "power": 1,
+          "toughness": 1,
+          "duration": "indefinite"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ]
         }
       ]
     },
@@ -1111,6 +1247,79 @@
             "keyword": "bushido",
             "of": "affected"
           }
+        }
+      ]
+    },
+    {
+      "id": "buster_sword",
+      "oracleId": "5e060d58-4d6e-425c-b7d4-727669fcce5b",
+      "name": "Buster Sword",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +3/+2.\nWhenever equipped creature deals combat damage to a player, draw a card, then you may cast a spell from your hand with mana value less than or equal to that damage without paying its mana cost.\nEquip {2}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 3,
+          "toughness": 2
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "dealsDamage",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            },
+            "combat": true,
+            "recipient": {
+              "of": "player"
+            }
+          },
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            },
+            {
+              "node": "castFree",
+              "from": "hand",
+              "optional": true,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "manaValue": {
+                "kind": "eventAmount"
+              },
+              "compare": "<="
+            }
+          ]
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ]
         }
       ]
     },
@@ -3112,6 +3321,47 @@
       ]
     },
     {
+      "id": "kentaro_the_smiling_cat",
+      "oracleId": "bfaf20a7-a11c-4f57-8eb6-b03b5223704d",
+      "name": "Kentaro, the Smiling Cat",
+      "manaCost": "{1}{W}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 2,
+      "toughness": 1,
+      "text": "Bushido 1 (Whenever this creature blocks or becomes blocked, it gets +1/+1 until end of turn.)\nYou may pay {X} rather than pay the mana cost for Samurai spells you cast, where X is that spell's mana value.",
+      "abilities": [
+        {
+          "kind": "keyword",
+          "keyword": "bushido",
+          "n": 1
+        },
+        {
+          "kind": "static",
+          "static": "castForManaValue",
+          "players": "you",
+          "spells": {
+            "of": "spell",
+            "subtypes": [
+              "Samurai"
+            ]
+          },
+          "duration": "whileSourceRemains"
+        }
+      ]
+    },
+    {
       "id": "orcrist_goblin_cleaver",
       "oracleId": "cc65821a-1893-4087-b461-35cf9fd26c71",
       "name": "Orcrist, Goblin-cleaver",
@@ -3711,6 +3961,52 @@
             }
           }
         ]
+      }
+    },
+    {
+      "id": "winds_of_abandon",
+      "oracleId": "499a4715-6776-461b-bee4-22ed172d455e",
+      "name": "Winds of Abandon",
+      "manaCost": "{1}{W}",
+      "types": [
+        "Sorcery"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Exile target creature you don't control. For each creature exiled this way, its controller searches their library for a basic land card. Those players put those cards onto the battlefield tapped, then shuffle.\nOverload {4}{W}{W} (You may cast this spell for its overload cost. If you do, change \"target\" in its text to \"each.\")",
+      "spell": {
+        "targets": "targetCreatureYouDontControl",
+        "effects": [
+          {
+            "node": "moveZone",
+            "destination": "exile",
+            "target": {
+              "of": "permanent",
+              "mode": "target",
+              "controller": "opponent",
+              "types": [
+                "Creature"
+              ]
+            }
+          },
+          {
+            "node": "search",
+            "library": "exiledControllers",
+            "filter": {
+              "of": "card",
+              "supertypes": [
+                "Basic"
+              ],
+              "types": [
+                "Land"
+              ]
+            },
+            "destination": "battlefieldTapped",
+            "shuffle": "after"
+          }
+        ],
+        "overload": "{4}{W}{W}"
       }
     },
     {

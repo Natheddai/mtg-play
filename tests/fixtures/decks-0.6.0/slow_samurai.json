@@ -1,0 +1,3850 @@
+{
+  "engine": "0.3.65",
+  "dsl": "0.43",
+  "deck": "slow_samurai",
+  "commander": "Konda, Lord of Eiganjo",
+  "colorIdentity": [
+    "W"
+  ],
+  "list": [
+    {
+      "name": "Konda, Lord of Eiganjo",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Banner of Kinship",
+      "count": 1,
+      "status": "residue",
+      "blocker": "This artifact enters with a fellowship counter on it for each creature you control of the chosen type.",
+      "refusal": null
+    },
+    {
+      "name": "Door of Destinies",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Konda's Banner",
+      "count": 1,
+      "status": "residue",
+      "blocker": "~ can be attached only to a legendary creature.",
+      "refusal": null
+    },
+    {
+      "name": "Obelisk of Urd",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Cathars' Crusade",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Cyan, Vengeful Samurai",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Sensei Golden-Tail",
+      "count": 1,
+      "status": "residue",
+      "blocker": "{1}{W}, {T}: Put a training counter on target creature.",
+      "refusal": null
+    },
+    {
+      "name": "Seven-Tail Mentor",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Devoted Retainer",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Indebted Samurai",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Inner-Chamber Guard",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Kitsune Blademaster",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Kitsune Dawnblade",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Konda's Hatamoto",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Mothrider Samurai",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Samurai Enforcers",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Silverstorm Samurai",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Takeno, Samurai General",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Buster Sword",
+      "count": 1,
+      "status": "residue",
+      "blocker": "Whenever equipped creature deals combat damage to a player, draw a card, then you may cast a spell from your hand with mana value less than or equal to that damage without paying its mana cost.",
+      "refusal": null
+    },
+    {
+      "name": "Chronicle of Victory",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Crown of Gondor",
+      "count": 1,
+      "status": "residue",
+      "blocker": "When a legendary creature you control enters, if there is no monarch, you become the monarch.",
+      "refusal": null
+    },
+    {
+      "name": "Dawn of Hope",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Esper Sentinel",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Puresteel Paladin",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Sram, Senior Edificer",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Vanquisher's Banner",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Araba Mothrider",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Imperial Subduer",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Sky-Blessed Samurai",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Sword of Vengeance",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Eiganjo, Seat of the Empire",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Karn's Bastion",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Plains",
+      "count": 27,
+      "status": "supported"
+    },
+    {
+      "name": "Temple of the False God",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Three Tree City",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Akroma's Memorial",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Hand of Honor",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Michiko Konda, Truth Seeker",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Mithril Coat",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Oathkeeper, Takeno's Daisho",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Opal-Eye, Konda's Yojimbo",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Selfless Samurai",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Swiftfoot Boots",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "The Wandering Rescuer",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Ancestral Katana",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Eiganjo Exemplar",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Hero's Blade",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Nagao, Bound by Honor",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Stoneforge Masterwork",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Arcane Signet",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Gathering Stone",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Herald's Horn",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Kentaro, the Smiling Cat",
+      "count": 1,
+      "status": "residue",
+      "blocker": "You may pay {X} rather than pay the mana cost for Samurai spells you cast, where X is that spell's mana value.",
+      "refusal": null
+    },
+    {
+      "name": "Orcrist, Goblin-cleaver",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Pearl Medallion",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Sol Ring",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Sunblade Samurai",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Urza's Incubator",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Ironsoul Enforcer",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Leonardo, Sewer Samurai",
+      "count": 1,
+      "status": "residue",
+      "blocker": "Sneak {2}{W}{W}.",
+      "refusal": null
+    },
+    {
+      "name": "Norika Yamazaki, the Poet",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Auron, Venerated Guardian",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Banishing Slash",
+      "count": 1,
+      "status": "residue",
+      "blocker": "Destroy up to one target artifact, enchantment, or tapped creature.",
+      "refusal": null
+    },
+    {
+      "name": "Grappling Hook",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Path to Exile",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Summon: Yojimbo",
+      "count": 1,
+      "status": "residue",
+      "blocker": "I — Exile target artifact, enchantment, or tapped creature an opponent controls.",
+      "refusal": null
+    },
+    {
+      "name": "Swords to Plowshares",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "The Eternal Wanderer",
+      "count": 1,
+      "status": "residue",
+      "blocker": "No more than one creature can attack ~ each combat.",
+      "refusal": null
+    },
+    {
+      "name": "The Wandering Emperor",
+      "count": 1,
+      "status": "residue",
+      "blocker": "As long as ~ entered this turn, you may activate her loyalty abilities any time you could cast an instant.",
+      "refusal": null
+    },
+    {
+      "name": "Winds of Abandon",
+      "count": 1,
+      "status": "residue",
+      "blocker": "Exile target creature you don't control.",
+      "refusal": null
+    },
+    {
+      "name": "Blade of Selves",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Imperial Oath",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Call to Glory",
+      "count": 1,
+      "status": "supported"
+    }
+  ],
+  "cards": [
+    {
+      "id": "konda_lord_of_eiganjo",
+      "oracleId": "efea2342-bb24-472a-acfb-1b9e012af91b",
+      "name": "Konda, Lord of Eiganjo",
+      "manaCost": "{5}{W}{W}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 3,
+      "toughness": 3,
+      "text": "Vigilance, indestructible\nBushido 5 (Whenever this creature blocks or becomes blocked, it gets +5/+5 until end of turn.)",
+      "keywords": [
+        "vigilance",
+        "indestructible"
+      ],
+      "abilities": [
+        {
+          "kind": "keyword",
+          "keyword": "bushido",
+          "n": 5
+        }
+      ]
+    },
+    {
+      "id": "door_of_destinies",
+      "oracleId": "9b6d3dcf-aa5a-4516-bd48-a0723e86bfd1",
+      "name": "Door of Destinies",
+      "manaCost": "{4}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "As this artifact enters, choose a creature type.\nWhenever you cast a spell of the chosen type, put a charge counter on this artifact.\nCreatures you control of the chosen type get +1/+1 for each charge counter on this artifact.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "choose",
+            "choose": "creatureType"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "castSpell",
+            "source": {
+              "of": "spell",
+              "controller": "you",
+              "subtypes": [
+                {
+                  "chosen": "creatureType"
+                }
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "addCounters",
+              "kind": "charge",
+              "count": 1,
+              "target": {
+                "self": true
+              }
+            }
+          ]
+        },
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "controller": "you",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              {
+                "chosen": "creatureType"
+              }
+            ]
+          },
+          "duration": "indefinite",
+          "power": {
+            "kind": "countersOn",
+            "counter": "charge",
+            "of": "source"
+          },
+          "toughness": {
+            "kind": "countersOn",
+            "counter": "charge",
+            "of": "source"
+          }
+        }
+      ]
+    },
+    {
+      "id": "obelisk_of_urd",
+      "oracleId": "e2ef3a24-9e78-47fc-9192-049aa0ddb7a0",
+      "name": "Obelisk of Urd",
+      "manaCost": "{6}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nAs this artifact enters, choose a creature type.\nCreatures you control of the chosen type get +2/+2.",
+      "keywords": [
+        "convoke"
+      ],
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "choose",
+            "choose": "creatureType"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "controller": "you",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              {
+                "chosen": "creatureType"
+              }
+            ]
+          },
+          "duration": "indefinite",
+          "power": 2,
+          "toughness": 2
+        }
+      ]
+    },
+    {
+      "id": "cathars_crusade",
+      "oracleId": "cc65ac73-5bef-4ecb-ad8e-39199084c027",
+      "name": "Cathars' Crusade",
+      "manaCost": "{3}{W}{W}",
+      "types": [
+        "Enchantment"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Whenever a creature you control enters, put a +1/+1 counter on each creature you control.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "addCounters",
+              "kind": "p1p1",
+              "count": 1,
+              "target": {
+                "of": "permanent",
+                "controller": "you",
+                "types": [
+                  "Creature"
+                ],
+                "mode": "each"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cyan_vengeful_samurai",
+      "oracleId": "5a2fa420-c27f-4c14-b285-e0bb2828e053",
+      "name": "Cyan, Vengeful Samurai",
+      "manaCost": "{6}{W}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 3,
+      "toughness": 3,
+      "text": "This spell costs {1} less to cast for each creature card in your graveyard.\nDouble strike\nWhenever one or more creature cards leave your graveyard, put a +1/+1 counter on Cyan.",
+      "keywords": [
+        "double_strike"
+      ],
+      "costModifier": {
+        "direction": "reduce",
+        "amount": {
+          "mana": "{1}",
+          "per": {
+            "of": "card",
+            "zone": "graveyard",
+            "controller": "you",
+            "types": [
+              "Creature"
+            ]
+          }
+        }
+      },
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "leavesGraveyard",
+            "source": {
+              "of": "card",
+              "zone": "graveyard",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ]
+            },
+            "oneOrMore": true
+          },
+          "effects": [
+            {
+              "node": "addCounters",
+              "kind": "p1p1",
+              "count": 1,
+              "target": {
+                "self": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seven_tail_mentor",
+      "oracleId": "301b8265-9e17-48c3-942d-b7243112b394",
+      "name": "Seven-Tail Mentor",
+      "manaCost": "{3}{W}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Fox",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 2,
+      "toughness": 3,
+      "text": "When this creature enters or dies, put a +1/+1 counter on target creature or Vehicle you control.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            },
+            "orOn": [
+              "dies"
+            ]
+          },
+          "effects": [
+            {
+              "node": "addCounters",
+              "kind": "p1p1",
+              "count": 1,
+              "target": {
+                "of": "permanent",
+                "controller": "you",
+                "anyOf": [
+                  {
+                    "types": [
+                      "Creature"
+                    ]
+                  },
+                  {
+                    "subtypes": [
+                      "Vehicle"
+                    ]
+                  }
+                ],
+                "mode": "target"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "devoted_retainer",
+      "oracleId": "54970935-b3d3-4f65-a262-c4975f2787e5",
+      "name": "Devoted Retainer",
+      "manaCost": "{W}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 1,
+      "toughness": 1,
+      "text": "Bushido 1 (Whenever this creature blocks or becomes blocked, it gets +1/+1 until end of turn.)",
+      "abilities": [
+        {
+          "kind": "keyword",
+          "keyword": "bushido",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "id": "indebted_samurai",
+      "oracleId": "fee392d9-a961-4f41-81ba-ab1b87c931fa",
+      "name": "Indebted Samurai",
+      "manaCost": "{3}{W}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 2,
+      "toughness": 3,
+      "text": "Bushido 1 (Whenever this creature blocks or becomes blocked, it gets +1/+1 until end of turn.)\nWhenever a Samurai you control dies, you may put a +1/+1 counter on this creature.",
+      "abilities": [
+        {
+          "kind": "keyword",
+          "keyword": "bushido",
+          "n": 1
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "dies",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "subtypes": [
+                "Samurai"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "addCounters",
+              "kind": "p1p1",
+              "count": 1,
+              "target": {
+                "self": true
+              },
+              "optional": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "inner_chamber_guard",
+      "oracleId": "ea5e8920-1343-4335-b516-6db43c3bfeb0",
+      "name": "Inner-Chamber Guard",
+      "manaCost": "{1}{W}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 0,
+      "toughness": 2,
+      "text": "Bushido 2 (Whenever this creature blocks or becomes blocked, it gets +2/+2 until end of turn.)",
+      "abilities": [
+        {
+          "kind": "keyword",
+          "keyword": "bushido",
+          "n": 2
+        }
+      ]
+    },
+    {
+      "id": "kitsune_blademaster",
+      "oracleId": "2db73fff-1a89-4006-945d-a244ff2f0bef",
+      "name": "Kitsune Blademaster",
+      "manaCost": "{2}{W}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Fox",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 2,
+      "toughness": 2,
+      "text": "First strike\nBushido 1 (Whenever this creature blocks or becomes blocked, it gets +1/+1 until end of turn.)",
+      "keywords": [
+        "first_strike"
+      ],
+      "abilities": [
+        {
+          "kind": "keyword",
+          "keyword": "bushido",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "id": "kitsune_dawnblade",
+      "oracleId": "cd954a2a-5799-4c65-af8a-47adb1ce5e91",
+      "name": "Kitsune Dawnblade",
+      "manaCost": "{4}{W}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Fox",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 2,
+      "toughness": 3,
+      "text": "Bushido 1 (Whenever this creature blocks or becomes blocked, it gets +1/+1 until end of turn.)\nWhen this creature enters, you may tap target creature.",
+      "abilities": [
+        {
+          "kind": "keyword",
+          "keyword": "bushido",
+          "n": 1
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "tap",
+              "target": {
+                "mode": "target",
+                "of": "permanent",
+                "types": [
+                  "Creature"
+                ]
+              },
+              "optional": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "konda_s_hatamoto",
+      "oracleId": "6c076776-f497-4abf-ab06-f551768cffae",
+      "name": "Konda's Hatamoto",
+      "manaCost": "{1}{W}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 1,
+      "toughness": 2,
+      "text": "Bushido 1 (Whenever this creature blocks or becomes blocked, it gets +1/+1 until end of turn.)\nAs long as you control a legendary Samurai, this creature gets +1/+2 and has vigilance. (Attacking doesn't cause this creature to tap.)",
+      "abilities": [
+        {
+          "kind": "keyword",
+          "keyword": "bushido",
+          "n": 1
+        },
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "power": 1,
+          "toughness": 2,
+          "affected": {
+            "self": true
+          },
+          "duration": "asLongAs",
+          "while": {
+            "condition": "controls",
+            "selector": {
+              "of": "permanent",
+              "supertypes": [
+                "Legendary"
+              ],
+              "subtypes": [
+                "Samurai"
+              ]
+            }
+          }
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "vigilance",
+          "affected": {
+            "self": true
+          },
+          "duration": "asLongAs",
+          "while": {
+            "condition": "controls",
+            "selector": {
+              "of": "permanent",
+              "supertypes": [
+                "Legendary"
+              ],
+              "subtypes": [
+                "Samurai"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "mothrider_samurai",
+      "oracleId": "38530399-d2c9-4445-92ba-14c5cd438055",
+      "name": "Mothrider Samurai",
+      "manaCost": "{3}{W}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 2,
+      "toughness": 2,
+      "text": "Flying\nBushido 1 (Whenever this creature blocks or becomes blocked, it gets +1/+1 until end of turn.)",
+      "keywords": [
+        "flying"
+      ],
+      "abilities": [
+        {
+          "kind": "keyword",
+          "keyword": "bushido",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "id": "samurai_enforcers",
+      "oracleId": "9d0d19e4-34f9-4bfa-9c8b-74356d223a18",
+      "name": "Samurai Enforcers",
+      "manaCost": "{4}{W}{W}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 4,
+      "toughness": 4,
+      "text": "Bushido 2 (Whenever this creature blocks or becomes blocked, it gets +2/+2 until end of turn.)",
+      "abilities": [
+        {
+          "kind": "keyword",
+          "keyword": "bushido",
+          "n": 2
+        }
+      ]
+    },
+    {
+      "id": "silverstorm_samurai",
+      "oracleId": "3df0a392-bcc1-4456-bd6e-d044bcc83a16",
+      "name": "Silverstorm Samurai",
+      "manaCost": "{4}{W}{W}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Fox",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 3,
+      "toughness": 3,
+      "text": "Flash\nBushido 1 (Whenever this creature blocks or becomes blocked, it gets +1/+1 until end of turn.)",
+      "keywords": [
+        "flash"
+      ],
+      "abilities": [
+        {
+          "kind": "keyword",
+          "keyword": "bushido",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "id": "takeno_samurai_general",
+      "oracleId": "f995e0cc-b2bd-41c3-8c08-c8873312cebe",
+      "name": "Takeno, Samurai General",
+      "manaCost": "{5}{W}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 3,
+      "toughness": 3,
+      "text": "Bushido 2 (Whenever this creature blocks or becomes blocked, it gets +2/+2 until end of turn.)\nEach other Samurai creature you control gets +1/+1 for each point of bushido it has.",
+      "abilities": [
+        {
+          "kind": "keyword",
+          "keyword": "bushido",
+          "n": 2
+        },
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "controller": "you",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Samurai"
+            ],
+            "other": true
+          },
+          "duration": "indefinite",
+          "power": {
+            "kind": "keywordValue",
+            "keyword": "bushido",
+            "of": "affected"
+          },
+          "toughness": {
+            "kind": "keywordValue",
+            "keyword": "bushido",
+            "of": "affected"
+          }
+        }
+      ]
+    },
+    {
+      "id": "chronicle_of_victory",
+      "oracleId": "e949b362-4988-4482-ac51-c1049af9040c",
+      "name": "Chronicle of Victory",
+      "manaCost": "{6}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Artifact"
+      ],
+      "text": "As Chronicle of Victory enters, choose a creature type.\nCreatures you control of the chosen type get +2/+2 and have first strike and trample.\nWhenever you cast a spell of the chosen type, draw a card.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "choose",
+            "choose": "creatureType"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "controller": "you",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              {
+                "chosen": "creatureType"
+              }
+            ]
+          },
+          "duration": "indefinite",
+          "power": 2,
+          "toughness": 2
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "first_strike",
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "controller": "you",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              {
+                "chosen": "creatureType"
+              }
+            ]
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "trample",
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "controller": "you",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              {
+                "chosen": "creatureType"
+              }
+            ]
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "castSpell",
+            "source": {
+              "of": "spell",
+              "controller": "you",
+              "subtypes": [
+                {
+                  "chosen": "creatureType"
+                }
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dawn_of_hope",
+      "oracleId": "d7a38484-2acc-49a6-b32d-d54dddb14d31",
+      "name": "Dawn of Hope",
+      "manaCost": "{1}{W}",
+      "types": [
+        "Enchantment"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Whenever you gain life, you may pay {2}. If you do, draw a card.\n{3}{W}: Create a 1/1 white Soldier creature token with lifelink.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "gainsLife",
+            "source": {
+              "controller": "you",
+              "of": "any"
+            }
+          },
+          "effects": [
+            {
+              "node": "pay",
+              "mana": "{2}",
+              "optional": true
+            },
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1,
+              "ifYouDid": true
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}{W}"
+            }
+          ],
+          "effects": [
+            {
+              "node": "createToken",
+              "name": "Soldier",
+              "power": 1,
+              "toughness": 1,
+              "types": [
+                "Creature"
+              ],
+              "subtypes": [
+                "Soldier"
+              ],
+              "colors": [
+                "W"
+              ],
+              "keywords": [
+                "lifelink"
+              ],
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "esper_sentinel",
+      "oracleId": "5def9f38-0a0b-4e8d-9f9d-29dcb46520b4",
+      "name": "Esper Sentinel",
+      "manaCost": "{W}",
+      "types": [
+        "Artifact",
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Soldier"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 1,
+      "toughness": 1,
+      "text": "Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is this creature's power.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "castSpell",
+            "source": {
+              "of": "spell",
+              "controller": "opponent",
+              "notTypes": [
+                "Creature"
+              ]
+            },
+            "nth": 1
+          },
+          "effects": [
+            {
+              "node": "draw",
+              "count": 1,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "unless": {
+                "player": "triggerPlayer",
+                "pays": {
+                  "generic": {
+                    "kind": "statOf",
+                    "of": "source",
+                    "stat": "power"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "puresteel_paladin",
+      "oracleId": "74a62c7b-4753-4af2-b7a1-9a4ae8988801",
+      "name": "Puresteel Paladin",
+      "manaCost": "{W}{W}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Knight"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 2,
+      "toughness": 2,
+      "text": "Whenever an Equipment you control enters, you may draw a card.\nMetalcraft — Equipment you control have equip {0} as long as you control three or more artifacts.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "subtypes": [
+                "Equipment"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1,
+              "optional": true
+            }
+          ]
+        },
+        {
+          "kind": "static",
+          "static": "grantAbility",
+          "ability": {
+            "kind": "keyword",
+            "keyword": "equip",
+            "costs": [
+              {
+                "cost": "mana",
+                "amount": "{0}"
+              }
+            ]
+          },
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "controller": "you",
+            "subtypes": [
+              "Equipment"
+            ]
+          },
+          "duration": "asLongAs",
+          "while": {
+            "condition": "controls",
+            "selector": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Artifact"
+              ]
+            },
+            "atLeast": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "sram_senior_edificer",
+      "oracleId": "7e00b0cd-d212-4604-ba07-da21f4fe00b0",
+      "name": "Sram, Senior Edificer",
+      "manaCost": "{1}{W}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dwarf",
+        "Advisor"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 2,
+      "toughness": 2,
+      "text": "Whenever you cast an Aura, Equipment, or Vehicle spell, draw a card.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "castSpell",
+            "source": {
+              "of": "spell",
+              "controller": "you",
+              "anySubtypes": [
+                "Aura",
+                "Equipment",
+                "Vehicle"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vanquisher_s_banner",
+      "oracleId": "8cf38025-5821-45a0-9483-266353b7e82d",
+      "name": "Vanquisher's Banner",
+      "manaCost": "{5}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "As this artifact enters, choose a creature type.\nCreatures you control of the chosen type get +1/+1.\nWhenever you cast a creature spell of the chosen type, draw a card.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "choose",
+            "choose": "creatureType"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "controller": "you",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              {
+                "chosen": "creatureType"
+              }
+            ]
+          },
+          "duration": "indefinite",
+          "power": 1,
+          "toughness": 1
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "castSpell",
+            "source": {
+              "of": "spell",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ],
+              "subtypes": [
+                {
+                  "chosen": "creatureType"
+                }
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "araba_mothrider",
+      "oracleId": "d6b54f58-7775-4180-b2e5-1b57da65a409",
+      "name": "Araba Mothrider",
+      "manaCost": "{1}{W}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 1,
+      "toughness": 1,
+      "text": "Flying\nBushido 1 (Whenever this creature blocks or becomes blocked, it gets +1/+1 until end of turn.)",
+      "keywords": [
+        "flying"
+      ],
+      "abilities": [
+        {
+          "kind": "keyword",
+          "keyword": "bushido",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "id": "imperial_subduer",
+      "oracleId": "bedf1dd5-b133-455b-bc3d-c7b1f469d91f",
+      "name": "Imperial Subduer",
+      "manaCost": "{2}{W}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 3,
+      "toughness": 2,
+      "text": "Whenever a Samurai or Warrior you control attacks alone, tap target creature you don't control.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "anySubtypes": [
+                "Samurai",
+                "Warrior"
+              ]
+            },
+            "alone": true
+          },
+          "effects": [
+            {
+              "node": "tap",
+              "target": {
+                "mode": "target",
+                "of": "permanent",
+                "types": [
+                  "Creature"
+                ],
+                "controller": "opponent"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sky_blessed_samurai",
+      "oracleId": "dad767d4-e7d4-4fe0-8a18-bb434c5268eb",
+      "name": "Sky-Blessed Samurai",
+      "manaCost": "{6}{W}",
+      "types": [
+        "Enchantment",
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 4,
+      "toughness": 4,
+      "text": "Affinity for enchantments (This spell costs {1} less to cast for each enchantment you control.)\nFlying",
+      "keywords": [
+        "flying"
+      ],
+      "costModifier": {
+        "direction": "reduce",
+        "amount": {
+          "mana": "{1}",
+          "per": {
+            "of": "permanent",
+            "controller": "you",
+            "types": [
+              "Enchantment"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "sword_of_vengeance",
+      "oracleId": "e366afb3-c447-4bde-b358-41c8568142d5",
+      "name": "Sword of Vengeance",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +2/+0 and has first strike, vigilance, trample, and haste.\nEquip {3}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 2,
+          "toughness": 0
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "first_strike"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "vigilance"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "trample"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "haste"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eiganjo_seat_of_the_empire",
+      "oracleId": "7edb3d15-4f70-4ebe-8c5e-caf6a225076d",
+      "name": "Eiganjo, Seat of the Empire",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Land"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "{T}: Add {W}.\nChannel — {2}{W}, Discard this card: It deals 4 damage to target attacking or blocking creature. This ability costs {1} less to activate for each legendary creature you control.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "W",
+              "amount": 1,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}{W}"
+            },
+            {
+              "cost": "discard",
+              "selector": {
+                "self": true
+              }
+            }
+          ],
+          "effects": [
+            {
+              "node": "damage",
+              "amount": 4,
+              "target": {
+                "of": "permanent",
+                "mode": "target",
+                "types": [
+                  "Creature"
+                ],
+                "anyOf": [
+                  {
+                    "state": [
+                      "attacking"
+                    ]
+                  },
+                  {
+                    "state": [
+                      "blocking"
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "zone": "hand",
+          "costModifier": {
+            "direction": "reduce",
+            "amount": {
+              "mana": "{1}",
+              "per": {
+                "of": "permanent",
+                "controller": "you",
+                "supertypes": [
+                  "Legendary"
+                ],
+                "types": [
+                  "Creature"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "karn_s_bastion",
+      "oracleId": "9fb8cd81-403a-4988-8f1c-b8eccf8abd9c",
+      "name": "Karn's Bastion",
+      "types": [
+        "Land"
+      ],
+      "text": "{T}: Add {C}.\n{4}, {T}: Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "C",
+              "amount": 1,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{4}"
+            },
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "proliferate"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plains",
+      "oracleId": "bc71ebf6-2056-41f7-be35-b2e5c34afa99",
+      "name": "Plains",
+      "supertypes": [
+        "Basic"
+      ],
+      "types": [
+        "Land"
+      ],
+      "subtypes": [
+        "Plains"
+      ],
+      "colorIdentity": [
+        "W"
+      ]
+    },
+    {
+      "id": "temple_of_the_false_god",
+      "oracleId": "cfdd5dc6-593e-495a-8cfe-3a56b3c4c7df",
+      "name": "Temple of the False God",
+      "types": [
+        "Land"
+      ],
+      "text": "{T}: Add {C}{C}. Activate only if you control five or more lands.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "C",
+              "amount": 2,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ],
+          "activateIf": {
+            "condition": "controls",
+            "selector": {
+              "of": "permanent",
+              "types": [
+                "Land"
+              ]
+            },
+            "atLeast": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "three_tree_city",
+      "oracleId": "da3b17a2-e1e1-44e9-b9b1-ae54a92037db",
+      "name": "Three Tree City",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Land"
+      ],
+      "text": "As Three Tree City enters, choose a creature type.\n{T}: Add {C}.\n{2}, {T}: Choose a color. Add an amount of mana of that color equal to the number of creatures you control of the chosen type.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "choose",
+            "choose": "creatureType"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "C",
+              "amount": 1,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            },
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "color": "W",
+              "orColors": [
+                "U",
+                "B",
+                "R",
+                "G"
+              ],
+              "amount": {
+                "kind": "count",
+                "of": {
+                  "of": "permanent",
+                  "controller": "you",
+                  "types": [
+                    "Creature"
+                  ],
+                  "subtypes": [
+                    {
+                      "chosen": "creatureType"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "akroma_s_memorial",
+      "oracleId": "967e8b3f-8266-4d9a-a38b-d0e10184e1e4",
+      "name": "Akroma's Memorial",
+      "manaCost": "{7}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Artifact"
+      ],
+      "text": "Creatures you control have flying, first strike, vigilance, trample, haste, and protection from black and from red.",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "flying",
+          "affected": {
+            "controller": "you",
+            "mode": "each",
+            "of": "permanent",
+            "types": [
+              "Creature"
+            ]
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "first_strike",
+          "affected": {
+            "controller": "you",
+            "mode": "each",
+            "of": "permanent",
+            "types": [
+              "Creature"
+            ]
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "vigilance",
+          "affected": {
+            "controller": "you",
+            "mode": "each",
+            "of": "permanent",
+            "types": [
+              "Creature"
+            ]
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "trample",
+          "affected": {
+            "controller": "you",
+            "mode": "each",
+            "of": "permanent",
+            "types": [
+              "Creature"
+            ]
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "haste",
+          "affected": {
+            "controller": "you",
+            "mode": "each",
+            "of": "permanent",
+            "types": [
+              "Creature"
+            ]
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "protection",
+          "from": {
+            "colors": [
+              "B",
+              "R"
+            ]
+          },
+          "affected": {
+            "controller": "you",
+            "mode": "each",
+            "of": "permanent",
+            "types": [
+              "Creature"
+            ]
+          },
+          "duration": "indefinite"
+        }
+      ]
+    },
+    {
+      "id": "hand_of_honor",
+      "oracleId": "feb65f2e-6f71-4f29-bf31-b210c85f3ab3",
+      "name": "Hand of Honor",
+      "manaCost": "{W}{W}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 2,
+      "toughness": 2,
+      "text": "Protection from black\nBushido 1 (Whenever this creature blocks or becomes blocked, it gets +1/+1 until end of turn.)",
+      "abilities": [
+        {
+          "kind": "keyword",
+          "keyword": "protection",
+          "from": {
+            "colors": [
+              "B"
+            ]
+          }
+        },
+        {
+          "kind": "keyword",
+          "keyword": "bushido",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "id": "michiko_konda_truth_seeker",
+      "oracleId": "fbe190eb-fd4b-40e7-9a17-48c96b60f653",
+      "name": "Michiko Konda, Truth Seeker",
+      "manaCost": "{3}{W}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Advisor"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 2,
+      "toughness": 2,
+      "text": "Whenever a source an opponent controls deals damage to you, that player sacrifices a permanent of their choice.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "dealsDamage",
+            "source": {
+              "of": "any",
+              "controller": "opponent"
+            },
+            "recipient": {
+              "of": "player",
+              "controller": "you"
+            },
+            "amountAtLeast": 1
+          },
+          "effects": [
+            {
+              "node": "sacrifice",
+              "target": {
+                "of": "permanent",
+                "mode": "chosen",
+                "controller": "triggerPlayer"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mithril_coat",
+      "oracleId": "3dc364f3-3094-4660-80ca-9418588c7fde",
+      "name": "Mithril Coat",
+      "manaCost": "{3}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Flash\nIndestructible\nWhen Mithril Coat enters, attach it to target legendary creature you control.\nEquipped creature has indestructible.\nEquip {3}",
+      "keywords": [
+        "flash",
+        "indestructible"
+      ],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "attach",
+              "attachment": {
+                "self": true
+              },
+              "to": {
+                "of": "permanent",
+                "controller": "you",
+                "supertypes": [
+                  "Legendary"
+                ],
+                "types": [
+                  "Creature"
+                ],
+                "mode": "target"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "indestructible"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "oathkeeper_takeno_s_daisho",
+      "oracleId": "7d58b478-a64b-46e9-b62a-08c6c1ca7c13",
+      "name": "Oathkeeper, Takeno's Daisho",
+      "manaCost": "{3}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +3/+1.\nWhenever equipped creature dies, return that card to the battlefield under your control if it's a Samurai card.\nWhen Oathkeeper is put into a graveyard from the battlefield, exile equipped creature.\nEquip {2}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 3,
+          "toughness": 1
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "dies",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            }
+          },
+          "effects": [
+            {
+              "node": "moveZone",
+              "destination": "battlefield",
+              "under": "you",
+              "target": {
+                "of": "card",
+                "ref": "triggerObject",
+                "subtypes": [
+                  "Samurai"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "dies",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "moveZone",
+              "destination": "exile",
+              "target": {
+                "of": "permanent",
+                "relation": "host"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "opal_eye_konda_s_yojimbo",
+      "oracleId": "e4acac65-112b-48fc-bea3-44747c1389a3",
+      "name": "Opal-Eye, Konda's Yojimbo",
+      "manaCost": "{1}{W}{W}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Fox",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 1,
+      "toughness": 4,
+      "text": "Defender (This creature can't attack.)\nBushido 1 (Whenever this creature blocks or becomes blocked, it gets +1/+1 until end of turn.)\n{T}: The next time a source of your choice would deal damage this turn, that damage is dealt to Opal-Eye instead.\n{1}{W}: Prevent the next 1 damage that would be dealt to Opal-Eye this turn.",
+      "keywords": [
+        "defender"
+      ],
+      "abilities": [
+        {
+          "kind": "keyword",
+          "keyword": "bushido",
+          "n": 1
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "chooseSource",
+              "target": {
+                "self": true
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{1}{W}"
+            }
+          ],
+          "effects": [
+            {
+              "node": "preventDamage",
+              "amount": 1,
+              "target": {
+                "self": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "selfless_samurai",
+      "oracleId": "20c9fb06-3941-456f-ba02-4fbde9deb1e2",
+      "name": "Selfless Samurai",
+      "manaCost": "{1}{W}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Fox",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 2,
+      "toughness": 2,
+      "text": "Whenever a Samurai or Warrior you control attacks alone, it gains lifelink until end of turn.\nSacrifice this creature: Another target creature you control gains indestructible until end of turn. (Damage and effects that say \"destroy\" don't destroy it.)",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "anySubtypes": [
+                "Samurai",
+                "Warrior"
+              ]
+            },
+            "alone": true
+          },
+          "effects": [
+            {
+              "node": "grantKeyword",
+              "keyword": "lifelink",
+              "duration": "untilEndOfTurn",
+              "target": {
+                "of": "permanent",
+                "ref": "triggerObject"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "sacrifice",
+              "selector": {
+                "self": true
+              }
+            }
+          ],
+          "effects": [
+            {
+              "node": "grantKeyword",
+              "keyword": "indestructible",
+              "duration": "untilEndOfTurn",
+              "target": {
+                "mode": "target",
+                "of": "permanent",
+                "types": [
+                  "Creature"
+                ],
+                "controller": "you",
+                "other": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "swiftfoot_boots",
+      "oracleId": "c8b143ad-43ec-4e0d-a440-e348daa31391",
+      "name": "Swiftfoot Boots",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature has hexproof and haste. (It can't be the target of spells or abilities your opponents control. It can attack and {T} no matter when it came under your control.)\nEquip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "hexproof"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "haste"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{1}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "the_wandering_rescuer",
+      "oracleId": "b8ef65df-f8e7-44e3-9864-9c127232a2b6",
+      "name": "The Wandering Rescuer",
+      "manaCost": "{3}{W}{W}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Samurai",
+        "Noble"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 3,
+      "toughness": 4,
+      "text": "Flash\nConvoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nDouble strike\nOther tapped creatures you control have hexproof.",
+      "keywords": [
+        "flash",
+        "convoke",
+        "double_strike"
+      ],
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "hexproof",
+          "duration": "indefinite",
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "controller": "you",
+            "other": true,
+            "types": [
+              "Creature"
+            ],
+            "state": [
+              "tapped"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ancestral_katana",
+      "oracleId": "13a9b9fd-20fa-4734-9d95-3ab41ab9c7a0",
+      "name": "Ancestral Katana",
+      "manaCost": "{1}{W}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Whenever a Samurai or Warrior you control attacks alone, you may pay {1}. When you do, attach this Equipment to it.\nEquipped creature gets +2/+1.\nEquip {3} ({3}: Attach to target creature you control. Equip only as a sorcery.)",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "anySubtypes": [
+                "Samurai",
+                "Warrior"
+              ]
+            },
+            "alone": true
+          },
+          "effects": [
+            {
+              "node": "pay",
+              "mana": "{1}",
+              "optional": true
+            },
+            {
+              "node": "reflexive",
+              "when": {
+                "paid": true
+              },
+              "ability": {
+                "effects": [
+                  {
+                    "node": "attach",
+                    "attachment": {
+                      "self": true
+                    },
+                    "to": {
+                      "of": "permanent",
+                      "ref": "triggerObject"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 2,
+          "toughness": 1
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eiganjo_exemplar",
+      "oracleId": "8e0f4e22-0677-4246-a4c5-6fcc74cb54a3",
+      "name": "Eiganjo Exemplar",
+      "manaCost": "{1}{W}",
+      "types": [
+        "Enchantment",
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 2,
+      "toughness": 1,
+      "text": "Whenever a Samurai or Warrior you control attacks alone, it gets +1/+1 until end of turn.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "anySubtypes": [
+                "Samurai",
+                "Warrior"
+              ]
+            },
+            "alone": true
+          },
+          "effects": [
+            {
+              "node": "pump",
+              "power": 1,
+              "toughness": 1,
+              "duration": "untilEndOfTurn",
+              "target": {
+                "of": "permanent",
+                "ref": "triggerObject"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hero_s_blade",
+      "oracleId": "e6bcd25d-39b6-4619-8a27-9f3d87f4a17b",
+      "name": "Hero's Blade",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +3/+2.\nWhenever a legendary creature you control enters, you may attach this Equipment to it.\nEquip {4} ({4}: Attach to target creature you control. Equip only as a sorcery.)",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 3,
+          "toughness": 2
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "supertypes": [
+                "Legendary"
+              ],
+              "types": [
+                "Creature"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "attach",
+              "attachment": {
+                "self": true
+              },
+              "to": {
+                "of": "permanent",
+                "ref": "triggerObject"
+              },
+              "optional": true
+            }
+          ]
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{4}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nagao_bound_by_honor",
+      "oracleId": "6207ec81-342a-49e4-ae07-426397eef0ec",
+      "name": "Nagao, Bound by Honor",
+      "manaCost": "{3}{W}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 3,
+      "toughness": 3,
+      "text": "Bushido 1 (Whenever this creature blocks or becomes blocked, it gets +1/+1 until end of turn.)\nWhenever Nagao attacks, Samurai creatures you control get +1/+1 until end of turn.",
+      "abilities": [
+        {
+          "kind": "keyword",
+          "keyword": "bushido",
+          "n": 1
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "pump",
+              "power": 1,
+              "toughness": 1,
+              "duration": "untilEndOfTurn",
+              "target": {
+                "of": "permanent",
+                "controller": "you",
+                "subtypes": [
+                  "Samurai"
+                ],
+                "types": [
+                  "Creature"
+                ],
+                "mode": "each"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stoneforge_masterwork",
+      "oracleId": "83db5c28-e172-4a4d-9324-ed5ade5255bc",
+      "name": "Stoneforge Masterwork",
+      "manaCost": "{1}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +1/+1 for each other creature you control that shares a creature type with it.\nEquip {2}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": {
+            "kind": "sharesType",
+            "of": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ]
+            },
+            "with": "affected"
+          },
+          "toughness": {
+            "kind": "sharesType",
+            "of": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ]
+            },
+            "with": "affected"
+          }
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arcane_signet",
+      "oracleId": "0bc7f093-bef0-4f1a-852c-4b75ebf54838",
+      "name": "Arcane Signet",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "{T}: Add one mana of any color in your commander's color identity.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addManaIdentity",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gathering_stone",
+      "oracleId": "9f6d6e90-7462-46e5-bf2f-725b4badc394",
+      "name": "Gathering Stone",
+      "manaCost": "{4}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "As this artifact enters, choose a creature type.\nSpells you cast of the chosen type cost {1} less to cast.\nWhen this artifact enters and at the beginning of your upkeep, look at the top card of your library. If it's a card of the chosen type, you may reveal it and put it into your hand. If you don't put the card into your hand, you may put it into your graveyard.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "choose",
+            "choose": "creatureType"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "costModifier",
+          "appliesTo": "spell",
+          "direction": "reduce",
+          "amount": {
+            "mana": "{1}"
+          },
+          "affected": {
+            "of": "spell",
+            "controller": "you",
+            "subtypes": [
+              {
+                "chosen": "creatureType"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "lookTop",
+              "count": 1,
+              "take": {
+                "filter": {
+                  "of": "card",
+                  "subtypes": [
+                    {
+                      "chosen": "creatureType"
+                    }
+                  ]
+                },
+                "upTo": 1
+              },
+              "rest": "topOrGraveyard"
+            }
+          ]
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "upkeep",
+            "source": {
+              "controller": "you",
+              "of": "any"
+            }
+          },
+          "effects": [
+            {
+              "node": "lookTop",
+              "count": 1,
+              "take": {
+                "filter": {
+                  "of": "card",
+                  "subtypes": [
+                    {
+                      "chosen": "creatureType"
+                    }
+                  ]
+                },
+                "upTo": 1
+              },
+              "rest": "topOrGraveyard"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "herald_s_horn",
+      "oracleId": "c02c5547-b9c9-4b2d-9d12-e87bfba8f2d2",
+      "name": "Herald's Horn",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "As this artifact enters, choose a creature type.\nCreature spells you cast of the chosen type cost {1} less to cast.\nAt the beginning of your upkeep, look at the top card of your library. If it's a creature card of the chosen type, you may reveal it and put it into your hand.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "choose",
+            "choose": "creatureType"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "costModifier",
+          "appliesTo": "spell",
+          "direction": "reduce",
+          "amount": {
+            "mana": "{1}"
+          },
+          "affected": {
+            "of": "spell",
+            "controller": "you",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              {
+                "chosen": "creatureType"
+              }
+            ]
+          }
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "upkeep",
+            "source": {
+              "controller": "you",
+              "of": "any"
+            }
+          },
+          "effects": [
+            {
+              "node": "lookTop",
+              "count": 1,
+              "take": {
+                "filter": {
+                  "of": "card",
+                  "types": [
+                    "Creature"
+                  ],
+                  "subtypes": [
+                    {
+                      "chosen": "creatureType"
+                    }
+                  ]
+                },
+                "upTo": 1
+              },
+              "rest": "top"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "orcrist_goblin_cleaver",
+      "oracleId": "cc65821a-1893-4087-b461-35cf9fd26c71",
+      "name": "Orcrist, Goblin-cleaver",
+      "manaCost": "{3}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +2/+2 and has trample.\nWhenever equipped creature deals combat damage to a player, choose a creature type. Create a Treasure token for each creature you control of that type.\nEquip {3}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 2,
+          "toughness": 2
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "trample"
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "dealsDamage",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            },
+            "combat": true,
+            "recipient": {
+              "of": "player"
+            }
+          },
+          "effects": [
+            {
+              "node": "choose",
+              "choice": "creatureType"
+            },
+            {
+              "node": "createToken",
+              "predefined": "Treasure",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": {
+                "kind": "count",
+                "of": {
+                  "of": "permanent",
+                  "controller": "you",
+                  "types": [
+                    "Creature"
+                  ],
+                  "subtypes": [
+                    {
+                      "chosen": "creatureType"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pearl_medallion",
+      "oracleId": "19015380-1332-4960-8cc6-0732009525a2",
+      "name": "Pearl Medallion",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "White spells you cast cost {1} less to cast.",
+      "abilities": [
+        {
+          "kind": "costModifier",
+          "appliesTo": "spell",
+          "direction": "reduce",
+          "amount": {
+            "mana": "{1}"
+          },
+          "affected": {
+            "of": "spell",
+            "controller": "you",
+            "colors": [
+              "W"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "sol_ring",
+      "oracleId": "6ad8011d-3471-4369-9d68-b264cc027487",
+      "name": "Sol Ring",
+      "manaCost": "{1}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "{T}: Add {C}{C}.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "C",
+              "amount": 2,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sunblade_samurai",
+      "oracleId": "b767bd0a-a8fe-49d7-a3e7-4f9ac6a3280f",
+      "name": "Sunblade Samurai",
+      "manaCost": "{4}{W}",
+      "types": [
+        "Enchantment",
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 4,
+      "toughness": 4,
+      "text": "Vigilance (Attacking doesn't cause this creature to tap.)\nChannel — {2}, Discard this card: Search your library for a basic Plains card, reveal it, put it into your hand, then shuffle. You gain 2 life.",
+      "keywords": [
+        "vigilance"
+      ],
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            },
+            {
+              "cost": "discard",
+              "selector": {
+                "self": true
+              }
+            }
+          ],
+          "effects": [
+            {
+              "node": "search",
+              "filter": {
+                "of": "card",
+                "subtypes": [
+                  "Plains"
+                ],
+                "supertypes": [
+                  "Basic"
+                ]
+              },
+              "reveal": true,
+              "shuffle": "after",
+              "destination": "hand"
+            },
+            {
+              "node": "gainLife",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "amount": 2
+            }
+          ],
+          "zone": "hand"
+        }
+      ]
+    },
+    {
+      "id": "urza_s_incubator",
+      "oracleId": "b380c04b-0bce-4328-8f0a-1425e48bee72",
+      "name": "Urza's Incubator",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "As this artifact enters, choose a creature type.\nCreature spells of the chosen type cost {2} less to cast.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "choose",
+            "choose": "creatureType"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "costModifier",
+          "appliesTo": "spell",
+          "direction": "reduce",
+          "amount": {
+            "mana": "{2}"
+          },
+          "affected": {
+            "of": "spell",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              {
+                "chosen": "creatureType"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ironsoul_enforcer",
+      "oracleId": "a613b00e-d6e8-4470-a7dc-5eab5e48dce0",
+      "name": "Ironsoul Enforcer",
+      "manaCost": "{4}{W}",
+      "types": [
+        "Artifact",
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 4,
+      "toughness": 4,
+      "text": "Whenever this creature or a commander you control attacks alone, return target artifact card from your graveyard to the battlefield.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "anyOf": [
+                {
+                  "self": true
+                },
+                {
+                  "of": "permanent",
+                  "controller": "you",
+                  "commander": true
+                }
+              ]
+            },
+            "alone": true
+          },
+          "effects": [
+            {
+              "node": "moveZone",
+              "destination": "battlefield",
+              "target": {
+                "of": "card",
+                "mode": "target",
+                "controller": "you",
+                "zone": "graveyard",
+                "types": [
+                  "Artifact"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "norika_yamazaki_the_poet",
+      "oracleId": "6f143c8f-cb5c-4abc-a01b-b6813f5a524c",
+      "name": "Norika Yamazaki, the Poet",
+      "manaCost": "{2}{W}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 3,
+      "toughness": 2,
+      "text": "Vigilance\nWhenever a Samurai or Warrior you control attacks alone, you may cast target enchantment card from your graveyard this turn.",
+      "keywords": [
+        "vigilance"
+      ],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "anySubtypes": [
+                "Samurai",
+                "Warrior"
+              ]
+            },
+            "alone": true
+          },
+          "effects": [
+            {
+              "node": "castFromGraveyard",
+              "target": {
+                "of": "card",
+                "mode": "target",
+                "controller": "you",
+                "zone": "graveyard",
+                "types": [
+                  "Enchantment"
+                ]
+              },
+              "duration": "untilEndOfTurn"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "auron_venerated_guardian",
+      "oracleId": "5e166b42-252e-4f34-9610-dcddc04a62ff",
+      "name": "Auron, Venerated Guardian",
+      "manaCost": "{3}{W}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Spirit",
+        "Samurai"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 2,
+      "toughness": 5,
+      "text": "Vigilance\nShooting Star — Whenever Auron attacks, put a +1/+1 counter on it. When you do, exile target creature defending player controls with power less than Auron's power until Auron leaves the battlefield.",
+      "keywords": [
+        "vigilance"
+      ],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "addCounters",
+              "kind": "p1p1",
+              "count": 1,
+              "target": {
+                "self": true
+              }
+            },
+            {
+              "node": "reflexive",
+              "when": {
+                "countersPut": true
+              },
+              "ability": {
+                "effects": [
+                  {
+                    "node": "moveZone",
+                    "destination": "exile",
+                    "until": "sourceLeaves",
+                    "target": {
+                      "mode": "target",
+                      "of": "permanent",
+                      "types": [
+                        "Creature"
+                      ],
+                      "controller": "defendingPlayer",
+                      "stats": [
+                        {
+                          "stat": "power",
+                          "op": "<",
+                          "value": {
+                            "kind": "statOf",
+                            "stat": "power",
+                            "of": "source"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "grappling_hook",
+      "oracleId": "24c193cc-3f83-4414-8cac-8b9f48d5bb6d",
+      "name": "Grappling Hook",
+      "manaCost": "{4}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature has double strike.\nWhenever equipped creature attacks, you may have target creature block it this turn if able.\nEquip {4}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "double_strike"
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            }
+          },
+          "effects": [
+            {
+              "node": "mustBlock",
+              "target": {
+                "mode": "target",
+                "of": "permanent",
+                "types": [
+                  "Creature"
+                ]
+              },
+              "attacker": {
+                "of": "permanent",
+                "ref": "triggerObject"
+              },
+              "duration": "untilEndOfTurn",
+              "optional": true
+            }
+          ]
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{4}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "path_to_exile",
+      "oracleId": "d683d985-9888-4d21-8b5f-69e69ce4a03b",
+      "name": "Path to Exile",
+      "manaCost": "{W}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Exile target creature. Its controller may search their library for a basic land card, put that card onto the battlefield tapped, then shuffle.",
+      "spell": {
+        "targets": "targetCreature",
+        "effects": [
+          {
+            "node": "moveZone",
+            "destination": "exile",
+            "target": {
+              "mode": "target",
+              "of": "permanent",
+              "types": [
+                "Creature"
+              ]
+            }
+          },
+          {
+            "node": "search",
+            "filter": {
+              "of": "card",
+              "types": [
+                "Land"
+              ],
+              "supertypes": [
+                "Basic"
+              ]
+            },
+            "shuffle": "after",
+            "destination": "battlefieldTapped",
+            "library": "targetController",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "swords_to_plowshares",
+      "oracleId": "b1544f21-7e98-461b-aed5-e748b0168c52",
+      "name": "Swords to Plowshares",
+      "manaCost": "{W}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Exile target creature. Its controller gains life equal to its power.",
+      "spell": {
+        "targets": "targetCreature",
+        "effects": [
+          {
+            "node": "moveZone",
+            "target": {
+              "mode": "target",
+              "of": "permanent",
+              "types": [
+                "Creature"
+              ]
+            },
+            "destination": "exile"
+          },
+          {
+            "node": "gainLife",
+            "target": {
+              "of": "player",
+              "ref": "targetController"
+            },
+            "amount": {
+              "kind": "statOf",
+              "stat": "power",
+              "of": "target"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "blade_of_selves",
+      "oracleId": "9c329f3d-4d0a-4012-8aa6-92afdd120a52",
+      "name": "Blade of Selves",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature has myriad. (Whenever it attacks, for each opponent other than defending player, you may create a token copy that's tapped and attacking that player or a planeswalker they control. Exile the tokens at end of combat.)\nEquip {4}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "grantAbility",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "ability": {
+            "kind": "keyword",
+            "keyword": "myriad"
+          }
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{4}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "imperial_oath",
+      "oracleId": "4a4a061d-bc4e-49da-8d20-90fcb571b025",
+      "name": "Imperial Oath",
+      "manaCost": "{5}{W}",
+      "types": [
+        "Sorcery"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Create three 2/2 white Samurai creature tokens with vigilance. Scry 3.",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "createToken",
+            "name": "Samurai",
+            "power": 2,
+            "toughness": 2,
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Samurai"
+            ],
+            "colors": [
+              "W"
+            ],
+            "keywords": [
+              "vigilance"
+            ],
+            "count": 3,
+            "target": {
+              "controller": "you",
+              "of": "player"
+            }
+          },
+          {
+            "node": "scry",
+            "target": {
+              "controller": "you",
+              "of": "player"
+            },
+            "count": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "call_to_glory",
+      "oracleId": "b01d24d5-79d0-401f-99f5-da036628dd39",
+      "name": "Call to Glory",
+      "manaCost": "{1}{W}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Untap all creatures you control. Samurai creatures you control get +1/+1 until end of turn.",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "untap",
+            "target": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ],
+              "mode": "each"
+            }
+          },
+          {
+            "node": "pump",
+            "power": 1,
+            "toughness": 1,
+            "duration": "untilEndOfTurn",
+            "target": {
+              "of": "permanent",
+              "controller": "you",
+              "subtypes": [
+                "Samurai"
+              ],
+              "types": [
+                "Creature"
+              ],
+              "mode": "each"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -516,7 +516,8 @@ public static partial class Program
     /// </summary>
     private static void DoubleStrikePageGame()
     {
-        using var ui = new Ui(UiOpts());
+        // Play 0.6.0's decks, kept as a fixture: seed 0 of the 0.7.0 decks (and of seeds 1-40) never has such an attack.
+        using var ui = new Ui(new UiOptions { Port = 0, DecksDir = Path.Combine(Root, "tests", "fixtures", "decks-0.6.0") });
         ui.Post("/api/new", new { deck = "dain", seed = 0 });
         // (turn, defending seat) -> life by step, read from the page's own view while an unblocked double striker with
         // first strike attacks.

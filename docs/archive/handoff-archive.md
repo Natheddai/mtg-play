@@ -130,3 +130,9 @@ Replaced each slice. Read second, after `CLAUDE.md`.
   (`ManaCost.Resolutions`, 2^attackers) and runs out of memory. CLI seed 7389 (bot-v1 + 3 random-2, rotated, 60 per
   seat) reproduces it; so do 7349 and 7433. Listed as a known fault in the app. After the engine fix: re-pin, rerun the finish line on
   fresh seeds, remove the notes (`app.js`, `verify-windows.yml`).
+
+## 2026-12-25, from 97b5114
+
+- **O-28** closed in 0.6.0 (engine 0.3.66: the attack-cost memory fault; text in the archive).
+- **O-19** Screenshots work in the build workspace now (Chromium and Playwright are preinstalled).
+- **O-3** Ward guard and menace retry are unit-tested only; no card in the pinned decks has ward or menace.

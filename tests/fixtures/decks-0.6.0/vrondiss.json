@@ -1,0 +1,4282 @@
+{
+  "engine": "0.3.65",
+  "dsl": "0.43",
+  "deck": "vrondiss",
+  "commander": "Vrondiss, Rage of Ancients",
+  "colorIdentity": [
+    "R",
+    "G"
+  ],
+  "list": [
+    {
+      "name": "Anger",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Arcane Signet",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Atarka, World Render",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Barbarian Class",
+      "count": 1,
+      "status": "residue",
+      "blocker": "If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll.",
+      "refusal": null
+    },
+    {
+      "name": "Beast Within",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Big Score",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Brainstone",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Carnelian Orb of Dragonkind",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Chain Reaction",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Chaos Dragon",
+      "count": 1,
+      "status": "residue",
+      "blocker": "This creature attacks each combat if able.",
+      "refusal": null
+    },
+    {
+      "name": "Cinder Glade",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Colossal Majesty",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Command Tower",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Commander's Sphere",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Component Pouch",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Crucible of the Spirit Dragon",
+      "count": 1,
+      "status": "residue",
+      "blocker": "{1}, {T}: Put a storage counter on this land.",
+      "refusal": null
+    },
+    {
+      "name": "Cultivate",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Desert",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Dragon Tempest",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Dragon's Hoard",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Dragonborn Champion",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Dragonhawk, Fate's Tempest",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Dragonlord's Servant",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Dragonmaster Outcast",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Dragonspeaker Shaman",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Druid of Purification",
+      "count": 1,
+      "status": "residue",
+      "blocker": "When this creature enters, starting with you, each player may choose an artifact or enchantment you don't control.",
+      "refusal": null
+    },
+    {
+      "name": "Earthquake Dragon",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Exotic Orchard",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Explore",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Forest",
+      "count": 12,
+      "status": "supported"
+    },
+    {
+      "name": "Game Trail",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Garruk's Uprising",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Goblin Anarchomancer",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Goldspan Dragon",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Green Sun's Twilight",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Gruul Turf",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Haven of the Spirit Dragon",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Heroic Intervention",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Hoard-Smelter Dragon",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Klauth, Unrivaled Ancient",
+      "count": 1,
+      "status": "residue",
+      "blocker": "Whenever ~ attacks, add X mana in any combination of colors, where X is the total power of attacking creatures.",
+      "refusal": null
+    },
+    {
+      "name": "Klauth's Will",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Magmaquake",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Mithril Coat",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Mossfire Valley",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Mosswort Bridge",
+      "count": 1,
+      "status": "residue",
+      "blocker": "Hideaway 4.",
+      "refusal": null
+    },
+    {
+      "name": "Mountain",
+      "count": 11,
+      "status": "supported"
+    },
+    {
+      "name": "Outpost Siege",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Patchwork Banner",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Path of Ancestry",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Rampant Growth",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Return to Nature",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Rhythm of the Wild",
+      "count": 1,
+      "status": "residue",
+      "blocker": "Creature spells you control can't be countered.",
+      "refusal": null
+    },
+    {
+      "name": "Rile",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Rishkar's Expertise",
+      "count": 1,
+      "status": "residue",
+      "blocker": "You may cast a spell with mana value 5 or less from your hand without paying its mana cost.",
+      "refusal": null
+    },
+    {
+      "name": "Savage Ventmaw",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Scourge of Valkas",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Seize the Spoils",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Skyship Stalker",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Sol Ring",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Spire Garden",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Strength-Testing Hammer",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Swiftfoot Boots",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Sword of Hours",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Sylvan Tutor",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Taurean Mauler",
+      "count": 1,
+      "status": "residue",
+      "blocker": "Changeling.",
+      "refusal": null
+    },
+    {
+      "name": "The Autonomous Furnace",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "The Hunter Maze",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Thrill of Possibility",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Thunderbreak Regent",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Tormenting Voice",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Tyvar's Stand",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Underdark Rift",
+      "count": 1,
+      "status": "residue",
+      "blocker": "{5}, {T}, Exile this land: Roll a d10.",
+      "refusal": null
+    },
+    {
+      "name": "Vexing Puzzlebox",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Vrondiss, Rage of Ancients",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Warstorm Surge",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Withstand Death",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Wrathful Red Dragon",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Wyll's Reversal",
+      "count": 1,
+      "status": "residue",
+      "blocker": "Choose target spell or ability with one or more targets.",
+      "refusal": null
+    },
+    {
+      "name": "You Look Upon the Tarrasque",
+      "count": 1,
+      "status": "supported"
+    }
+  ],
+  "cards": [
+    {
+      "id": "anger",
+      "oracleId": "eaabd151-2160-4bff-82c0-3fa88659be98",
+      "name": "Anger",
+      "manaCost": "{3}{R}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Incarnation"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "power": 2,
+      "toughness": 2,
+      "text": "Haste\nAs long as this card is in your graveyard and you control a Mountain, creatures you control have haste.",
+      "keywords": [
+        "haste"
+      ],
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "haste",
+          "affected": {
+            "controller": "you",
+            "mode": "each",
+            "of": "permanent",
+            "types": [
+              "Creature"
+            ]
+          },
+          "duration": "asLongAs",
+          "while": {
+            "condition": "controls",
+            "selector": {
+              "of": "permanent",
+              "subtypes": [
+                "Mountain"
+              ]
+            }
+          },
+          "zone": "graveyard"
+        }
+      ]
+    },
+    {
+      "id": "arcane_signet",
+      "oracleId": "0bc7f093-bef0-4f1a-852c-4b75ebf54838",
+      "name": "Arcane Signet",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "{T}: Add one mana of any color in your commander's color identity.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addManaIdentity",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "atarka_world_render",
+      "oracleId": "c0b3bbce-977c-42a9-afcb-dabdfc717c97",
+      "name": "Atarka, World Render",
+      "manaCost": "{5}{R}{G}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dragon"
+      ],
+      "colorIdentity": [
+        "G",
+        "R"
+      ],
+      "power": 6,
+      "toughness": 4,
+      "text": "Flying, trample\nWhenever a Dragon you control attacks, it gains double strike until end of turn.",
+      "keywords": [
+        "flying",
+        "trample"
+      ],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "subtypes": [
+                "Dragon"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "grantKeyword",
+              "keyword": "double_strike",
+              "duration": "untilEndOfTurn",
+              "target": {
+                "of": "permanent",
+                "ref": "triggerObject"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "beast_within",
+      "oracleId": "7735eeba-693b-47e2-bd51-414379cf1016",
+      "name": "Beast Within",
+      "manaCost": "{2}{G}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "G"
+      ],
+      "text": "Destroy target permanent. Its controller creates a 3/3 green Beast creature token.",
+      "spell": {
+        "targets": "targetPermanent",
+        "effects": [
+          {
+            "node": "destroy",
+            "target": {
+              "of": "permanent",
+              "mode": "target"
+            }
+          },
+          {
+            "node": "createToken",
+            "name": "Beast",
+            "power": 3,
+            "toughness": 3,
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              "Beast"
+            ],
+            "colors": [
+              "G"
+            ],
+            "target": {
+              "of": "player",
+              "ref": "targetController"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "big_score",
+      "oracleId": "a5cbd257-c836-493e-bb1a-76242619dea2",
+      "name": "Big Score",
+      "manaCost": "{3}{R}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "text": "As an additional cost to cast this spell, discard a card.\nDraw two cards and create two Treasure tokens. (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "draw",
+            "target": {
+              "controller": "you",
+              "of": "player"
+            },
+            "count": 2
+          },
+          {
+            "node": "createToken",
+            "predefined": "Treasure",
+            "target": {
+              "controller": "you",
+              "of": "player"
+            },
+            "count": 2
+          }
+        ],
+        "additionalCosts": [
+          {
+            "cost": "discard",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "brainstone",
+      "oracleId": "ffac1923-99d0-48e6-b1e7-168e5c324a80",
+      "name": "Brainstone",
+      "manaCost": "{1}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "{2}, {T}, Sacrifice this artifact: Draw three cards, then put two cards from your hand on top of your library in any order.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            },
+            {
+              "cost": "tap"
+            },
+            {
+              "cost": "sacrifice",
+              "selector": {
+                "self": true
+              }
+            }
+          ],
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 3
+            },
+            {
+              "node": "moveZone",
+              "count": 2,
+              "destination": "libraryTop",
+              "target": {
+                "of": "card",
+                "zone": "hand",
+                "mode": "chosen",
+                "controller": "you"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "carnelian_orb_of_dragonkind",
+      "oracleId": "651c967c-8f71-4eb5-b22f-545e55ea050e",
+      "name": "Carnelian Orb of Dragonkind",
+      "manaCost": "{2}{R}",
+      "types": [
+        "Artifact"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "text": "{T}: Add {R}. If that mana is spent on a Dragon creature spell, it gains haste until end of turn.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "R",
+              "amount": 1,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "rider": {
+                "spentOn": {
+                  "of": "spell",
+                  "subtypes": [
+                    "Dragon"
+                  ],
+                  "types": [
+                    "Creature"
+                  ]
+                },
+                "grantKeyword": "haste",
+                "duration": "untilEndOfTurn"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chain_reaction",
+      "oracleId": "086b2564-9114-4ba2-94fd-b490f98f38a7",
+      "name": "Chain Reaction",
+      "manaCost": "{2}{R}{R}",
+      "types": [
+        "Sorcery"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "text": "Chain Reaction deals X damage to each creature, where X is the number of creatures on the battlefield.",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "damage",
+            "amount": {
+              "kind": "count",
+              "of": {
+                "of": "permanent",
+                "types": [
+                  "Creature"
+                ]
+              }
+            },
+            "target": {
+              "of": "permanent",
+              "mode": "each",
+              "types": [
+                "Creature"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "cinder_glade",
+      "oracleId": "dfac0258-e148-4d7d-8ded-fc2466d9caa6",
+      "name": "Cinder Glade",
+      "types": [
+        "Land"
+      ],
+      "subtypes": [
+        "Mountain",
+        "Forest"
+      ],
+      "colorIdentity": [
+        "G",
+        "R"
+      ],
+      "text": "({T}: Add {R} or {G}.)\nThis land enters tapped unless you control two or more basic lands.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "enterTapped"
+          },
+          "duration": "indefinite",
+          "unless": {
+            "condition": "controls",
+            "selector": {
+              "of": "permanent",
+              "types": [
+                "Land"
+              ],
+              "supertypes": [
+                "Basic"
+              ]
+            },
+            "atLeast": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "colossal_majesty",
+      "oracleId": "cac95494-0db0-4bec-8665-998431a6f76b",
+      "name": "Colossal Majesty",
+      "manaCost": "{2}{G}",
+      "types": [
+        "Enchantment"
+      ],
+      "colorIdentity": [
+        "G"
+      ],
+      "text": "At the beginning of your upkeep, if you control a creature with power 4 or greater, draw a card.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "upkeep",
+            "source": {
+              "controller": "you",
+              "of": "any"
+            }
+          },
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ],
+          "interveningIf": {
+            "condition": "controls",
+            "selector": {
+              "of": "permanent",
+              "stats": [
+                {
+                  "stat": "power",
+                  "op": ">=",
+                  "value": 4
+                }
+              ],
+              "types": [
+                "Creature"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "command_tower",
+      "oracleId": "0895c9b7-ae7d-4bb3-af17-3b75deb50a25",
+      "name": "Command Tower",
+      "types": [
+        "Land"
+      ],
+      "text": "{T}: Add one mana of any color in your commander's color identity.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addManaIdentity",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "commander_s_sphere",
+      "oracleId": "0b67c4e2-f88b-4e01-85a1-9d5f5b8db13b",
+      "name": "Commander's Sphere",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "{T}: Add one mana of any color in your commander's color identity.\nSacrifice this artifact: Draw a card.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addManaIdentity",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "sacrifice",
+              "selector": {
+                "self": true
+              }
+            }
+          ],
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "component_pouch",
+      "oracleId": "4bb1863e-50f3-4e08-884e-1f58ee55817f",
+      "name": "Component Pouch",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "{T}, Remove a component counter from this artifact: Add two mana of different colors.\n{T}: Roll a d20.\n1—9 | Put a component counter on this artifact.\n10—20 | Put two component counters on this artifact.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            },
+            {
+              "cost": "removeCounters",
+              "kind": "component",
+              "count": 1
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "combinations": [
+                [
+                  "W",
+                  "U"
+                ],
+                [
+                  "W",
+                  "B"
+                ],
+                [
+                  "W",
+                  "R"
+                ],
+                [
+                  "W",
+                  "G"
+                ],
+                [
+                  "U",
+                  "B"
+                ],
+                [
+                  "U",
+                  "R"
+                ],
+                [
+                  "U",
+                  "G"
+                ],
+                [
+                  "B",
+                  "R"
+                ],
+                [
+                  "B",
+                  "G"
+                ],
+                [
+                  "R",
+                  "G"
+                ]
+              ],
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "rollDice",
+              "sides": 20,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "results": [
+                {
+                  "min": 1,
+                  "max": 9,
+                  "effects": [
+                    {
+                      "node": "addCounters",
+                      "kind": "component",
+                      "count": 1,
+                      "target": {
+                        "self": true
+                      }
+                    }
+                  ]
+                },
+                {
+                  "min": 10,
+                  "max": 20,
+                  "effects": [
+                    {
+                      "node": "addCounters",
+                      "kind": "component",
+                      "count": 2,
+                      "target": {
+                        "self": true
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cultivate",
+      "oracleId": "8b755881-a72d-4e21-a369-d2924eb4585a",
+      "name": "Cultivate",
+      "manaCost": "{2}{G}",
+      "types": [
+        "Sorcery"
+      ],
+      "colorIdentity": [
+        "G"
+      ],
+      "text": "Search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle.",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "search",
+            "filter": {
+              "of": "card",
+              "types": [
+                "Land"
+              ],
+              "supertypes": [
+                "Basic"
+              ]
+            },
+            "count": 2,
+            "upTo": true,
+            "reveal": true,
+            "shuffle": "after",
+            "destinations": [
+              "battlefieldTapped",
+              "hand"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "desert",
+      "oracleId": "195107ad-879d-4b02-a44a-a3ba70fedf88",
+      "name": "Desert",
+      "types": [
+        "Land"
+      ],
+      "subtypes": [
+        "Desert"
+      ],
+      "text": "{T}: Add {C}.\n{T}: This land deals 1 damage to target attacking creature. Activate only during the end of combat step.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "C",
+              "amount": 1,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "damage",
+              "amount": 1,
+              "target": {
+                "of": "permanent",
+                "mode": "target",
+                "types": [
+                  "Creature"
+                ],
+                "state": [
+                  "attacking"
+                ]
+              }
+            }
+          ],
+          "activateIf": {
+            "condition": "step",
+            "step": "endOfCombat"
+          }
+        }
+      ]
+    },
+    {
+      "id": "dragon_tempest",
+      "oracleId": "b9bacb46-fd1d-459b-81c2-d7d08fe73848",
+      "name": "Dragon Tempest",
+      "manaCost": "{1}{R}",
+      "types": [
+        "Enchantment"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "text": "Whenever a creature you control with flying enters, it gains haste until end of turn.\nWhenever a Dragon you control enters, it deals X damage to any target, where X is the number of Dragons you control.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ],
+              "anyKeywords": [
+                "flying"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "grantKeyword",
+              "keyword": "haste",
+              "duration": "untilEndOfTurn",
+              "target": {
+                "of": "permanent",
+                "ref": "triggerObject"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "subtypes": [
+                "Dragon"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "damage",
+              "amount": {
+                "kind": "count",
+                "of": {
+                  "of": "permanent",
+                  "controller": "you",
+                  "subtypes": [
+                    "Dragon"
+                  ]
+                }
+              },
+              "target": {
+                "mode": "target",
+                "of": "any"
+              },
+              "source": {
+                "of": "permanent",
+                "ref": "triggerObject"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dragon_s_hoard",
+      "oracleId": "8cf77dc4-763b-41b7-a5da-0ef2734f08e6",
+      "name": "Dragon's Hoard",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "Whenever a Dragon you control enters, put a gold counter on this artifact.\n{T}, Remove a gold counter from this artifact: Draw a card.\n{T}: Add one mana of any color.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "subtypes": [
+                "Dragon"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "addCounters",
+              "kind": "gold",
+              "count": 1,
+              "target": {
+                "self": true
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            },
+            {
+              "cost": "removeCounters",
+              "kind": "gold",
+              "count": 1
+            }
+          ],
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "W",
+              "orColors": [
+                "U",
+                "B",
+                "R",
+                "G"
+              ],
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dragonborn_champion",
+      "oracleId": "9e51ccf9-d55d-4231-8ff5-ef3ca1485c8d",
+      "name": "Dragonborn Champion",
+      "manaCost": "{2}{R}{G}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dragon",
+        "Warrior"
+      ],
+      "colorIdentity": [
+        "G",
+        "R"
+      ],
+      "power": 5,
+      "toughness": 3,
+      "text": "Trample\nWhenever a source you control deals 5 or more damage to a player, draw a card.",
+      "keywords": [
+        "trample"
+      ],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "dealsDamage",
+            "source": {
+              "of": "any",
+              "controller": "you"
+            },
+            "recipient": {
+              "of": "player"
+            },
+            "amountAtLeast": 5
+          },
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dragonhawk_fate_s_tempest",
+      "oracleId": "f7f435bc-1716-4412-9505-a1f2f2d83d08",
+      "name": "Dragonhawk, Fate's Tempest",
+      "manaCost": "{3}{R}{R}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Bird",
+        "Dragon"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "power": 5,
+      "toughness": 5,
+      "text": "Flying\nWhenever Dragonhawk enters or attacks, exile the top X cards of your library, where X is the number of creatures you control with power 4 or greater. You may play those cards until your next end step. At the beginning of your next end step, Dragonhawk deals 2 damage to each opponent for each of those cards that are still exiled.",
+      "keywords": [
+        "flying"
+      ],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            },
+            "orOn": [
+              "attacks"
+            ]
+          },
+          "effects": [
+            {
+              "node": "exileTop",
+              "count": {
+                "kind": "count",
+                "of": {
+                  "of": "permanent",
+                  "types": [
+                    "Creature"
+                  ],
+                  "controller": "you",
+                  "stats": [
+                    {
+                      "stat": "power",
+                      "op": ">=",
+                      "value": 4
+                    }
+                  ]
+                }
+              },
+              "play": "untilYourNextEndStep",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            },
+            {
+              "node": "delayed",
+              "at": "yourNextEndStep",
+              "ability": {
+                "effects": [
+                  {
+                    "node": "damage",
+                    "amount": {
+                      "kind": "stillExiled",
+                      "times": 2
+                    },
+                    "target": {
+                      "of": "player",
+                      "mode": "each",
+                      "controller": "opponent"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dragonlord_s_servant",
+      "oracleId": "faf81ae0-0b35-45ef-a50d-6cecf0c0eeeb",
+      "name": "Dragonlord's Servant",
+      "manaCost": "{1}{R}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Goblin",
+        "Shaman"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "power": 1,
+      "toughness": 3,
+      "text": "Dragon spells you cast cost {1} less to cast.",
+      "abilities": [
+        {
+          "kind": "costModifier",
+          "appliesTo": "spell",
+          "direction": "reduce",
+          "amount": {
+            "mana": "{1}"
+          },
+          "affected": {
+            "of": "spell",
+            "controller": "you",
+            "subtypes": [
+              "Dragon"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "dragonmaster_outcast",
+      "oracleId": "b6fb79c3-cd32-4045-8177-e52841eea65b",
+      "name": "Dragonmaster Outcast",
+      "manaCost": "{R}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Shaman"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "power": 1,
+      "toughness": 1,
+      "text": "At the beginning of your upkeep, if you control six or more lands, create a 5/5 red Dragon creature token with flying.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "upkeep",
+            "source": {
+              "controller": "you",
+              "of": "any"
+            }
+          },
+          "effects": [
+            {
+              "node": "createToken",
+              "name": "Dragon",
+              "power": 5,
+              "toughness": 5,
+              "types": [
+                "Creature"
+              ],
+              "subtypes": [
+                "Dragon"
+              ],
+              "colors": [
+                "R"
+              ],
+              "keywords": [
+                "flying"
+              ],
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ],
+          "interveningIf": {
+            "condition": "controls",
+            "selector": {
+              "of": "permanent",
+              "types": [
+                "Land"
+              ]
+            },
+            "atLeast": 6
+          }
+        }
+      ]
+    },
+    {
+      "id": "dragonspeaker_shaman",
+      "oracleId": "6a29f36b-7911-4d84-a3ae-546b131d5159",
+      "name": "Dragonspeaker Shaman",
+      "manaCost": "{1}{R}{R}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Barbarian",
+        "Shaman"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "power": 2,
+      "toughness": 2,
+      "text": "Dragon spells you cast cost {2} less to cast.",
+      "abilities": [
+        {
+          "kind": "costModifier",
+          "appliesTo": "spell",
+          "direction": "reduce",
+          "amount": {
+            "mana": "{2}"
+          },
+          "affected": {
+            "of": "spell",
+            "controller": "you",
+            "subtypes": [
+              "Dragon"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "earthquake_dragon",
+      "oracleId": "1903200d-0350-48a9-ac7c-b851f7df647f",
+      "name": "Earthquake Dragon",
+      "manaCost": "{14}{G}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Elemental",
+        "Dragon"
+      ],
+      "colorIdentity": [
+        "G"
+      ],
+      "power": 10,
+      "toughness": 10,
+      "text": "This spell costs {X} less to cast, where X is the total mana value of Dragons you control.\nFlying, trample\n{2}{G}, Sacrifice a land: Return this card from your graveyard to your hand.",
+      "keywords": [
+        "flying",
+        "trample"
+      ],
+      "costModifier": {
+        "direction": "reduce",
+        "amount": {
+          "totalManaValue": {
+            "of": "permanent",
+            "controller": "you",
+            "subtypes": [
+              "Dragon"
+            ]
+          }
+        }
+      },
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}{G}"
+            },
+            {
+              "cost": "sacrifice",
+              "selector": {
+                "of": "permanent",
+                "types": [
+                  "Land"
+                ],
+                "controller": "you"
+              }
+            }
+          ],
+          "zone": "graveyard",
+          "effects": [
+            {
+              "node": "moveZone",
+              "destination": "hand",
+              "target": {
+                "self": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "exotic_orchard",
+      "oracleId": "27b047e3-0d41-45e2-98e9-9391d7923a1e",
+      "name": "Exotic Orchard",
+      "types": [
+        "Land"
+      ],
+      "text": "{T}: Add one mana of any color that a land an opponent controls could produce.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "couldProduce": {
+                "of": "permanent",
+                "controller": "opponent",
+                "types": [
+                  "Land"
+                ]
+              },
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "explore",
+      "oracleId": "b8f566ea-8283-4afa-9ac8-737e26419283",
+      "name": "Explore",
+      "manaCost": "{1}{G}",
+      "types": [
+        "Sorcery"
+      ],
+      "colorIdentity": [
+        "G"
+      ],
+      "text": "You may play an additional land this turn.\nDraw a card.",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "additionalLand",
+            "target": {
+              "controller": "you",
+              "of": "player"
+            },
+            "count": 1
+          },
+          {
+            "node": "draw",
+            "target": {
+              "controller": "you",
+              "of": "player"
+            },
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "forest",
+      "oracleId": "b34bb2dc-c1af-4d77-b0b3-a0fb342a5fc6",
+      "name": "Forest",
+      "supertypes": [
+        "Basic"
+      ],
+      "types": [
+        "Land"
+      ],
+      "subtypes": [
+        "Forest"
+      ],
+      "colorIdentity": [
+        "G"
+      ]
+    },
+    {
+      "id": "game_trail",
+      "oracleId": "00de57d2-7cb6-4337-9bc6-f6711e4dfabf",
+      "name": "Game Trail",
+      "types": [
+        "Land"
+      ],
+      "colorIdentity": [
+        "G",
+        "R"
+      ],
+      "text": "As this land enters, you may reveal a Mountain or Forest card from your hand. If you don't, this land enters tapped.\n{T}: Add {R} or {G}.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "enterTapped"
+          },
+          "duration": "indefinite",
+          "optionalCost": {
+            "kind": "reveal",
+            "from": "hand",
+            "card": {
+              "anySubtypes": [
+                "Mountain",
+                "Forest"
+              ]
+            }
+          }
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "R",
+              "orColors": [
+                "G"
+              ],
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "garruk_s_uprising",
+      "oracleId": "3127ae9b-a7a7-43ec-89d7-688f8445b33d",
+      "name": "Garruk's Uprising",
+      "manaCost": "{2}{G}",
+      "types": [
+        "Enchantment"
+      ],
+      "colorIdentity": [
+        "G"
+      ],
+      "text": "When this enchantment enters, if you control a creature with power 4 or greater, draw a card.\nCreatures you control have trample. (Each of those creatures can deal excess combat damage to the player or planeswalker it's attacking.)\nWhenever a creature you control with power 4 or greater enters, draw a card.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ],
+          "interveningIf": {
+            "condition": "controls",
+            "selector": {
+              "of": "permanent",
+              "stats": [
+                {
+                  "stat": "power",
+                  "op": ">=",
+                  "value": 4
+                }
+              ],
+              "types": [
+                "Creature"
+              ]
+            }
+          }
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "trample",
+          "affected": {
+            "controller": "you",
+            "mode": "each",
+            "of": "permanent",
+            "types": [
+              "Creature"
+            ]
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "of": "permanent",
+              "stats": [
+                {
+                  "stat": "power",
+                  "op": ">=",
+                  "value": 4
+                }
+              ],
+              "controller": "you",
+              "types": [
+                "Creature"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "goblin_anarchomancer",
+      "oracleId": "e9319f13-1f2b-429c-9d61-e58a3cbec86a",
+      "name": "Goblin Anarchomancer",
+      "manaCost": "{R}{G}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Goblin",
+        "Shaman"
+      ],
+      "colorIdentity": [
+        "G",
+        "R"
+      ],
+      "power": 2,
+      "toughness": 2,
+      "text": "Each spell you cast that's red or green costs {1} less to cast.",
+      "abilities": [
+        {
+          "kind": "costModifier",
+          "appliesTo": "spell",
+          "direction": "reduce",
+          "amount": {
+            "mana": "{1}"
+          },
+          "affected": {
+            "of": "spell",
+            "controller": "you",
+            "anyColors": [
+              "R",
+              "G"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "goldspan_dragon",
+      "oracleId": "716b3ea2-45b7-4a8f-af72-de7f4e510eff",
+      "name": "Goldspan Dragon",
+      "manaCost": "{3}{R}{R}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dragon"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "power": 4,
+      "toughness": 4,
+      "text": "Flying, haste\nWhenever this creature attacks or becomes the target of a spell, create a Treasure token.\nTreasures you control have \"{T}, Sacrifice this artifact: Add two mana of any one color.\"",
+      "keywords": [
+        "flying",
+        "haste"
+      ],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "orOn": [
+              "becomesTarget"
+            ],
+            "source": {
+              "self": true
+            },
+            "by": {
+              "of": "spell"
+            }
+          },
+          "effects": [
+            {
+              "node": "createToken",
+              "predefined": "Treasure",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "kind": "static",
+          "static": "grantAbility",
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "controller": "you",
+            "subtypes": [
+              "Treasure"
+            ]
+          },
+          "duration": "indefinite",
+          "ability": {
+            "kind": "activated",
+            "costs": [
+              {
+                "cost": "tap"
+              },
+              {
+                "cost": "sacrifice",
+                "selector": {
+                  "self": true
+                }
+              }
+            ],
+            "effects": [
+              {
+                "node": "addMana",
+                "color": "W",
+                "orColors": [
+                  "U",
+                  "B",
+                  "R",
+                  "G"
+                ],
+                "amount": 2,
+                "target": {
+                  "controller": "you",
+                  "of": "player"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "green_sun_s_twilight",
+      "oracleId": "0221330a-3e7a-40aa-9c78-85c88a4c1a53",
+      "name": "Green Sun's Twilight",
+      "manaCost": "{X}{G}",
+      "types": [
+        "Sorcery"
+      ],
+      "colorIdentity": [
+        "G"
+      ],
+      "text": "Reveal the top X plus one cards of your library. Choose a creature card and/or a land card from among them. Put those cards into your hand and the rest on the bottom of your library in a random order. If X is 5 or more, instead put the chosen cards onto the battlefield or into your hand and the rest on the bottom of your library in a random order.",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "lookTop",
+            "count": {
+              "kind": "x",
+              "plus": 1
+            },
+            "reveal": true,
+            "take": {
+              "each": [
+                {
+                  "of": "card",
+                  "types": [
+                    "Creature"
+                  ]
+                },
+                {
+                  "of": "card",
+                  "types": [
+                    "Land"
+                  ]
+                }
+              ],
+              "atLeast": 1
+            },
+            "destination": "hand",
+            "alternative": {
+              "destination": "battlefield",
+              "if": {
+                "condition": "compare",
+                "left": {
+                  "kind": "x"
+                },
+                "op": "atLeast",
+                "right": 5
+              }
+            },
+            "rest": "bottomRandom"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gruul_turf",
+      "oracleId": "657243dd-e479-4f4b-99d2-09b55d833a35",
+      "name": "Gruul Turf",
+      "types": [
+        "Land"
+      ],
+      "colorIdentity": [
+        "G",
+        "R"
+      ],
+      "text": "This land enters tapped.\nWhen this land enters, return a land you control to its owner's hand.\n{T}: Add {R}{G}.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "enterTapped"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "moveZone",
+              "destination": "hand",
+              "target": {
+                "of": "permanent",
+                "types": [
+                  "Land"
+                ],
+                "mode": "chosen",
+                "controller": "you"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "R",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            },
+            {
+              "node": "addMana",
+              "color": "G",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "haven_of_the_spirit_dragon",
+      "oracleId": "acc9c16a-5e72-43bd-87e1-56a16aa892f5",
+      "name": "Haven of the Spirit Dragon",
+      "types": [
+        "Land"
+      ],
+      "text": "{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a Dragon creature spell.\n{2}, {T}, Sacrifice this land: Return target Dragon creature card or Ugin planeswalker card from your graveyard to your hand.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "C",
+              "amount": 1,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "W",
+              "orColors": [
+                "U",
+                "B",
+                "R",
+                "G"
+              ],
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "spendOnly": {
+                "cast": {
+                  "of": "spell",
+                  "subtypes": [
+                    "Dragon"
+                  ],
+                  "types": [
+                    "Creature"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            },
+            {
+              "cost": "tap"
+            },
+            {
+              "cost": "sacrifice",
+              "selector": {
+                "self": true
+              }
+            }
+          ],
+          "effects": [
+            {
+              "node": "moveZone",
+              "destination": "hand",
+              "target": {
+                "of": "card",
+                "mode": "target",
+                "controller": "you",
+                "zone": "graveyard",
+                "anyOf": [
+                  {
+                    "subtypes": [
+                      "Dragon"
+                    ],
+                    "types": [
+                      "Creature"
+                    ]
+                  },
+                  {
+                    "subtypes": [
+                      "Ugin"
+                    ],
+                    "types": [
+                      "Planeswalker"
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "heroic_intervention",
+      "oracleId": "24882fa2-3fe9-4c1b-aa3d-0e6488b9db27",
+      "name": "Heroic Intervention",
+      "manaCost": "{1}{G}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "G"
+      ],
+      "text": "Permanents you control gain hexproof and indestructible until end of turn.",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "grantKeyword",
+            "duration": "untilEndOfTurn",
+            "target": {
+              "of": "permanent",
+              "controller": "you",
+              "mode": "each"
+            },
+            "keywords": [
+              "hexproof",
+              "indestructible"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "hoard_smelter_dragon",
+      "oracleId": "cf9db2be-3c95-45a2-ab85-694e3bd3bf1d",
+      "name": "Hoard-Smelter Dragon",
+      "manaCost": "{4}{R}{R}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dragon"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "power": 5,
+      "toughness": 5,
+      "text": "Flying\n{3}{R}: Destroy target artifact. This creature gets +X/+0 until end of turn, where X is that artifact's mana value.",
+      "keywords": [
+        "flying"
+      ],
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}{R}"
+            }
+          ],
+          "effects": [
+            {
+              "node": "destroy",
+              "target": {
+                "of": "permanent",
+                "types": [
+                  "Artifact"
+                ],
+                "mode": "target"
+              }
+            },
+            {
+              "node": "pump",
+              "power": {
+                "kind": "statOf",
+                "stat": "manaValue",
+                "of": "target"
+              },
+              "toughness": 0,
+              "duration": "untilEndOfTurn",
+              "target": {
+                "self": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "klauth_s_will",
+      "oracleId": "639926c1-c4b4-4a49-b125-0e1b584c5bb8",
+      "name": "Klauth's Will",
+      "manaCost": "{X}{R}{R}{G}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "G",
+        "R"
+      ],
+      "text": "Choose one. If you control a commander as you cast this spell, you may choose both instead.\n• Breathe Flame — Klauth's Will deals X damage to each creature without flying.\n• Smash Relics — Destroy up to X target artifacts and/or enchantments.",
+      "spell": {
+        "modes": {
+          "least": 1,
+          "most": 1,
+          "list": [
+            {
+              "name": "Breathe Flame",
+              "targets": "none",
+              "effects": [
+                {
+                  "node": "damage",
+                  "amount": {
+                    "kind": "x"
+                  },
+                  "target": {
+                    "of": "permanent",
+                    "mode": "each",
+                    "types": [
+                      "Creature"
+                    ],
+                    "notKeywords": [
+                      "flying"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Smash Relics",
+              "targets": "targetArtifactOrEnchantment",
+              "effects": [
+                {
+                  "node": "destroy",
+                  "target": {
+                    "of": "permanent",
+                    "mode": "target",
+                    "anyTypes": [
+                      "Artifact",
+                      "Enchantment"
+                    ],
+                    "quantity": {
+                      "kind": "upTo",
+                      "n": {
+                        "kind": "x"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "mostIf": {
+            "most": 2,
+            "if": {
+              "condition": "controlsCommander"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "magmaquake",
+      "oracleId": "a52037df-0be1-4c99-b9eb-b033157af203",
+      "name": "Magmaquake",
+      "manaCost": "{X}{R}{R}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "text": "Magmaquake deals X damage to each creature without flying and each planeswalker.",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "damage",
+            "amount": {
+              "kind": "x"
+            },
+            "target": {
+              "of": "permanent",
+              "mode": "each",
+              "anyOf": [
+                {
+                  "types": [
+                    "Creature"
+                  ],
+                  "notKeywords": [
+                    "flying"
+                  ]
+                },
+                {
+                  "types": [
+                    "Planeswalker"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "mithril_coat",
+      "oracleId": "3dc364f3-3094-4660-80ca-9418588c7fde",
+      "name": "Mithril Coat",
+      "manaCost": "{3}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Flash\nIndestructible\nWhen Mithril Coat enters, attach it to target legendary creature you control.\nEquipped creature has indestructible.\nEquip {3}",
+      "keywords": [
+        "flash",
+        "indestructible"
+      ],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "attach",
+              "attachment": {
+                "self": true
+              },
+              "to": {
+                "of": "permanent",
+                "controller": "you",
+                "supertypes": [
+                  "Legendary"
+                ],
+                "types": [
+                  "Creature"
+                ],
+                "mode": "target"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "indestructible"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mossfire_valley",
+      "oracleId": "23bbd091-f6ff-4514-97aa-42c08164b4eb",
+      "name": "Mossfire Valley",
+      "types": [
+        "Land"
+      ],
+      "colorIdentity": [
+        "G",
+        "R"
+      ],
+      "text": "{1}, {T}: Add {R}{G}.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{1}"
+            },
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "R",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            },
+            {
+              "node": "addMana",
+              "color": "G",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mountain",
+      "oracleId": "a3fb7228-e76b-4e96-a40e-20b5fed75685",
+      "name": "Mountain",
+      "supertypes": [
+        "Basic"
+      ],
+      "types": [
+        "Land"
+      ],
+      "subtypes": [
+        "Mountain"
+      ],
+      "colorIdentity": [
+        "R"
+      ]
+    },
+    {
+      "id": "outpost_siege",
+      "oracleId": "ebb24fc7-dc71-4712-8c2a-b5920f78e55d",
+      "name": "Outpost Siege",
+      "manaCost": "{3}{R}",
+      "types": [
+        "Enchantment"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "text": "As this enchantment enters, choose Khans or Dragons.\n• Khans — At the beginning of your upkeep, exile the top card of your library. Until end of turn, you may play that card.\n• Dragons — Whenever a creature you control leaves the battlefield, this enchantment deals 1 damage to any target.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "choose",
+            "choose": "word",
+            "options": [
+              "Khans",
+              "Dragons"
+            ]
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "upkeep",
+            "source": {
+              "controller": "you",
+              "of": "any"
+            }
+          },
+          "effects": [
+            {
+              "node": "exileTop",
+              "count": 1,
+              "play": "untilEndOfTurn",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ],
+          "ifChosen": "Khans"
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "leavesBattlefield",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "damage",
+              "amount": 1,
+              "target": {
+                "mode": "target",
+                "of": "any"
+              }
+            }
+          ],
+          "ifChosen": "Dragons"
+        }
+      ]
+    },
+    {
+      "id": "patchwork_banner",
+      "oracleId": "4fb00dbe-1f82-4ba6-b18c-97e816d10d3a",
+      "name": "Patchwork Banner",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "As this artifact enters, choose a creature type.\nCreatures you control of the chosen type get +1/+1.\n{T}: Add one mana of any color.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "choose",
+            "choose": "creatureType"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "controller": "you",
+            "types": [
+              "Creature"
+            ],
+            "subtypes": [
+              {
+                "chosen": "creatureType"
+              }
+            ]
+          },
+          "duration": "indefinite",
+          "power": 1,
+          "toughness": 1
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "W",
+              "orColors": [
+                "U",
+                "B",
+                "R",
+                "G"
+              ],
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "path_of_ancestry",
+      "oracleId": "b473e293-59e3-4e04-acf2-622604aeb25f",
+      "name": "Path of Ancestry",
+      "types": [
+        "Land"
+      ],
+      "text": "This land enters tapped.\n{T}: Add one mana of any color in your commander's color identity. When that mana is spent to cast a creature spell that shares a creature type with your commander, scry 1. (Look at the top card of your library. You may put that card on the bottom.)",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "enterTapped"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addManaIdentity",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "rider": {
+                "spentOn": {
+                  "of": "spell",
+                  "types": [
+                    "Creature"
+                  ],
+                  "sharesTypeWith": "commander"
+                },
+                "effects": [
+                  {
+                    "node": "scry",
+                    "count": 1,
+                    "target": {
+                      "controller": "you",
+                      "of": "player"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rampant_growth",
+      "oracleId": "8539f295-5d58-4436-a73a-b9277c4c7795",
+      "name": "Rampant Growth",
+      "manaCost": "{1}{G}",
+      "types": [
+        "Sorcery"
+      ],
+      "colorIdentity": [
+        "G"
+      ],
+      "text": "Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "search",
+            "filter": {
+              "of": "card",
+              "types": [
+                "Land"
+              ],
+              "supertypes": [
+                "Basic"
+              ]
+            },
+            "shuffle": "after",
+            "destination": "battlefieldTapped"
+          }
+        ]
+      }
+    },
+    {
+      "id": "return_to_nature",
+      "oracleId": "777b8ec4-a783-4297-96b7-4f200d0eb734",
+      "name": "Return to Nature",
+      "manaCost": "{1}{G}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "G"
+      ],
+      "text": "Choose one —\n• Destroy target artifact.\n• Destroy target enchantment.\n• Exile target card from a graveyard.",
+      "spell": {
+        "modes": {
+          "least": 1,
+          "most": 1,
+          "list": [
+            {
+              "targets": "targetArtifact",
+              "effects": [
+                {
+                  "node": "destroy",
+                  "target": {
+                    "of": "permanent",
+                    "types": [
+                      "Artifact"
+                    ],
+                    "mode": "target"
+                  }
+                }
+              ]
+            },
+            {
+              "targets": "targetEnchantment",
+              "effects": [
+                {
+                  "node": "destroy",
+                  "target": {
+                    "of": "permanent",
+                    "types": [
+                      "Enchantment"
+                    ],
+                    "mode": "target"
+                  }
+                }
+              ]
+            },
+            {
+              "targets": "targetCardInGraveyard",
+              "effects": [
+                {
+                  "node": "moveZone",
+                  "destination": "exile",
+                  "target": {
+                    "of": "card",
+                    "zone": "graveyard",
+                    "mode": "target"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "rile",
+      "oracleId": "0c4e0e46-77f1-4ff6-afbc-1a67feceedfb",
+      "name": "Rile",
+      "manaCost": "{R}",
+      "types": [
+        "Sorcery"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "text": "Rile deals 1 damage to target creature you control. That creature gains trample until end of turn.\nDraw a card.",
+      "spell": {
+        "targets": "targetCreatureYouControl",
+        "effects": [
+          {
+            "node": "damage",
+            "amount": 1,
+            "target": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ],
+              "mode": "target"
+            }
+          },
+          {
+            "node": "grantKeyword",
+            "duration": "untilEndOfTurn",
+            "target": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ],
+              "mode": "target"
+            },
+            "keyword": "trample"
+          },
+          {
+            "node": "draw",
+            "target": {
+              "controller": "you",
+              "of": "player"
+            },
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "savage_ventmaw",
+      "oracleId": "f743d85f-754e-4e70-9907-af54acb9e8d4",
+      "name": "Savage Ventmaw",
+      "manaCost": "{4}{R}{G}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dragon"
+      ],
+      "colorIdentity": [
+        "G",
+        "R"
+      ],
+      "power": 4,
+      "toughness": 4,
+      "text": "Flying\nWhenever this creature attacks, add {R}{R}{R}{G}{G}{G}. Until end of turn, you don't lose this mana as steps and phases end.",
+      "keywords": [
+        "flying"
+      ],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "addMana",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "combinations": [
+                [
+                  "R",
+                  "R",
+                  "R",
+                  "G",
+                  "G",
+                  "G"
+                ]
+              ],
+              "keep": "untilEndOfTurn"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scourge_of_valkas",
+      "oracleId": "0a147009-a57c-4ac1-ab81-d8bd8b737631",
+      "name": "Scourge of Valkas",
+      "manaCost": "{2}{R}{R}{R}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dragon"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "power": 4,
+      "toughness": 4,
+      "text": "Flying\nWhenever this creature or another Dragon you control enters, it deals X damage to any target, where X is the number of Dragons you control.\n{R}: This creature gets +1/+0 until end of turn.",
+      "keywords": [
+        "flying"
+      ],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "subtypes": [
+                "Dragon"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "damage",
+              "amount": {
+                "kind": "count",
+                "of": {
+                  "of": "permanent",
+                  "controller": "you",
+                  "subtypes": [
+                    "Dragon"
+                  ]
+                }
+              },
+              "target": {
+                "mode": "target",
+                "of": "any"
+              },
+              "source": {
+                "of": "permanent",
+                "ref": "triggerObject"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{R}"
+            }
+          ],
+          "effects": [
+            {
+              "node": "pump",
+              "target": {
+                "self": true
+              },
+              "power": 1,
+              "toughness": 0,
+              "duration": "untilEndOfTurn"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seize_the_spoils",
+      "oracleId": "58f83528-9110-4895-b5ea-51b90af30a8d",
+      "name": "Seize the Spoils",
+      "manaCost": "{2}{R}",
+      "types": [
+        "Sorcery"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "text": "As an additional cost to cast this spell, discard a card.\nDraw two cards and create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "draw",
+            "target": {
+              "controller": "you",
+              "of": "player"
+            },
+            "count": 2
+          },
+          {
+            "node": "createToken",
+            "predefined": "Treasure",
+            "target": {
+              "controller": "you",
+              "of": "player"
+            }
+          }
+        ],
+        "additionalCosts": [
+          {
+            "cost": "discard",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "skyship_stalker",
+      "oracleId": "bece52d6-fc25-486a-9811-cfc3aeca285b",
+      "name": "Skyship Stalker",
+      "manaCost": "{2}{R}{R}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Cat",
+        "Dragon"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "power": 3,
+      "toughness": 3,
+      "text": "Flying\n{R}: This creature gets +1/+0 until end of turn.\n{R}: This creature gains first strike until end of turn.\n{R}: This creature gains haste until end of turn.",
+      "keywords": [
+        "flying"
+      ],
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{R}"
+            }
+          ],
+          "effects": [
+            {
+              "node": "pump",
+              "target": {
+                "self": true
+              },
+              "power": 1,
+              "toughness": 0,
+              "duration": "untilEndOfTurn"
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{R}"
+            }
+          ],
+          "effects": [
+            {
+              "node": "grantKeyword",
+              "target": {
+                "self": true
+              },
+              "keyword": "first_strike",
+              "duration": "untilEndOfTurn"
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{R}"
+            }
+          ],
+          "effects": [
+            {
+              "node": "grantKeyword",
+              "target": {
+                "self": true
+              },
+              "keyword": "haste",
+              "duration": "untilEndOfTurn"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sol_ring",
+      "oracleId": "6ad8011d-3471-4369-9d68-b264cc027487",
+      "name": "Sol Ring",
+      "manaCost": "{1}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "{T}: Add {C}{C}.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "C",
+              "amount": 2,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spire_garden",
+      "oracleId": "45fe016e-1a09-410c-bbe3-4663ba06c5b7",
+      "name": "Spire Garden",
+      "types": [
+        "Land"
+      ],
+      "colorIdentity": [
+        "G",
+        "R"
+      ],
+      "text": "This land enters tapped unless you have two or more opponents.\n{T}: Add {R} or {G}.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "enterTapped"
+          },
+          "duration": "indefinite",
+          "unless": {
+            "condition": "opponents",
+            "atLeast": 2
+          }
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "R",
+              "orColors": [
+                "G"
+              ],
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "strength_testing_hammer",
+      "oracleId": "4548d471-e78a-473e-84d4-cd2af64c9d28",
+      "name": "Strength-Testing Hammer",
+      "manaCost": "{1}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Whenever equipped creature attacks, roll a six-sided die. That creature gets +X/+0 until end of turn, where X is the result. Then if it has the greatest power or is tied for greatest power among creatures on the battlefield, draw a card.\nEquip {3}",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            }
+          },
+          "effects": [
+            {
+              "node": "rollDice",
+              "sides": 6,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            },
+            {
+              "node": "pump",
+              "power": {
+                "kind": "diceResult"
+              },
+              "toughness": 0,
+              "duration": "untilEndOfTurn",
+              "target": {
+                "of": "permanent",
+                "ref": "triggerObject"
+              }
+            },
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1,
+              "if": {
+                "condition": "compare",
+                "op": "atLeast",
+                "left": {
+                  "kind": "statOf",
+                  "stat": "power",
+                  "of": "triggerObject"
+                },
+                "right": {
+                  "kind": "greatest",
+                  "stat": "power",
+                  "of": {
+                    "of": "permanent",
+                    "types": [
+                      "Creature"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "swiftfoot_boots",
+      "oracleId": "c8b143ad-43ec-4e0d-a440-e348daa31391",
+      "name": "Swiftfoot Boots",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature has hexproof and haste. (It can't be the target of spells or abilities your opponents control. It can attack and {T} no matter when it came under your control.)\nEquip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "hexproof"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "haste"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{1}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sword_of_hours",
+      "oracleId": "abaddcce-9039-4b4e-baf8-fdab304b5c52",
+      "name": "Sword of Hours",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Whenever equipped creature attacks, put a +1/+1 counter on it.\nWhenever equipped creature deals combat damage, roll a d12. If the result is greater than the damage dealt or the result is 12, double the number of +1/+1 counters on that creature.\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            }
+          },
+          "effects": [
+            {
+              "node": "addCounters",
+              "kind": "p1p1",
+              "count": 1,
+              "target": {
+                "of": "permanent",
+                "ref": "triggerObject"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "triggered",
+          "effects": [
+            {
+              "node": "rollDice",
+              "sides": 12,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            },
+            {
+              "node": "doubleCounters",
+              "kind": "p1p1",
+              "target": {
+                "of": "permanent",
+                "ref": "triggerObject"
+              },
+              "if": {
+                "condition": "resultBeats",
+                "amount": {
+                  "kind": "eventAmount"
+                },
+                "orAtLeast": 12
+              }
+            }
+          ],
+          "trigger": {
+            "on": "dealsDamage",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            },
+            "combat": true
+          }
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sylvan_tutor",
+      "oracleId": "935e0cac-51ee-4cb7-a209-f085e0f099ed",
+      "name": "Sylvan Tutor",
+      "manaCost": "{G}",
+      "types": [
+        "Sorcery"
+      ],
+      "colorIdentity": [
+        "G"
+      ],
+      "text": "Search your library for a creature card, reveal it, then shuffle and put that card on top.",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "search",
+            "filter": {
+              "of": "card",
+              "types": [
+                "Creature"
+              ]
+            },
+            "reveal": true,
+            "destination": "libraryTop",
+            "shuffle": "beforePlacing"
+          }
+        ]
+      }
+    },
+    {
+      "id": "the_autonomous_furnace",
+      "oracleId": "e2dd05d5-312e-47f1-873e-c0741ee6ef4a",
+      "name": "The Autonomous Furnace",
+      "types": [
+        "Land"
+      ],
+      "subtypes": [
+        "Sphere"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "text": "This land enters tapped.\n{T}: Add {R}.\n{1}{R}, {T}, Sacrifice this land: Draw a card.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "enterTapped"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "R",
+              "amount": 1,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{1}{R}"
+            },
+            {
+              "cost": "tap"
+            },
+            {
+              "cost": "sacrifice",
+              "selector": {
+                "self": true
+              }
+            }
+          ],
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "the_hunter_maze",
+      "oracleId": "b0ea4975-a944-4585-8711-60f203cffa4a",
+      "name": "The Hunter Maze",
+      "types": [
+        "Land"
+      ],
+      "subtypes": [
+        "Sphere"
+      ],
+      "colorIdentity": [
+        "G"
+      ],
+      "text": "This land enters tapped.\n{T}: Add {G}.\n{1}{G}, {T}, Sacrifice this land: Draw a card.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "enterTapped"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "G",
+              "amount": 1,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{1}{G}"
+            },
+            {
+              "cost": "tap"
+            },
+            {
+              "cost": "sacrifice",
+              "selector": {
+                "self": true
+              }
+            }
+          ],
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "thrill_of_possibility",
+      "oracleId": "1cb0610b-a731-42c2-b93f-0a29f63cebf4",
+      "name": "Thrill of Possibility",
+      "manaCost": "{1}{R}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "text": "As an additional cost to cast this spell, discard a card.\nDraw two cards.",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "draw",
+            "target": {
+              "controller": "you",
+              "of": "player"
+            },
+            "count": 2
+          }
+        ],
+        "additionalCosts": [
+          {
+            "cost": "discard",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "thunderbreak_regent",
+      "oracleId": "bb04f927-0348-4a14-9e74-381f18083f6a",
+      "name": "Thunderbreak Regent",
+      "manaCost": "{2}{R}{R}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dragon"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "power": 4,
+      "toughness": 4,
+      "text": "Flying\nWhenever a Dragon you control becomes the target of a spell or ability an opponent controls, this creature deals 3 damage to that player.",
+      "keywords": [
+        "flying"
+      ],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "becomesTarget",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "subtypes": [
+                "Dragon"
+              ]
+            },
+            "by": {
+              "controller": "opponent"
+            }
+          },
+          "effects": [
+            {
+              "node": "damage",
+              "amount": 3,
+              "target": {
+                "of": "player",
+                "ref": "triggerPlayer"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tormenting_voice",
+      "oracleId": "f307b5b4-e949-4f69-8dc7-856e33a45a16",
+      "name": "Tormenting Voice",
+      "manaCost": "{1}{R}",
+      "types": [
+        "Sorcery"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "text": "As an additional cost to cast this spell, discard a card.\nDraw two cards.",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "draw",
+            "target": {
+              "controller": "you",
+              "of": "player"
+            },
+            "count": 2
+          }
+        ],
+        "additionalCosts": [
+          {
+            "cost": "discard",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "tyvar_s_stand",
+      "oracleId": "4247b667-a0a8-4995-97c7-622d20132f7d",
+      "name": "Tyvar's Stand",
+      "manaCost": "{X}{G}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "G"
+      ],
+      "text": "Target creature you control gets +X/+X and gains hexproof and indestructible until end of turn. (It can't be the target of spells or abilities your opponents control. Damage and effects that say \"destroy\" don't destroy it.)",
+      "spell": {
+        "targets": "targetCreatureYouControl",
+        "effects": [
+          {
+            "node": "pump",
+            "power": {
+              "kind": "x"
+            },
+            "toughness": {
+              "kind": "x"
+            },
+            "duration": "untilEndOfTurn",
+            "target": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ],
+              "mode": "target"
+            }
+          },
+          {
+            "node": "grantKeyword",
+            "duration": "untilEndOfTurn",
+            "target": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ],
+              "mode": "target"
+            },
+            "keywords": [
+              "hexproof",
+              "indestructible"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "vexing_puzzlebox",
+      "oracleId": "7267ab16-2157-4b86-93ea-ca2c0fee064a",
+      "name": "Vexing Puzzlebox",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "Whenever you roll one or more dice, put a number of charge counters on this artifact equal to the result.\n{T}: Add one mana of any color. Roll a d20.\n{T}, Remove 100 charge counters from this artifact: Search your library for an artifact card, put that card onto the battlefield, then shuffle.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "rollsDice",
+            "source": {
+              "controller": "you",
+              "of": "any"
+            }
+          },
+          "effects": [
+            {
+              "node": "addCounters",
+              "kind": "charge",
+              "count": {
+                "kind": "eventAmount"
+              },
+              "target": {
+                "self": true
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "W",
+              "orColors": [
+                "U",
+                "B",
+                "R",
+                "G"
+              ],
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            },
+            {
+              "node": "rollDice",
+              "sides": 20,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            },
+            {
+              "cost": "removeCounters",
+              "kind": "charge",
+              "count": 100
+            }
+          ],
+          "effects": [
+            {
+              "node": "search",
+              "filter": {
+                "of": "card",
+                "types": [
+                  "Artifact"
+                ]
+              },
+              "shuffle": "after",
+              "destination": "battlefield"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vrondiss_rage_of_ancients",
+      "oracleId": "2160c837-342b-409f-a1db-0ec5ac023ccf",
+      "name": "Vrondiss, Rage of Ancients",
+      "manaCost": "{3}{R}{G}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dragon",
+        "Barbarian"
+      ],
+      "colorIdentity": [
+        "G",
+        "R"
+      ],
+      "power": 5,
+      "toughness": 4,
+      "text": "Enrage — Whenever Vrondiss is dealt damage, you may create a 5/4 red and green Dragon Spirit creature token with \"When this token deals damage, sacrifice it.\"\nWhenever you roll one or more dice, you may have Vrondiss deal 1 damage to itself.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "isDealtDamage",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "createToken",
+              "name": "Dragon Spirit",
+              "power": 5,
+              "toughness": 4,
+              "types": [
+                "Creature"
+              ],
+              "subtypes": [
+                "Dragon",
+                "Spirit"
+              ],
+              "colors": [
+                "R",
+                "G"
+              ],
+              "abilities": [
+                {
+                  "kind": "triggered",
+                  "trigger": {
+                    "on": "dealsDamage",
+                    "source": {
+                      "self": true
+                    }
+                  },
+                  "effects": [
+                    {
+                      "node": "sacrifice",
+                      "target": {
+                        "self": true
+                      }
+                    }
+                  ]
+                }
+              ],
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "optional": true
+            }
+          ]
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "rollsDice",
+            "source": {
+              "controller": "you",
+              "of": "any"
+            }
+          },
+          "effects": [
+            {
+              "node": "damage",
+              "target": {
+                "self": true
+              },
+              "amount": 1,
+              "optional": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "warstorm_surge",
+      "oracleId": "42fb1a1c-ab3d-4cdc-a6ff-a591f7481583",
+      "name": "Warstorm Surge",
+      "manaCost": "{5}{R}",
+      "types": [
+        "Enchantment"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "text": "Whenever a creature you control enters, it deals damage equal to its power to any target.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "damage",
+              "amount": {
+                "kind": "statOf",
+                "stat": "power",
+                "of": "triggerObject"
+              },
+              "target": {
+                "mode": "target",
+                "of": "any"
+              },
+              "source": {
+                "of": "permanent",
+                "ref": "triggerObject"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "withstand_death",
+      "oracleId": "c462adf3-4ade-4b90-bdec-7247b080471f",
+      "name": "Withstand Death",
+      "manaCost": "{G}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "G"
+      ],
+      "text": "Target creature gains indestructible until end of turn. (Damage and effects that say \"destroy\" don't destroy it. If its toughness is 0 or less, it still dies.)",
+      "spell": {
+        "targets": "targetCreature",
+        "effects": [
+          {
+            "node": "grantKeyword",
+            "keywords": [
+              "indestructible"
+            ],
+            "duration": "untilEndOfTurn",
+            "target": {
+              "mode": "target",
+              "of": "permanent",
+              "types": [
+                "Creature"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "wrathful_red_dragon",
+      "oracleId": "17c2a962-994a-49f1-8c4e-ebcc43c3c92a",
+      "name": "Wrathful Red Dragon",
+      "manaCost": "{3}{R}{R}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Dragon"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "power": 5,
+      "toughness": 5,
+      "text": "Flying\nWhenever a Dragon you control is dealt damage, it deals that much damage to any target that isn't a Dragon.",
+      "keywords": [
+        "flying"
+      ],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "isDealtDamage",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "subtypes": [
+                "Dragon"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "damage",
+              "amount": {
+                "kind": "eventAmount"
+              },
+              "target": {
+                "mode": "target",
+                "of": "any",
+                "notSubtypes": [
+                  "Dragon"
+                ]
+              },
+              "source": {
+                "of": "permanent",
+                "ref": "triggerObject"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "you_look_upon_the_tarrasque",
+      "oracleId": "231a6f8a-624a-4bff-8648-0b4ef910a6aa",
+      "name": "You Look Upon the Tarrasque",
+      "manaCost": "{4}{G}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "G"
+      ],
+      "text": "Choose one —\n• Run and Hide — Prevent all combat damage that would be dealt to you and creatures you control this turn.\n• Gather Your Courage — Target creature gets +5/+5 and gains indestructible until end of turn. All creatures your opponents control able to block that creature this turn do so.",
+      "spell": {
+        "modes": {
+          "least": 1,
+          "most": 1,
+          "list": [
+            {
+              "name": "Run and Hide",
+              "targets": "none",
+              "effects": [
+                {
+                  "node": "preventDamage",
+                  "amount": "all",
+                  "damageScope": "combat",
+                  "duration": "untilEndOfTurn",
+                  "target": {
+                    "controller": "you",
+                    "of": "player"
+                  },
+                  "also": {
+                    "controller": "you",
+                    "mode": "each",
+                    "of": "permanent",
+                    "types": [
+                      "Creature"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Gather Your Courage",
+              "targets": "targetCreature",
+              "effects": [
+                {
+                  "node": "pump",
+                  "power": 5,
+                  "toughness": 5,
+                  "duration": "untilEndOfTurn",
+                  "target": {
+                    "mode": "target",
+                    "of": "permanent",
+                    "types": [
+                      "Creature"
+                    ]
+                  }
+                },
+                {
+                  "node": "grantKeyword",
+                  "keyword": "indestructible",
+                  "duration": "untilEndOfTurn",
+                  "target": {
+                    "mode": "target",
+                    "of": "permanent",
+                    "types": [
+                      "Creature"
+                    ]
+                  }
+                },
+                {
+                  "node": "mustBlock",
+                  "duration": "untilEndOfTurn",
+                  "by": {
+                    "controller": "opponent",
+                    "mode": "each",
+                    "of": "permanent",
+                    "types": [
+                      "Creature"
+                    ]
+                  },
+                  "target": {
+                    "mode": "target",
+                    "of": "permanent",
+                    "types": [
+                      "Creature"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
