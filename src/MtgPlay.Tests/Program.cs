@@ -17,6 +17,19 @@ public static partial class Program
     private static int _pass, _fail;
     /// <summary>`--only <text>`: run only the tests whose name contains it (local re-runs; CI runs everything).</summary>
     private static string? _only;
+    /// <summary>`--part <name>`: one of <see cref="Parts"/>, the share of the suite one CI job runs (O-30). Every test is
+    /// in exactly one part and a new test is in "rest", so none can be missed. `--slice k/n` cuts the "coverage" part's
+    /// 100 games into n jobs. `--list` prints the names the other options select, without running them.</summary>
+    private static string? _part;
+    private static readonly string[] Parts = { "rest", "bot", "menus", "coverage" };
+    private static int _slice, _slices = 1;
+    private static bool _list;
+
+    private static string PartOf(string name) =>
+        name.StartsWith("ui: every request kind", StringComparison.Ordinal) ? "coverage"
+        : name.StartsWith("§2.7 menus, live", StringComparison.Ordinal) ? "menus"
+        : name.StartsWith("bot-v1", StringComparison.Ordinal) || name.StartsWith("finish line:", StringComparison.Ordinal) ? "bot"
+        : "rest";   // HundredGames, the record schema and the goldens stay together: the later two read its records
     private static string Root = "";
     private static string DecksDir => Path.Combine(Root, "decks");
     public const string GoldenFile = "tests/golden/records-seed0-2.jsonl";
@@ -27,6 +40,20 @@ public static partial class Program
         Root = Decks.FindRepoRoot();
         int oi = Array.IndexOf(args, "--only");
         if (oi >= 0 && oi + 1 < args.Length) _only = args[oi + 1];
+        int pi = Array.IndexOf(args, "--part"), si = Array.IndexOf(args, "--slice");
+        _list = args.Contains("--list");
+        if (pi >= 0)
+        {
+            _part = pi + 1 < args.Length ? args[pi + 1] : "";
+            if (!Parts.Contains(_part)) { Console.Error.WriteLine($"--part takes one of: {string.Join(", ", Parts)}"); return 2; }
+        }
+        if (si >= 0)
+        {
+            var kn = (si + 1 < args.Length ? args[si + 1] : "").Split('/');
+            if (_part != "coverage" || kn.Length != 2 || !int.TryParse(kn[0], out _slice) || !int.TryParse(kn[1], out _slices) || _slice < 0 || _slice >= _slices)
+            { Console.Error.WriteLine("--slice takes k/n with 0 <= k < n, and only with --part coverage"); return 2; }
+        }
+
         if (args.Contains("--collar-hold"))
         {
             // Screenshot aid (report only, ruling PLAY-2026-12-10-repin-0.3.34 §4): the page left at the Collar's
@@ -100,15 +127,20 @@ public static partial class Program
         RepinNewRequestTests();
         QuietStopTests();
 
+        if (_list) return 0;
         Console.WriteLine($"RESULT: {_pass} passed, {_fail} failed");
-        return _fail == 0 ? 0 : 1;
+        return _fail == 0 && (_part == null || _pass > 0) ? 0 : 1;
     }
 
     private static void Test(string name, Action body)
     {
         if (_only != null && !name.Contains(_only, StringComparison.Ordinal)) return;
+        if (_part != null && PartOf(name) != _part) return;
+        if (_list) { Console.WriteLine(name); return; }
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         try { body(); _pass++; Console.WriteLine($"PASS {name}"); }
         catch (Exception e) { _fail++; Console.WriteLine($"FAIL {name}: {e.GetType().Name}: {e.Message}"); }
+        if (clock.Elapsed.TotalSeconds >= 30) Console.WriteLine($"TIME {clock.Elapsed.TotalSeconds:F0} s: {name}");
     }
 
     private static void Assert(bool cond, string msg) { if (!cond) throw new Exception(msg); }

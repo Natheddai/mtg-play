@@ -485,14 +485,15 @@ public static partial class Program
     private static void MenuSentencesLive()
     {
         var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
-        var probes = new List<SentenceProbe>();
-        for (int i = 0; i < 30; i++)
+        var seats = new SentenceProbe[30][];
+        System.Threading.Tasks.Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(Enumerable.Range(0, 30).ToArray(), loadBalance: true),
+            new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
         {
-            var agents = Enumerable.Range(0, 4).Select(_ => new SentenceProbe()).ToArray();
-            probes.AddRange(agents);
+            var agents = seats[i] = Enumerable.Range(0, 4).Select(_ => new SentenceProbe()).ToArray();
             var g = Runner.PlayGame(setup, agents.Cast<IAgent>().ToArray(), (ulong)i, new RunOptions(), keepLog: false);
             Assert(g.AgentError == null, $"game {i}: {g.AgentError}");
-        }
+        });
+        var probes = seats.SelectMany(x => x).ToList();
         int n = probes.Sum(p => p.Checked);
         var missing = probes.SelectMany(p => p.Missing).Distinct().ToList();
         var clashes = probes.SelectMany(p => p.Clashes).Distinct().ToList();

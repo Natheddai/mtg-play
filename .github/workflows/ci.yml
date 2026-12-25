@@ -31,11 +31,14 @@ jobs:
           if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="$(git rev-parse HEAD~1)"; fi
           python3 tools/state-budget/state_budget.py --file HANDOFF.md --archive docs/archive/handoff-archive.md --ids 'O-[0-9]+[a-z]?' --base "$base"
 
+  # The suite in side-by-side jobs, so the whole run ends within 40 minutes (O-30). "rest" is every test no other part
+  # names (and the 100-game run); "coverage-k" runs every 8th of the 100-game page-form test's games, from seed k.
   build-test-run:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        part: [rest, bot, menus, coverage-0, coverage-1, coverage-2, coverage-3, coverage-4, coverage-5, coverage-6, coverage-7]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -52,15 +55,18 @@ jobs:
           dotnet build src/MtgPlay.Ui -c Release
       - name: suite
         run: |
-          dotnet run --project src/MtgPlay.Tests -c Release --no-build > suite.log 2>&1 || { cat suite.log; exit 1; }
-          grep -E "FAIL|SKIP|RESULT" suite.log
+          part="${{ matrix.part }}"
+          args="--part ${part%-*}"
+          if [[ "$part" == coverage-* ]]; then args="$args --slice ${part#*-}/8"; fi
+          dotnet run --project src/MtgPlay.Tests -c Release --no-build -- $args > suite.log 2>&1 || { cat suite.log; exit 1; }
+          grep -E "FAIL|SKIP|TIME|RESULT" suite.log
       - name: run 100 games
-        if: always()
+        if: always() && matrix.part == 'rest'
         run: |
           dotnet run --project src/MtgPlay.Cli -c Release --no-build -- run --games 100 --seed 0 --parallel 2 --agents bot-v1,random-2,random-2,random-2 --out out/records.jsonl --summary out/summary.json
           echo "records.jsonl sha256 ($RUNNER_OS): $(sha256sum out/records.jsonl | cut -d' ' -f1)"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: always()
+        if: always() && matrix.part == 'rest'
         with:
           name: run-${{ runner.os }}
           path: |
@@ -97,8 +103,8 @@ jobs:
   # Play 0.6.0 (bot-v1 1.4.0): judged on seeds 11000-11999 (BASE below); a manual run
   # names its first seed (practice 2000, old finish line 0). The shards don't wait for the suite.
   # Ruling PLAY-2026-12-17-bot-v1-step2b §3, the finish line: bot-v1 against three random-2, 1,000 games, the bot
-  # rotated through the four deck seats by seed (250 each), 60 turns per player. Cut into eight seed ranges of 125
-  # games that run side by side; `join` puts them back in seed order (equal to one unsplit run: suite test "finish
+  # rotated through the four deck seats by seed (250 each), 60 turns per player. Cut into twenty seed ranges of 50
+  # games that run side by side (O-30); `join` puts them back in seed order (equal to one unsplit run: suite test "finish
   # line: 20 games ... joined equal one unsplit run"). Pull requests and manual runs only.
   finish-line-shard:
     # Judging seeds run once (ruling PLAY-2026-12-17-bot-v1-vrondiss §1; PLAY-2026-12-17-finish-line-opened §1): only
@@ -107,7 +113,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -117,13 +123,13 @@ jobs:
           dotnet-version: 10.0.x
       - name: build (Release)
         run: dotnet build src/MtgPlay.Cli -c Release
-      - name: games BASE+${{ matrix.shard }}*125 to BASE+${{ matrix.shard }}*125+124
+      - name: games BASE+${{ matrix.shard }}*50 to BASE+${{ matrix.shard }}*50+49
         env:
           BASE: ${{ github.event.inputs.base_seed || '11000' }}
         run: |
-          seed=$(( BASE + ${{ matrix.shard }} * 125 ))
+          seed=$(( BASE + ${{ matrix.shard }} * 50 ))
           echo "first seed $seed"
-          dotnet run --project src/MtgPlay.Cli -c Release --no-build -- run --games 125 --seed $seed --parallel $(nproc) \
+          dotnet run --project src/MtgPlay.Cli -c Release --no-build -- run --games 50 --seed $seed --parallel $(nproc) \
             --agents bot-v1,random-2,random-2,random-2 --rotate-agents --max-turns-per-seat 60 \
             --out out/shard/records.jsonl --summary out/shard/summary.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -146,7 +152,7 @@ jobs:
         with:
           pattern: finish-shard-*
           path: shards
-      - name: join the eight shards; win rate with 95% Wilson range, overall and per deck (bar 70%)
+      - name: join the twenty shards; win rate with 95% Wilson range, overall and per deck (bar 70%)
         env:
           BASE: ${{ github.event.inputs.base_seed || '11000' }}
         run: |
