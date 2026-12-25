@@ -266,7 +266,7 @@ public static class Prompts
                     w.WriteNumber("i", i);
                     string opt = e.Options[i];
                     string? def = null;
-                    if (e.EntryKind is "reveal" or "copy" && int.TryParse(opt, NumberStyles.Integer, CultureInfo.InvariantCulture, out int oid))
+                    if (e.EntryKind is "reveal" or "copy" or "enchant" && int.TryParse(opt, NumberStyles.Integer, CultureInfo.InvariantCulture, out int oid))
                     {
                         w.WriteNumber("oid", oid);
                         def = e.EntryKind == "reveal"
@@ -398,7 +398,14 @@ public static class Prompts
                 min = cm.Least; max = cm.Most;
                 break;
             case GiftRequest g:
-                for (int i = 0; i < g.Opponents.Length; i++) Opt(w, i, "Promise the gift to player " + (g.Opponents[i] + 1).ToString(CultureInfo.InvariantCulture));
+                for (int i = 0; i < g.Opponents.Length; i++)
+                {
+                    w.WriteStartObject();
+                    w.WriteNumber("i", i);
+                    w.WriteNumber("player", g.Opponents[i]);   // the page names that player's deck
+                    w.WriteString("label", "Promise the gift to player " + (g.Opponents[i] + 1).ToString(CultureInfo.InvariantCulture));
+                    w.WriteEndObject();
+                }
                 Opt(w, g.Opponents.Length, "No gift");
                 break;
             case ChooseXRequest cx:

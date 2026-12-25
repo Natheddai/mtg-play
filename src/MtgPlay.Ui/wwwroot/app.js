@@ -180,7 +180,7 @@ const onScreen = oid => { const v = view(); return v.battlefield.some(p => p.oid
 // DeclareAttackers: a pair's second number is a player of the option, or past them, one of its planeswalkers.
 const attackTargets = o => o.players.length + (o.planeswalkers || []).length;
 const attackTarget = (o, k) => k < o.players.length ? seatName(o.players[k]) : objName(o.planeswalkers[k - o.players.length].oid);
-const objName = oid => { const o = findObj(oid); return o ? nameOf(o.def) : "card #" + oid; };
+const objName = oid => { const o = findObj(oid); return o ? nameOf(o.def) : "a card"; };
 function colorClass(def, colors) {
   const cs = colors || (facts(def) ? facts(def).colors : []);
   if (!cs || cs.length === 0) return "cC";
@@ -343,7 +343,7 @@ function openActions(list, anchor) {
     if (a.payable) items.push({ label: actionLabel(a), run: () => answer([a.i]) });
     else {
       if (a.affordable && a.plan.length) items.push({ label: actionLabel(a) + ": tap mana for me", run: () => runPlan(a) });
-      items.push({ label: actionLabel(a) + (a.affordable ? " with mana already in your pool" : " (not enough mana: the engine decides)"), dim: true,
+      items.push({ label: actionLabel(a) + (a.affordable ? " with mana already in your pool" : " (you may not have enough mana)"), dim: true,
         run: () => answer([a.i]) });
     }
   }
@@ -635,11 +635,11 @@ function exilePanel() {
   const ex = view().exile;
   if (!ex.length) return null;
   return el("div", { class: "panel" }, el("h3", {}, "Exile"),
-    el("p", { class: "lognote" }, "Owner: the engine does not say yet."),
+    el("p", { class: "lognote" }, "Owner: not shown."),
     el("ul", { class: "list" }, ex.map(c => el("li", {}, c.faceDown ? el("span", {}, faceDownText(c), c.def ? [": ", cardRef(c.def)] : null) : cardRef(c.def)))));
 }
 
-const cardRef = def => el("button", { class: "linkish cardref", on: { click: () => showCard(def, "Exiled. The engine does not say who owns it yet.") } }, nameOf(def));
+const cardRef = def => el("button", { class: "linkish cardref", on: { click: () => showCard(def, "Exiled. Its owner is not shown.") } }, nameOf(def));
 function faceDownText(c) {
   const by = c.exiledWith && view().battlefield.find(q => q.oid === c.exiledWith.oid);
   return "a face-down card" + (by ? " (" + nameOf(by.def) + ")" : "");
@@ -667,6 +667,9 @@ function youRow(v) {
 }
 
 // ------------------------------------------------------------------ the prompt line
+// The engine's text without its rule numbers.
+const plain = s => (s || "").replace(/\s*\([^()]*\d{3}\.\d+[a-z]?[^()]*\)/g, "");
+const NOTHING = { reveal: "Reveal nothing", copy: "Copy nothing" };
 function promptBar(p) {
   const v = view();
   const parts = [];
@@ -706,7 +709,7 @@ function promptBar(p) {
       const what = p.def ? nameOf(p.def) : p.source ? objName(p.source.oid) : "it";
       ask = p.kind === "ChooseCopyTargetsRequest" ? "Choose new targets for the copy of " + what : "Choose targets for " + what;
       if (p.sentence) ask = p.sentence;   // §8 (1.3.0): the engine's sentence heads the prompt
-      hint = (p.description && !p.sentence ? p.description + " " : "") + "Click the highlighted cards or players." + (p.kind === "ChooseCopyTargetsRequest" ? " Choose none to keep the old targets." : "");
+      hint = (p.description && !p.sentence ? plain(p.description) + " " : "") + "Click the highlighted cards or players." + (p.kind === "ChooseCopyTargetsRequest" ? " Choose none to keep the old targets." : "");
       if (sel.picks.length) hint = "Picked: " + sel.picks.map(i => optionText(p, p.options[i])).join(", ") + ". Press “Confirm targets” to go on, or click a pick again to take it back.";
       btns = [confirmBtn(p, p.kind === "ChooseCopyTargetsRequest" && !sel.picks.length ? "Keep the old targets" : "Confirm targets")].concat(listButtons(p));
       break;
@@ -718,15 +721,16 @@ function promptBar(p) {
       ask = "Pay " + p.cost + " for " + what + ": your pool has " + p.poolText + ". Tap mana:";
       hint = sel.picks.length
         ? "Using: " + sel.picks.map(i => sourceText(p, p.options[i])).join(", ") + ". Your pool will have " + poolAfter(p) + ". Press “Pay”, or click a source again to take it back."
-        : "Click the glowing lands or other sources to use, then “Pay”. Or press “Tap for me” to let the engine choose.";
+        : "Click the glowing lands or other sources to use, then “Pay”. Or press “Tap for me” to have the lands picked for you.";
       btns = [btn("Tap for me", () => answer(p.suggested.slice()), "primary"),
         btn("Pay" + (sel.picks.length ? " (" + sel.picks.length + ")" : ""), () => answer(sel.picks.slice()), "", !sel.picks.length)]
         .concat(p.options.filter(o => !findObj(o.oid)).map(o => el("button", { class: "btn" + (sel.picks.includes(o.i) ? " picked" : ""), on: { click: () => toggleSource(o.i) } }, sourceText(p, o))));
       break;
     }
     case "AbilityCostChoiceRequest":
-      ask = "Choose how to pay " + objName(p.source.oid) + "’s cost (" + p.costKind + ")";
-      btns = p.options.map(o => btn(o.cards.map(c => c.def ? nameOf(c.def) : "#" + c.oid).join(", ") || "Nothing", () => answer([o.i]))); break;
+      ask = ({ sacrifice: "Choose what to sacrifice for ", discard: "Choose what to discard for ", tap: "Choose what to tap for ", exile: "Choose what to exile for " }[String(p.costKind).toLowerCase()]
+        || "Choose how to pay the cost of ") + objName(p.source.oid);
+      btns = p.options.map(o => btn(o.cards.map(c => c.def ? nameOf(c.def) : objName(c.oid)).join(", ") || "Nothing", () => answer([o.i]))); break;
     case "AbilityManaPaymentRequest":
       ask = "Pay " + p.cost + " for " + objName(p.source.oid); btns = p.options.map(o => btn(o.label, () => answer([o.i]))); break;
     case "ManaChoiceRequest":
@@ -734,8 +738,8 @@ function promptBar(p) {
       btns = p.options.map(o => btn(o.label, () => answer([o.i]))); break;
     case "EntryChoiceRequest":
       // §1 (PlayerApi 1.2.0, 614.12a): headed by the entering card; a reveal or copy option names its card and shows its text.
-      ask = "As " + nameOf(p.def) + " enters"; hint = p.description || "";
-      btns = p.options.map(o => cardBtn(o.def, optionText(p, o), () => answer([o.i]))); break;
+      ask = "As " + nameOf(p.def) + " enters"; hint = plain(p.description);
+      btns = p.options.map(o => cardBtn(o.def, o.label === "None" ? NOTHING[p.entryKind] || "None" : cap(optionText(p, o)), () => answer([o.i]))); break;
     case "LibraryLookRequest": {
       ask = p.sentence || "Look at the top of your library";
       // picks: cards taken into hand; pairs: cards sent to the graveyard.
@@ -782,9 +786,9 @@ function promptBar(p) {
       ask = "Choose " + (p.min === p.max ? p.min : p.min + " to " + p.max) + " mode" + (p.max === 1 ? "" : "s");
       btns = [confirmBtn(p, "Confirm")].concat(listButtons(p)); break;
     case "GiftRequest":
-      ask = "Promise a gift? (the opponent you name draws a card)"; btns = p.options.map(o => btn(o.label, () => answer([o.i]))); break;
+      ask = "Promise a gift? (the player you promise it to draws a card)"; btns = p.options.map(o => btn(o.player !== undefined ? "Give it to " + seatName(o.player) : o.label, () => answer([o.i]))); break;
     case "ChooseXRequest":
-      ask = p.pays ? "Pay how much for " + objName(p.pays.oid) + "?" : p.sentence || "Choose X"; btns = p.options.map(o => btn(o.label, () => answer([o.i]))); break;
+      ask = p.pays ? "Pay how much for " + objName(p.pays.oid) + "?" : p.sentence || "Choose X"; btns = p.options.map(o => btn(p.pays ? o.label.replace("X = ", "Pay ") : o.label, () => answer([o.i]))); break;
     case "ChooseManaMixRequest": {
       // 106.1: one click for each mana; the answer is sent when the amount is reached.
       ask = "Choose " + p.amount + " mana in any combination of colours";
@@ -822,12 +826,12 @@ function promptBar(p) {
       btns = [confirmBtn(p, "Proliferate")]; break;
     case "OptionalEffectRequest":
       if (p.cost !== undefined) {   // "unless you pay"
-        ask = p.description || "Pay " + p.cost + "?";
+        ask = plain(p.description) || "Pay " + p.cost + "?";
         btns = [btn("Pay " + p.cost, () => answer([0]), "primary"), btn("Don’t pay", () => answer([1]))]; break;
       }
-      ask = (p.description || "Use this optional effect?") + (p.forPlayer !== undefined ? " (against " + seatName(p.forPlayer) + ")" : ""); btns = [btn("Yes", () => answer([0]), "primary"), btn("No", () => answer([1]))]; break;
+      ask = (plain(p.description) || "Use this optional effect?") + (p.forPlayer !== undefined ? " (against " + seatName(p.forPlayer) + ")" : ""); btns = [btn("Yes", () => answer([0]), "primary"), btn("No", () => answer([1]))]; break;
     case "CommanderZoneChoiceRequest":
-      ask = "Move " + objName(p.commander.oid) + " to the command zone?"; hint = p.description || "";
+      ask = "Move " + objName(p.commander.oid) + " to the command zone?"; hint = plain(p.description);
       btns = [btn("Yes, command zone", () => answer([0]), "primary"), btn("No", () => answer([1]))]; break;
     case "SearchLibraryRequest":
       ask = p.heading;
@@ -893,12 +897,11 @@ function promptBar(p) {
       ask = { TriggerOrderRequest: "Put your triggers on the stack in an order", ReplacementOrderRequest: "Choose the order of the replacement effects",
         OrderBlockersRequest: "Order the blockers of " + (p.attacker ? objName(p.attacker.oid) : "the attacker"),
         ArrangeLibraryTopRequest: "Arrange the top of your library", AssignFoundCardsRequest: "Assign the cards you found" }[p.kind];
-      // The engine's text, without its rule numbers.
-      hint = (p.description ? p.description.replace(/\s*\([^()]*\d{3}\.\d+[a-z]?[^()]*\)/g, "") + " " : "")
+      hint = (p.description ? plain(p.description) + " " : "")
         + (p.kind === "TriggerOrderRequest" ? "The first one you click resolves last. " : p.kind === "ReplacementOrderRequest" ? "The first one you click applies first. " : p.kind === "ArrangeLibraryTopRequest" ? "The first one you click ends up on top. " : "") + (p.slots ? "Slots, in order: " + p.slots.join(", ") + ". " : "") + "Click them in the order you want, or keep the order shown.";
       btns = orderButtons(p); break;
     default:
-      ask = "The engine asks “" + p.kind + "”, which this page cannot answer yet.";
+      ask = "The game asked a question this page cannot answer yet.";
       hint = "You can concede; the other players then finish the game.";
       btns = [btn("Concede", concede, "warn")];
   }
@@ -942,7 +945,7 @@ function searchBtn(p) {
 // rejection keeps its frame.
 function refusalText(r) {
   if (!r) return null;
-  return r.startsWith("Can't ") ? r : "The engine said no: " + r + " Try again.";
+  return r.startsWith("Can't ") ? r : "That didn’t work: " + r + " Try again.";
 }
 // 0.1.12 (PlayerApi 1.4.0): a source used by sacrificing it reads "Sacrifice Treasure: add {W}".
 function sourceText(p, o) {
@@ -952,7 +955,7 @@ function optionText(p, o) {
   if (o.target) return targetText(o.target) + (o.ward ? " (ward " + o.ward + ")" : "");
   if (o.def) return nameOf(o.def);
   if (p.kind === "SearchLibraryRequest" && o.label) return o.label;
-  if (o.oid !== undefined) { const f = findObj(o.oid); return f ? nameOf(f.def) : "Card #" + o.oid; }
+  if (o.oid !== undefined) { const f = findObj(o.oid); return f ? nameOf(f.def) : "A card"; }
   return o.label || "Option " + (o.i + 1);
 }
 // Scry (701.22a): the two piles in their final order. sel.pairs is the top pile (first = next draw), sel.picks the
@@ -1073,7 +1076,7 @@ function endOverlay() {
   const won = st.winner === v.you.seat;
   const title = st.winner === null || st.winner === undefined ? (e.endedBy === "won" ? "A draw" : "Game stopped") : won ? "You won" : seatName(st.winner) + " won";
   const reasons = { turnCap: "the turn limit was reached", stepCap: "the step limit was reached", logCap: "the event limit was reached",
-    noDecision: "the engine asked nothing more", agentError: "a computer player failed: " + (e.agentError || "") };
+    noDecision: "the game stopped asking for choices", agentError: "a computer player failed: " + (e.agentError || "") };
   return el("div", { class: "over" }, el("div", { class: "box" },
     el("h2", {}, title),
     el("p", {}, "How it ended: ", el("b", {}, st.endReason || reasons[e.endedBy] || e.endedBy)),

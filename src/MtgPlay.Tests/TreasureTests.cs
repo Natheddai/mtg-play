@@ -228,7 +228,7 @@ public static partial class Program
         var js = AppJs();
         Assert(!js.Contains("askStartAnyway") && !js.Contains("Start anyway"), "app.js: part A's Start anyway step is gone");
         Assert(js.Contains("run: () => answer([a.i]) });"), "app.js: a dimmed action is sent as it is");
-        Assert(js.Contains("return r.startsWith(\"Can't \") ? r : \"The engine said no: \" + r + \" Try again.\";"), "app.js: the refusal is shown as it is");
+        Assert(js.Contains("return r.startsWith(\"Can't \") ? r : \"That didn’t work: \" + r + \" Try again.\";"), "app.js: the refusal is shown as it is");
         Assert(js.Contains("S.game.lastRejection))) return;"), "app.js: auto-pass never passes over a shown refusal");
 
         using var ui = new Ui(UiOpts());
