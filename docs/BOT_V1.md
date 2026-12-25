@@ -473,3 +473,9 @@ card without a row in it is played by the general rules.
   `return_to_nature` = never (it cannot hit creatures, and without care the bot would destroy its own artifact),
   `tyvar_s_stand` = protect (never cast in bot v1). These change play, so the finish line was rerun on seeds 9000-9999.
 - **Look with a least number or two destinations:** bot-v1 takes one card per group and leaves them in the hand.
+
+## 16. 1.4.1 (play 0.7.0: engine 0.3.70, decks 8bfadfb)
+
+- **Profile `default@1.4.1`:** `cori_mountain_monastery#0` = never (no change in play: an ability without a row was
+  never activated), `winds_of_abandon` = removal (cast when an opposing creature is worth exiling, at the biggest
+  threat). The second changes play, so the finish line was rerun on seeds 11000-11999.

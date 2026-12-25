@@ -1,0 +1,4419 @@
+{
+  "engine": "0.3.65",
+  "dsl": "0.43",
+  "deck": "frodo",
+  "commander": "Frodo, Determined Hero",
+  "colorIdentity": [
+    "W"
+  ],
+  "list": [
+    {
+      "name": "Ancient Den",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Dawn's Truce",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Arcane Encyclopedia",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Argentum Armor",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Authority of the Consuls",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Banishing Light",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Basilisk Collar",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Bilbo's Ring",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Blackblade Reforged",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Blacksmith's Skill",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Brave the Elements",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Brotherhood Regalia",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Buried Ruin",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Buster Sword",
+      "count": 1,
+      "status": "residue",
+      "blocker": "Whenever equipped creature deals combat damage to a player, draw a card, then you may cast a spell from your hand with mana value less than or equal to that damage without paying its mana cost.",
+      "refusal": null
+    },
+    {
+      "name": "Celestial Armor",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Champion's Helm",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Cloudshift",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Commander's Plate",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Darksteel Plate",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Rule of Law",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Dúnedain Blade",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Eerie Interlude",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Ethereal Armor",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Feat of Resistance",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Fireshrieker",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Forebear's Blade",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Forge Anew",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Frodo, Determined Hero",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Winds of Abandon",
+      "count": 1,
+      "status": "residue",
+      "blocker": "Exile target creature you don't control.",
+      "refusal": null
+    },
+    {
+      "name": "Genji Glove",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Ghostly Prison",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Flawless Maneuver",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Gold Pan",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Goldvein Pick",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Hammer of Nazahn",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Hedron Archive",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Helm of the Host",
+      "count": 1,
+      "status": "residue",
+      "blocker": "At the beginning of combat on your turn, create a token that's a copy of equipped creature, except the token isn't legendary.",
+      "refusal": null
+    },
+    {
+      "name": "Hero's Blade",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Hero's Heirloom",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Inventors' Fair",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "All That Glitters",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Sword of Fire and Ice",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Lightning Greaves",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Loran's Escape",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Loxodon Warhammer",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Mask of Memory",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Mirror Shield",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Mithril Coat",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Mystic Forge",
+      "count": 1,
+      "status": "residue",
+      "blocker": "You may look at the top card of your library any time.",
+      "refusal": null
+    },
+    {
+      "name": "Norn's Annex",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Open the Armory",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Ossification",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Path to Exile",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Pearl Medallion",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Plains",
+      "count": 24,
+      "status": "supported"
+    },
+    {
+      "name": "Prismatic Strands",
+      "count": 1,
+      "status": "residue",
+      "blocker": "Prevent all damage that sources of the color of your choice would deal this turn.",
+      "refusal": null
+    },
+    {
+      "name": "Quick-Draw Katana",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Reliquary Tower",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Shadowspear",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Sigarda's Aid",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Silence",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Silver Shroud Costume",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Sphere of Safety",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Steelshaper's Gift",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Strionic Resonator",
+      "count": 1,
+      "status": "residue",
+      "blocker": "{2}, {T}: Copy target triggered ability you control.",
+      "refusal": null
+    },
+    {
+      "name": "Swiftfoot Boots",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Sword of the Animist",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Sword of Vengeance",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Swords to Plowshares",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Tarrian's Soulcleaver",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Thran Power Suit",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Maul of the Skyclaves",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Umezawa's Jitte",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Vulshok Morningstar",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Whispersilk Cloak",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Worship",
+      "count": 1,
+      "status": "supported"
+    },
+    {
+      "name": "Wrench",
+      "count": 1,
+      "status": "supported"
+    }
+  ],
+  "cards": [
+    {
+      "id": "ancient_den",
+      "oracleId": "02f16726-f2f6-4943-b71a-93f8e26251d3",
+      "name": "Ancient Den",
+      "types": [
+        "Artifact",
+        "Land"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "{T}: Add {W}.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "W",
+              "amount": 1,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dawn_s_truce",
+      "oracleId": "37c06f89-db36-4937-9404-2b07cd22e1a6",
+      "name": "Dawn's Truce",
+      "manaCost": "{1}{W}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Gift a card (You may promise an opponent a gift as you cast this spell. If you do, they draw a card before its other effects.)\nYou and permanents you control gain hexproof until end of turn. If the gift was promised, permanents you control also gain indestructible until end of turn.",
+      "spell": {
+        "gift": "card",
+        "targets": "none",
+        "effects": [
+          {
+            "node": "grantKeyword",
+            "keyword": "hexproof",
+            "duration": "untilEndOfTurn",
+            "target": {
+              "controller": "you",
+              "of": "player"
+            }
+          },
+          {
+            "node": "grantKeyword",
+            "keyword": "hexproof",
+            "duration": "untilEndOfTurn",
+            "target": {
+              "controller": "you",
+              "mode": "each",
+              "of": "permanent"
+            }
+          },
+          {
+            "node": "grantKeyword",
+            "keyword": "indestructible",
+            "duration": "untilEndOfTurn",
+            "target": {
+              "controller": "you",
+              "mode": "each",
+              "of": "permanent"
+            },
+            "if": {
+              "condition": "giftPromised"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "arcane_encyclopedia",
+      "oracleId": "d91ea728-2d69-42cb-bb5d-e2b058f0d7b1",
+      "name": "Arcane Encyclopedia",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Book"
+      ],
+      "text": "{3}, {T}: Draw a card.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}"
+            },
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "argentum_armor",
+      "oracleId": "d0a1f39b-cda4-4925-83f8-2161f575edfb",
+      "name": "Argentum Armor",
+      "manaCost": "{6}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +6/+6.\nWhenever equipped creature attacks, destroy target permanent.\nEquip {6}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 6,
+          "toughness": 6
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            }
+          },
+          "effects": [
+            {
+              "node": "destroy",
+              "target": {
+                "mode": "target",
+                "of": "permanent"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{6}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "authority_of_the_consuls",
+      "oracleId": "55f3c721-e13a-406e-bc8e-d6cdc91ac477",
+      "name": "Authority of the Consuls",
+      "manaCost": "{W}",
+      "types": [
+        "Enchantment"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Creatures your opponents control enter tapped.\nWhenever a creature an opponent controls enters, you gain 1 life.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "other",
+            "affected": {
+              "of": "permanent",
+              "controller": "opponent",
+              "types": [
+                "Creature"
+              ]
+            }
+          },
+          "instead": {
+            "node": "enterTapped"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "of": "permanent",
+              "controller": "opponent",
+              "types": [
+                "Creature"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "gainLife",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "amount": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "banishing_light",
+      "oracleId": "f28b21a6-f7ce-437a-8c5b-0423cb55cefb",
+      "name": "Banishing Light",
+      "manaCost": "{2}{W}",
+      "types": [
+        "Enchantment"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "When this enchantment enters, exile target nonland permanent an opponent controls until this enchantment leaves the battlefield.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "moveZone",
+              "destination": "exile",
+              "until": "sourceLeaves",
+              "target": {
+                "of": "permanent",
+                "controller": "opponent",
+                "notTypes": [
+                  "Land"
+                ],
+                "mode": "target"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "basilisk_collar",
+      "oracleId": "f5f4dd28-f4ae-4d39-b9b8-6ebfd63c93fe",
+      "name": "Basilisk Collar",
+      "manaCost": "{1}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature has deathtouch and lifelink. (Any amount of damage it deals to a creature is enough to destroy it. Damage dealt by this creature also causes you to gain that much life.)\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "deathtouch"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "lifelink"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bilbo_s_ring",
+      "oracleId": "a7cc0f6b-6b17-4e76-b2a6-6a6ee2519b61",
+      "name": "Bilbo's Ring",
+      "manaCost": "{3}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "During your turn, equipped creature has hexproof and can't be blocked.\nWhenever equipped creature attacks alone, you draw a card and you lose 1 life.\nEquip Halfling {1} ({1}: Attach to target Halfling you control. Equip only as a sorcery.)\nEquip {4} ({4}: Attach to target creature you control. Equip only as a sorcery.)",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "hexproof",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "asLongAs",
+          "while": {
+            "condition": "turn",
+            "whose": "you"
+          }
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "cant_be_blocked",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "asLongAs",
+          "while": {
+            "condition": "turn",
+            "whose": "you"
+          }
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            },
+            "alone": true
+          },
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            },
+            {
+              "node": "loseLife",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "amount": 1
+            }
+          ]
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{1}"
+            }
+          ],
+          "target": {
+            "of": "permanent",
+            "subtypes": [
+              "Halfling"
+            ]
+          }
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{4}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blackblade_reforged",
+      "oracleId": "dca51281-fb21-45b6-beb4-1f13397caee2",
+      "name": "Blackblade Reforged",
+      "manaCost": "{2}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +1/+1 for each land you control.\nEquip legendary creature {3}\nEquip {7}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": {
+            "kind": "count",
+            "of": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Land"
+              ]
+            }
+          },
+          "toughness": {
+            "kind": "count",
+            "of": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Land"
+              ]
+            }
+          }
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}"
+            }
+          ],
+          "target": {
+            "of": "permanent",
+            "supertypes": [
+              "Legendary"
+            ]
+          }
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{7}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blacksmith_s_skill",
+      "oracleId": "5c5b308c-07d5-422a-8b45-b8b19cb967ca",
+      "name": "Blacksmith's Skill",
+      "manaCost": "{W}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Target permanent gains hexproof and indestructible until end of turn. If it's an artifact creature, it gets +2/+2 until end of turn.",
+      "spell": {
+        "targets": "targetPermanent",
+        "effects": [
+          {
+            "node": "grantKeyword",
+            "duration": "untilEndOfTurn",
+            "target": {
+              "of": "permanent",
+              "mode": "target"
+            },
+            "keywords": [
+              "hexproof",
+              "indestructible"
+            ]
+          },
+          {
+            "node": "pump",
+            "power": 2,
+            "toughness": 2,
+            "duration": "untilEndOfTurn",
+            "target": {
+              "of": "permanent",
+              "mode": "target"
+            },
+            "if": {
+              "condition": "is",
+              "of": "target",
+              "selector": {
+                "of": "permanent",
+                "types": [
+                  "Artifact",
+                  "Creature"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "brave_the_elements",
+      "oracleId": "9d73a51a-1c8e-40cd-8124-aeff406a0884",
+      "name": "Brave the Elements",
+      "manaCost": "{W}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Choose a color. White creatures you control gain protection from the chosen color until end of turn.",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "choose",
+            "choice": "color"
+          },
+          {
+            "node": "grantKeyword",
+            "duration": "untilEndOfTurn",
+            "target": {
+              "of": "permanent",
+              "controller": "you",
+              "colors": [
+                "W"
+              ],
+              "types": [
+                "Creature"
+              ],
+              "mode": "each"
+            },
+            "keyword": "protection",
+            "from": {
+              "colors": [
+                {
+                  "chosen": "color"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "brotherhood_regalia",
+      "oracleId": "d169738e-af0b-4488-a399-3aa1d1933aa1",
+      "name": "Brotherhood Regalia",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature has ward {2}, is an Assassin in addition to its other types, and can't be blocked.\nEquip legendary creature {1}\nEquip {3} ({3}: Attach to target creature you control. Equip only as a sorcery.)",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "ward",
+          "cost": "{2}",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "changeTypes",
+          "addSubtypes": [
+            "Assassin"
+          ],
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "cant_be_blocked",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{1}"
+            }
+          ],
+          "target": {
+            "of": "permanent",
+            "supertypes": [
+              "Legendary"
+            ]
+          }
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "buried_ruin",
+      "oracleId": "3644f316-f9a3-46c9-9b1e-747f86cf4ead",
+      "name": "Buried Ruin",
+      "types": [
+        "Land"
+      ],
+      "text": "{T}: Add {C}.\n{2}, {T}, Sacrifice this land: Return target artifact card from your graveyard to your hand.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "C",
+              "amount": 1,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            },
+            {
+              "cost": "tap"
+            },
+            {
+              "cost": "sacrifice",
+              "selector": {
+                "self": true
+              }
+            }
+          ],
+          "effects": [
+            {
+              "node": "moveZone",
+              "destination": "hand",
+              "target": {
+                "of": "card",
+                "mode": "target",
+                "controller": "you",
+                "zone": "graveyard",
+                "types": [
+                  "Artifact"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "celestial_armor",
+      "oracleId": "4f1b68d7-7d16-4bb1-af5f-f1708b23ca73",
+      "name": "Celestial Armor",
+      "manaCost": "{2}{W}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Flash (You may cast this spell any time you could cast an instant.)\nWhen this Equipment enters, attach it to target creature you control. That creature gains hexproof and indestructible until end of turn.\nEquipped creature gets +2/+0 and has flying.\nEquip {3}{W} ({3}{W}: Attach to target creature you control. Equip only as a sorcery.)",
+      "keywords": [
+        "flash"
+      ],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "attach",
+              "attachment": {
+                "self": true
+              },
+              "to": {
+                "of": "permanent",
+                "controller": "you",
+                "types": [
+                  "Creature"
+                ],
+                "mode": "target"
+              }
+            },
+            {
+              "node": "grantKeyword",
+              "keywords": [
+                "hexproof",
+                "indestructible"
+              ],
+              "duration": "untilEndOfTurn",
+              "target": {
+                "of": "permanent",
+                "ref": "chosenTarget"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 2,
+          "toughness": 0
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "flying"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}{W}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "champion_s_helm",
+      "oracleId": "c01aafb8-3da5-4eb1-8731-2a223e747d63",
+      "name": "Champion's Helm",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +2/+2.\nAs long as equipped creature is legendary, it has hexproof. (It can't be the target of spells or abilities your opponents control.)\nEquip {1}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 2,
+          "toughness": 2
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "hexproof",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "asLongAs",
+          "while": {
+            "condition": "host",
+            "selector": {
+              "of": "permanent",
+              "supertypes": [
+                "Legendary"
+              ]
+            }
+          }
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{1}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cloudshift",
+      "oracleId": "6879f5ce-7a1b-4606-bad1-885779b0d456",
+      "name": "Cloudshift",
+      "manaCost": "{W}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Exile target creature you control, then return that card to the battlefield under your control.",
+      "spell": {
+        "targets": "targetCreatureYouControl",
+        "effects": [
+          {
+            "node": "moveZone",
+            "destination": "exile",
+            "target": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ],
+              "mode": "target"
+            }
+          },
+          {
+            "node": "moveZone",
+            "destination": "battlefield",
+            "under": "you",
+            "target": {
+              "of": "card",
+              "ref": "movedByPreviousEffect"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "commander_s_plate",
+      "oracleId": "cae166de-e681-40a0-83a8-3c17cf40e2fc",
+      "name": "Commander's Plate",
+      "manaCost": "{1}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +3/+3 and has protection from each color that's not in your commander's color identity.\nEquip commander {3}\nEquip {5}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "power": 3,
+          "toughness": 3,
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "protection",
+          "from": {
+            "quality": "colorsOutsideCommanderIdentity"
+          },
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}"
+            }
+          ],
+          "target": {
+            "of": "permanent",
+            "commander": true
+          }
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{5}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "darksteel_plate",
+      "oracleId": "b5b4cf54-ed5e-42d0-9d98-5fec76b0b0b8",
+      "name": "Darksteel Plate",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Indestructible\nEquipped creature has indestructible.\nEquip {2}",
+      "keywords": [
+        "indestructible"
+      ],
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "indestructible"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rule_of_law",
+      "oracleId": "53e88e64-6f82-4154-a66e-6aeb0154b368",
+      "name": "Rule of Law",
+      "manaCost": "{2}{W}",
+      "types": [
+        "Enchantment"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Each player can't cast more than one spell each turn.",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "cantCast",
+          "players": "eachPlayer",
+          "moreThan": 1,
+          "duration": "whileSourceRemains"
+        }
+      ]
+    },
+    {
+      "id": "dunedain_blade",
+      "oracleId": "4b418846-6426-448a-b4cb-ce631e0a99a2",
+      "name": "Dúnedain Blade",
+      "manaCost": "{1}{W}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Equipped creature gets +2/+1.\nEquip Human {1}\nEquip {3} ({3}: Attach to target creature you control. Equip only as a sorcery.)",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 2,
+          "toughness": 1
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{1}"
+            }
+          ],
+          "target": {
+            "of": "permanent",
+            "subtypes": [
+              "Human"
+            ]
+          }
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eerie_interlude",
+      "oracleId": "0634091a-a74c-4cea-b6d1-7324a725554a",
+      "name": "Eerie Interlude",
+      "manaCost": "{2}{W}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Exile any number of target creatures you control. Return those cards to the battlefield under their owner's control at the beginning of the next end step.",
+      "spell": {
+        "targets": "targetCreatureYouControl",
+        "effects": [
+          {
+            "node": "moveZone",
+            "destination": "exile",
+            "target": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ],
+              "mode": "target",
+              "quantity": {
+                "kind": "upTo"
+              }
+            }
+          },
+          {
+            "node": "moveZone",
+            "destination": "battlefield",
+            "under": "owner",
+            "delayUntil": "endStep",
+            "target": {
+              "of": "card",
+              "ref": "movedByPreviousEffect"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ethereal_armor",
+      "oracleId": "dbba75f5-2404-4bd5-982b-f6c4effa5316",
+      "name": "Ethereal Armor",
+      "manaCost": "{W}",
+      "types": [
+        "Enchantment"
+      ],
+      "subtypes": [
+        "Aura"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Enchant creature\nEnchanted creature gets +1/+1 for each enchantment you control and has first strike.",
+      "abilities": [
+        {
+          "kind": "keyword",
+          "keyword": "enchant",
+          "selector": {
+            "of": "permanent",
+            "types": [
+              "Creature"
+            ]
+          }
+        },
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": {
+            "kind": "count",
+            "of": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Enchantment"
+              ]
+            }
+          },
+          "toughness": {
+            "kind": "count",
+            "of": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Enchantment"
+              ]
+            }
+          }
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "first_strike",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        }
+      ]
+    },
+    {
+      "id": "feat_of_resistance",
+      "oracleId": "2038f505-7b03-4c63-bc44-c5139729dd05",
+      "name": "Feat of Resistance",
+      "manaCost": "{1}{W}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Put a +1/+1 counter on target creature you control. It gains protection from the color of your choice until end of turn. (It can't be blocked, targeted, dealt damage, enchanted, or equipped by anything of that color.)",
+      "spell": {
+        "targets": "targetCreatureYouControl",
+        "effects": [
+          {
+            "node": "addCounters",
+            "kind": "p1p1",
+            "count": 1,
+            "target": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ],
+              "mode": "target"
+            }
+          },
+          {
+            "node": "choose",
+            "choice": "color"
+          },
+          {
+            "node": "grantKeyword",
+            "duration": "untilEndOfTurn",
+            "target": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ],
+              "mode": "target"
+            },
+            "keyword": "protection",
+            "from": {
+              "colors": [
+                {
+                  "chosen": "color"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fireshrieker",
+      "oracleId": "a02e1ca7-23c5-41e3-a744-72fc9e9dd8ba",
+      "name": "Fireshrieker",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature has double strike. (It deals both first-strike and regular combat damage.)\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "double_strike"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "forebear_s_blade",
+      "oracleId": "f9af02f3-6ab1-469c-9d37-e8f6fa9608c4",
+      "name": "Forebear's Blade",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +3/+0 and has vigilance and trample.\nWhenever equipped creature dies, attach this Equipment to target creature you control.\nEquip {3}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 3,
+          "toughness": 0
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "vigilance"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "trample"
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "dies",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            }
+          },
+          "effects": [
+            {
+              "node": "attach",
+              "attachment": {
+                "self": true
+              },
+              "to": {
+                "of": "permanent",
+                "controller": "you",
+                "types": [
+                  "Creature"
+                ],
+                "mode": "target"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "forge_anew",
+      "oracleId": "4df579df-fdbb-418a-af2d-709e140ee569",
+      "name": "Forge Anew",
+      "manaCost": "{2}{W}",
+      "types": [
+        "Enchantment"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "When this enchantment enters, return target Equipment card from your graveyard to the battlefield.\nDuring your turn, you may activate equip abilities any time you could cast an instant.\nYou may pay {0} rather than pay the equip cost of the first equip ability you activate during each of your turns.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "moveZone",
+              "destination": "battlefield",
+              "target": {
+                "of": "card",
+                "mode": "target",
+                "controller": "you",
+                "zone": "graveyard",
+                "subtypes": [
+                  "Equipment"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "kind": "static",
+          "static": "equipAtInstantSpeed",
+          "players": "you",
+          "duration": "asLongAs",
+          "while": {
+            "condition": "turn",
+            "whose": "you"
+          }
+        },
+        {
+          "kind": "static",
+          "static": "freeFirstEquip",
+          "players": "you",
+          "duration": "asLongAs",
+          "while": {
+            "condition": "turn",
+            "whose": "you"
+          }
+        }
+      ]
+    },
+    {
+      "id": "frodo_determined_hero",
+      "oracleId": "ae50be07-c8bc-45db-b47d-701c5d9ee633",
+      "name": "Frodo, Determined Hero",
+      "manaCost": "{1}{W}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Halfling",
+        "Warrior"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "power": 2,
+      "toughness": 2,
+      "text": "Whenever Frodo enters or attacks, you may attach target Equipment you control with mana value 2 or 3 to Frodo.\nDuring your turn, prevent all damage that would be dealt to Frodo.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "orOn": [
+              "attacks"
+            ],
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "attach",
+              "attachment": {
+                "of": "permanent",
+                "controller": "you",
+                "subtypes": [
+                  "Equipment"
+                ],
+                "mode": "target",
+                "stats": [
+                  {
+                    "stat": "manaValue",
+                    "op": ">=",
+                    "value": 2
+                  },
+                  {
+                    "stat": "manaValue",
+                    "op": "<=",
+                    "value": 3
+                  }
+                ]
+              },
+              "to": {
+                "self": true
+              },
+              "optional": true
+            }
+          ]
+        },
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "damage",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "preventDamage",
+            "amount": "all",
+            "target": "self"
+          },
+          "duration": "asLongAs",
+          "while": {
+            "condition": "turn",
+            "whose": "you"
+          }
+        }
+      ]
+    },
+    {
+      "id": "genji_glove",
+      "oracleId": "8242cd78-6675-43b5-8924-0a88c3aa6f76",
+      "name": "Genji Glove",
+      "manaCost": "{5}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature has double strike.\nWhenever equipped creature attacks, if it's the first combat phase of the turn, untap it. After this phase, there is an additional combat phase.\nEquip {3}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "double_strike"
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            }
+          },
+          "effects": [
+            {
+              "node": "untap",
+              "target": {
+                "of": "permanent",
+                "ref": "triggerObject"
+              }
+            },
+            {
+              "node": "additionalCombatPhase"
+            }
+          ],
+          "interveningIf": {
+            "condition": "firstCombatPhase"
+          }
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ghostly_prison",
+      "oracleId": "e828b189-0e8f-43b8-b909-4c23e742e028",
+      "name": "Ghostly Prison",
+      "manaCost": "{2}{W}",
+      "types": [
+        "Enchantment"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you.",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "attackCost",
+          "cost": "{2}",
+          "defender": "you",
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "types": [
+              "Creature"
+            ]
+          },
+          "duration": "whileSourceRemains"
+        }
+      ]
+    },
+    {
+      "id": "flawless_maneuver",
+      "oracleId": "4e183439-17d2-47ff-9d99-5e22821d91e3",
+      "name": "Flawless Maneuver",
+      "manaCost": "{2}{W}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "If you control a commander, you may cast this spell without paying its mana cost.\nCreatures you control gain indestructible until end of turn.",
+      "alternativeCost": {
+        "mana": "{0}",
+        "if": {
+          "condition": "controlsCommander"
+        }
+      },
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "grantKeyword",
+            "duration": "untilEndOfTurn",
+            "target": {
+              "of": "permanent",
+              "controller": "you",
+              "types": [
+                "Creature"
+              ],
+              "mode": "each"
+            },
+            "keyword": "indestructible"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gold_pan",
+      "oracleId": "91415d12-b13d-4b5c-bb60-6ec6f4fdde6e",
+      "name": "Gold Pan",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "When this Equipment enters, create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")\nEquipped creature gets +1/+1.\nEquip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "createToken",
+              "predefined": "Treasure",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 1,
+          "toughness": 1
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{1}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "goldvein_pick",
+      "oracleId": "c1624d10-8838-4af8-aea1-a96c0fe6fd6b",
+      "name": "Goldvein Pick",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +1/+1.\nWhenever equipped creature deals combat damage to a player, create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")\nEquip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 1,
+          "toughness": 1
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "dealsDamage",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            },
+            "combat": true,
+            "recipient": {
+              "of": "player"
+            }
+          },
+          "effects": [
+            {
+              "node": "createToken",
+              "predefined": "Treasure",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{1}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hammer_of_nazahn",
+      "oracleId": "e3955573-3db5-490e-903e-65e0172a9202",
+      "name": "Hammer of Nazahn",
+      "manaCost": "{4}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Whenever Hammer of Nazahn or another Equipment you control enters, you may attach that Equipment to target creature you control.\nEquipped creature gets +2/+0 and has indestructible.\nEquip {4}",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "subtypes": [
+                "Equipment"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "attach",
+              "attachment": {
+                "of": "permanent",
+                "ref": "triggerObject"
+              },
+              "to": {
+                "controller": "you",
+                "mode": "target",
+                "of": "permanent",
+                "types": [
+                  "Creature"
+                ]
+              },
+              "optional": true
+            }
+          ]
+        },
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 2,
+          "toughness": 0
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "indestructible"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{4}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hedron_archive",
+      "oracleId": "32263baa-d3f0-463f-92b3-4e9938476add",
+      "name": "Hedron Archive",
+      "manaCost": "{4}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "{T}: Add {C}{C}.\n{2}, {T}, Sacrifice this artifact: Draw two cards.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "C",
+              "amount": 2,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            },
+            {
+              "cost": "tap"
+            },
+            {
+              "cost": "sacrifice",
+              "selector": {
+                "self": true
+              }
+            }
+          ],
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hero_s_blade",
+      "oracleId": "e6bcd25d-39b6-4619-8a27-9f3d87f4a17b",
+      "name": "Hero's Blade",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +3/+2.\nWhenever a legendary creature you control enters, you may attach this Equipment to it.\nEquip {4} ({4}: Attach to target creature you control. Equip only as a sorcery.)",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 3,
+          "toughness": 2
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "supertypes": [
+                "Legendary"
+              ],
+              "types": [
+                "Creature"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "attach",
+              "attachment": {
+                "self": true
+              },
+              "to": {
+                "of": "permanent",
+                "ref": "triggerObject"
+              },
+              "optional": true
+            }
+          ]
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{4}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hero_s_heirloom",
+      "oracleId": "f707dfb5-dfa9-471b-ac29-5435c30069cc",
+      "name": "Hero's Heirloom",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +2/+1.\nAs long as equipped creature is legendary, it has trample and haste.\nEquip {2}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 2,
+          "toughness": 1
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "trample",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "asLongAs",
+          "while": {
+            "condition": "host",
+            "selector": {
+              "of": "permanent",
+              "supertypes": [
+                "Legendary"
+              ]
+            }
+          }
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "haste",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "asLongAs",
+          "while": {
+            "condition": "host",
+            "selector": {
+              "of": "permanent",
+              "supertypes": [
+                "Legendary"
+              ]
+            }
+          }
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "inventors_fair",
+      "oracleId": "91d4a5fe-fd6d-4b14-a63f-61b4d0ecd9c4",
+      "name": "Inventors' Fair",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Land"
+      ],
+      "text": "At the beginning of your upkeep, if you control three or more artifacts, you gain 1 life.\n{T}: Add {C}.\n{4}, {T}, Sacrifice Inventors' Fair: Search your library for an artifact card, reveal it, put it into your hand, then shuffle. Activate only if you control three or more artifacts.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "upkeep",
+            "source": {
+              "controller": "you",
+              "of": "any"
+            }
+          },
+          "effects": [
+            {
+              "node": "gainLife",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "amount": 1
+            }
+          ],
+          "interveningIf": {
+            "condition": "controls",
+            "selector": {
+              "of": "permanent",
+              "types": [
+                "Artifact"
+              ]
+            },
+            "atLeast": 3
+          }
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "C",
+              "amount": 1,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{4}"
+            },
+            {
+              "cost": "tap"
+            },
+            {
+              "cost": "sacrifice",
+              "selector": {
+                "self": true
+              }
+            }
+          ],
+          "effects": [
+            {
+              "node": "search",
+              "filter": {
+                "of": "card",
+                "types": [
+                  "Artifact"
+                ]
+              },
+              "reveal": true,
+              "shuffle": "after",
+              "destination": "hand"
+            }
+          ],
+          "activateIf": {
+            "condition": "controls",
+            "selector": {
+              "of": "permanent",
+              "types": [
+                "Artifact"
+              ]
+            },
+            "atLeast": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "all_that_glitters",
+      "oracleId": "a4d751e0-41c1-4e90-853d-512f385acd81",
+      "name": "All That Glitters",
+      "manaCost": "{1}{W}",
+      "types": [
+        "Enchantment"
+      ],
+      "subtypes": [
+        "Aura"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Enchant creature\nEnchanted creature gets +1/+1 for each artifact and/or enchantment you control.",
+      "abilities": [
+        {
+          "kind": "keyword",
+          "keyword": "enchant",
+          "selector": {
+            "of": "permanent",
+            "types": [
+              "Creature"
+            ]
+          }
+        },
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": {
+            "kind": "count",
+            "of": {
+              "of": "permanent",
+              "controller": "you",
+              "anyTypes": [
+                "Artifact",
+                "Enchantment"
+              ]
+            }
+          },
+          "toughness": {
+            "kind": "count",
+            "of": {
+              "of": "permanent",
+              "controller": "you",
+              "anyTypes": [
+                "Artifact",
+                "Enchantment"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "sword_of_fire_and_ice",
+      "oracleId": "2ccdc60a-49a9-44b9-a7af-0ebf18b26785",
+      "name": "Sword of Fire and Ice",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +2/+2 and has protection from red and from blue.\nWhenever equipped creature deals combat damage to a player, this Equipment deals 2 damage to any target and you draw a card.\nEquip {2}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "power": 2,
+          "toughness": 2,
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "protection",
+          "from": {
+            "colors": [
+              "R",
+              "U"
+            ]
+          },
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "dealsDamage",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            },
+            "combat": true,
+            "recipient": {
+              "of": "player"
+            }
+          },
+          "effects": [
+            {
+              "node": "damage",
+              "amount": 2,
+              "target": {
+                "mode": "target",
+                "of": "any"
+              }
+            },
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lightning_greaves",
+      "oracleId": "ca204b66-8d0c-431a-8d34-282f7c2d17da",
+      "name": "Lightning Greaves",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature has haste and shroud. (It can't be the target of spells or abilities.)\nEquip {0}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "haste",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "shroud",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{0}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "loran_s_escape",
+      "oracleId": "1a9048d6-f3fa-4f3b-9baa-35318177bc6e",
+      "name": "Loran's Escape",
+      "manaCost": "{W}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Target artifact or creature gains hexproof and indestructible until end of turn. Scry 1.",
+      "spell": {
+        "targets": "targetArtifactOrCreature",
+        "effects": [
+          {
+            "node": "grantKeyword",
+            "duration": "untilEndOfTurn",
+            "target": {
+              "of": "permanent",
+              "anyTypes": [
+                "Artifact",
+                "Creature"
+              ],
+              "mode": "target"
+            },
+            "keywords": [
+              "hexproof",
+              "indestructible"
+            ]
+          },
+          {
+            "node": "scry",
+            "target": {
+              "controller": "you",
+              "of": "player"
+            },
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "loxodon_warhammer",
+      "oracleId": "dba35ac5-7ad3-488a-a006-6b9a1d54eea5",
+      "name": "Loxodon Warhammer",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +3/+0 and has trample and lifelink.\nEquip {3}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 3,
+          "toughness": 0
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "trample"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "lifelink"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mask_of_memory",
+      "oracleId": "d6b2c998-a226-426c-a40d-6e6007041bfe",
+      "name": "Mask of Memory",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Whenever equipped creature deals combat damage to a player, you may draw two cards. If you do, discard a card.\nEquip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "dealsDamage",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            },
+            "combat": true,
+            "recipient": {
+              "of": "player"
+            }
+          },
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 2,
+              "optional": true
+            },
+            {
+              "node": "discard",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1,
+              "ifYouDid": true
+            }
+          ]
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{1}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mirror_shield",
+      "oracleId": "57f2858e-5793-41fc-9bbb-1fdd3b99fe79",
+      "name": "Mirror Shield",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +0/+2 and has hexproof and \"Whenever a creature with deathtouch blocks or becomes blocked by this creature, destroy that creature.\"\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "power": 0,
+          "toughness": 2,
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "hexproof",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "grantAbility",
+          "ability": {
+            "kind": "triggered",
+            "trigger": {
+              "on": "blocks",
+              "orOn": [
+                "becomesBlocked"
+              ],
+              "source": {
+                "self": true
+              },
+              "partner": {
+                "of": "permanent",
+                "keywords": [
+                  "deathtouch"
+                ]
+              }
+            },
+            "effects": [
+              {
+                "node": "destroy",
+                "target": {
+                  "of": "permanent",
+                  "ref": "triggerObject"
+                }
+              }
+            ]
+          },
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mithril_coat",
+      "oracleId": "3dc364f3-3094-4660-80ca-9418588c7fde",
+      "name": "Mithril Coat",
+      "manaCost": "{3}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Flash\nIndestructible\nWhen Mithril Coat enters, attach it to target legendary creature you control.\nEquipped creature has indestructible.\nEquip {3}",
+      "keywords": [
+        "flash",
+        "indestructible"
+      ],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "attach",
+              "attachment": {
+                "self": true
+              },
+              "to": {
+                "of": "permanent",
+                "controller": "you",
+                "supertypes": [
+                  "Legendary"
+                ],
+                "types": [
+                  "Creature"
+                ],
+                "mode": "target"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "indestructible"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "norn_s_annex",
+      "oracleId": "9a1fbe72-4a17-42be-8e23-d7d30a5e59c1",
+      "name": "Norn's Annex",
+      "manaCost": "{3}{W/P}{W/P}",
+      "types": [
+        "Artifact"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "({W/P} can be paid with either {W} or 2 life.)\nCreatures can't attack you or planeswalkers you control unless their controller pays {W/P} for each of those creatures.",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "attackCost",
+          "cost": "{W/P}",
+          "defender": "you",
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "types": [
+              "Creature"
+            ]
+          },
+          "duration": "whileSourceRemains"
+        }
+      ]
+    },
+    {
+      "id": "open_the_armory",
+      "oracleId": "2ecf7771-8061-4710-ad2e-80b092ae0b4b",
+      "name": "Open the Armory",
+      "manaCost": "{1}{W}",
+      "types": [
+        "Sorcery"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Search your library for an Aura or Equipment card, reveal it, put it into your hand, then shuffle.",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "search",
+            "filter": {
+              "of": "card",
+              "anySubtypes": [
+                "Aura",
+                "Equipment"
+              ]
+            },
+            "reveal": true,
+            "shuffle": "after",
+            "destination": "hand"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ossification",
+      "oracleId": "e29bfd62-286f-4982-813f-7086573c333b",
+      "name": "Ossification",
+      "manaCost": "{1}{W}",
+      "types": [
+        "Enchantment"
+      ],
+      "subtypes": [
+        "Aura"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Enchant basic land you control\nWhen this Aura enters, exile target creature or planeswalker an opponent controls until this Aura leaves the battlefield.",
+      "abilities": [
+        {
+          "kind": "keyword",
+          "keyword": "enchant",
+          "selector": {
+            "of": "permanent",
+            "types": [
+              "Land"
+            ],
+            "supertypes": [
+              "Basic"
+            ],
+            "controller": "you"
+          }
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "moveZone",
+              "destination": "exile",
+              "until": "sourceLeaves",
+              "target": {
+                "of": "permanent",
+                "controller": "opponent",
+                "mode": "target",
+                "anyTypes": [
+                  "Creature",
+                  "Planeswalker"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "path_to_exile",
+      "oracleId": "d683d985-9888-4d21-8b5f-69e69ce4a03b",
+      "name": "Path to Exile",
+      "manaCost": "{W}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Exile target creature. Its controller may search their library for a basic land card, put that card onto the battlefield tapped, then shuffle.",
+      "spell": {
+        "targets": "targetCreature",
+        "effects": [
+          {
+            "node": "moveZone",
+            "destination": "exile",
+            "target": {
+              "mode": "target",
+              "of": "permanent",
+              "types": [
+                "Creature"
+              ]
+            }
+          },
+          {
+            "node": "search",
+            "filter": {
+              "of": "card",
+              "types": [
+                "Land"
+              ],
+              "supertypes": [
+                "Basic"
+              ]
+            },
+            "shuffle": "after",
+            "destination": "battlefieldTapped",
+            "library": "targetController",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "pearl_medallion",
+      "oracleId": "19015380-1332-4960-8cc6-0732009525a2",
+      "name": "Pearl Medallion",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "text": "White spells you cast cost {1} less to cast.",
+      "abilities": [
+        {
+          "kind": "costModifier",
+          "appliesTo": "spell",
+          "direction": "reduce",
+          "amount": {
+            "mana": "{1}"
+          },
+          "affected": {
+            "of": "spell",
+            "controller": "you",
+            "colors": [
+              "W"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "plains",
+      "oracleId": "bc71ebf6-2056-41f7-be35-b2e5c34afa99",
+      "name": "Plains",
+      "supertypes": [
+        "Basic"
+      ],
+      "types": [
+        "Land"
+      ],
+      "subtypes": [
+        "Plains"
+      ],
+      "colorIdentity": [
+        "W"
+      ]
+    },
+    {
+      "id": "quick_draw_katana",
+      "oracleId": "604ef241-df8f-48f8-8680-f9ed77ff30ae",
+      "name": "Quick-Draw Katana",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "During your turn, equipped creature gets +2/+0 and has first strike. (It deals combat damage before creatures without first strike.)\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "power": 2,
+          "toughness": 0,
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "asLongAs",
+          "while": {
+            "condition": "turn",
+            "whose": "you"
+          }
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "first_strike",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "asLongAs",
+          "while": {
+            "condition": "turn",
+            "whose": "you"
+          }
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reliquary_tower",
+      "oracleId": "c23e5b80-08d2-4e24-9908-fe2aa4f30f6f",
+      "name": "Reliquary Tower",
+      "types": [
+        "Land"
+      ],
+      "text": "You have no maximum hand size.\n{T}: Add {C}.",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "noMaximumHandSize",
+          "affected": {
+            "of": "player",
+            "controller": "you"
+          },
+          "duration": "whileSourceRemains"
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "C",
+              "amount": 1,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shadowspear",
+      "oracleId": "8b27326f-e7b8-4a4d-b589-df459246d19a",
+      "name": "Shadowspear",
+      "manaCost": "{1}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +1/+1 and has trample and lifelink.\n{1}: Permanents your opponents control lose hexproof and indestructible until end of turn.\nEquip {2}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 1,
+          "toughness": 1
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "trample"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "lifelink"
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{1}"
+            }
+          ],
+          "effects": [
+            {
+              "node": "removeKeyword",
+              "keywords": [
+                "hexproof",
+                "indestructible"
+              ],
+              "duration": "untilEndOfTurn",
+              "target": {
+                "of": "permanent",
+                "mode": "each",
+                "controller": "opponent"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sigarda_s_aid",
+      "oracleId": "4f5f2792-0cc4-4caa-b798-2ee9597f2524",
+      "name": "Sigarda's Aid",
+      "manaCost": "{W}",
+      "types": [
+        "Enchantment"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "You may cast Aura and Equipment spells as though they had flash.\nWhenever an Equipment you control enters, you may attach it to target creature you control.",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "castAsThoughFlash",
+          "players": "you",
+          "spells": {
+            "of": "spell",
+            "anySubtypes": [
+              "Aura",
+              "Equipment"
+            ]
+          },
+          "duration": "whileSourceRemains"
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "of": "permanent",
+              "controller": "you",
+              "subtypes": [
+                "Equipment"
+              ]
+            }
+          },
+          "effects": [
+            {
+              "node": "attach",
+              "attachment": {
+                "of": "permanent",
+                "ref": "triggerObject"
+              },
+              "to": {
+                "controller": "you",
+                "mode": "target",
+                "of": "permanent",
+                "types": [
+                  "Creature"
+                ]
+              },
+              "optional": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "silence",
+      "oracleId": "8aed54cb-d1bb-45ad-adbe-38e55d84ff31",
+      "name": "Silence",
+      "manaCost": "{W}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Your opponents can't cast spells this turn.",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "cantCast",
+            "players": "opponents",
+            "duration": "untilEndOfTurn"
+          }
+        ]
+      }
+    },
+    {
+      "id": "silver_shroud_costume",
+      "oracleId": "b40138c3-48bc-4825-ae48-5fea95304088",
+      "name": "Silver Shroud Costume",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Flash\nWhen this Equipment enters, attach it to target creature you control. That creature gains shroud until end of turn. (It can't be the target of spells or abilities.)\nEquipped creature can't be blocked.\nEquip {3}",
+      "keywords": [
+        "flash"
+      ],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "attach",
+              "attachment": {
+                "self": true
+              },
+              "to": {
+                "of": "permanent",
+                "controller": "you",
+                "types": [
+                  "Creature"
+                ],
+                "mode": "target"
+              }
+            },
+            {
+              "node": "grantKeyword",
+              "keywords": [
+                "shroud"
+              ],
+              "duration": "untilEndOfTurn",
+              "target": {
+                "of": "permanent",
+                "ref": "chosenTarget"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "cant_be_blocked",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sphere_of_safety",
+      "oracleId": "92f6c063-a740-4c3c-a60a-569fd298854d",
+      "name": "Sphere of Safety",
+      "manaCost": "{4}{W}",
+      "types": [
+        "Enchantment"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Creatures can't attack you or planeswalkers you control unless their controller pays {X} for each of those creatures, where X is the number of enchantments you control.",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "attackCost",
+          "cost": "{1}",
+          "defender": "you",
+          "per": {
+            "of": "permanent",
+            "controller": "you",
+            "types": [
+              "Enchantment"
+            ]
+          },
+          "affected": {
+            "of": "permanent",
+            "mode": "each",
+            "types": [
+              "Creature"
+            ]
+          },
+          "duration": "whileSourceRemains"
+        }
+      ]
+    },
+    {
+      "id": "steelshaper_s_gift",
+      "oracleId": "d9abda7e-6ca2-42ea-ab24-c542e57014f1",
+      "name": "Steelshaper's Gift",
+      "manaCost": "{W}",
+      "types": [
+        "Sorcery"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Search your library for an Equipment card, reveal that card, put it into your hand, then shuffle.",
+      "spell": {
+        "targets": "none",
+        "effects": [
+          {
+            "node": "search",
+            "filter": {
+              "of": "card",
+              "subtypes": [
+                "Equipment"
+              ]
+            },
+            "reveal": true,
+            "shuffle": "after",
+            "destination": "hand"
+          }
+        ]
+      }
+    },
+    {
+      "id": "swiftfoot_boots",
+      "oracleId": "c8b143ad-43ec-4e0d-a440-e348daa31391",
+      "name": "Swiftfoot Boots",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature has hexproof and haste. (It can't be the target of spells or abilities your opponents control. It can attack and {T} no matter when it came under your control.)\nEquip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "hexproof"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "haste"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{1}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sword_of_the_animist",
+      "oracleId": "d79cbc61-6c15-48ea-bbba-3cffb819ccba",
+      "name": "Sword of the Animist",
+      "manaCost": "{2}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +1/+1.\nWhenever equipped creature attacks, you may search your library for a basic land card, put it onto the battlefield tapped, then shuffle.\nEquip {2}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 1,
+          "toughness": 1
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "attacks",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            }
+          },
+          "effects": [
+            {
+              "node": "search",
+              "filter": {
+                "of": "card",
+                "types": [
+                  "Land"
+                ],
+                "supertypes": [
+                  "Basic"
+                ]
+              },
+              "shuffle": "after",
+              "destination": "battlefieldTapped",
+              "optional": true
+            }
+          ]
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sword_of_vengeance",
+      "oracleId": "e366afb3-c447-4bde-b358-41c8568142d5",
+      "name": "Sword of Vengeance",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +2/+0 and has first strike, vigilance, trample, and haste.\nEquip {3}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 2,
+          "toughness": 0
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "first_strike"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "vigilance"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "trample"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "haste"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{3}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "swords_to_plowshares",
+      "oracleId": "b1544f21-7e98-461b-aed5-e748b0168c52",
+      "name": "Swords to Plowshares",
+      "manaCost": "{W}",
+      "types": [
+        "Instant"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Exile target creature. Its controller gains life equal to its power.",
+      "spell": {
+        "targets": "targetCreature",
+        "effects": [
+          {
+            "node": "moveZone",
+            "target": {
+              "mode": "target",
+              "of": "permanent",
+              "types": [
+                "Creature"
+              ]
+            },
+            "destination": "exile"
+          },
+          {
+            "node": "gainLife",
+            "target": {
+              "of": "player",
+              "ref": "targetController"
+            },
+            "amount": {
+              "kind": "statOf",
+              "stat": "power",
+              "of": "target"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "tarrian_s_soulcleaver",
+      "oracleId": "2ffb38ec-5852-4e91-85a5-cfccd1f23556",
+      "name": "Tarrian's Soulcleaver",
+      "manaCost": "{1}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature has vigilance.\nWhenever another artifact or creature is put into a graveyard from the battlefield, put a +1/+1 counter on equipped creature.\nEquip {2}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "vigilance"
+        },
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "dies",
+            "source": {
+              "of": "permanent",
+              "anyTypes": [
+                "Artifact",
+                "Creature"
+              ],
+              "other": true
+            }
+          },
+          "effects": [
+            {
+              "node": "addCounters",
+              "kind": "p1p1",
+              "count": 1,
+              "target": {
+                "of": "permanent",
+                "relation": "host"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "thran_power_suit",
+      "oracleId": "3952c288-5633-4e40-abe6-18940d079644",
+      "name": "Thran Power Suit",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +1/+1 for each Aura and Equipment attached to it and has ward {2}. (Whenever equipped creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {2}.)\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": {
+            "kind": "attachedTo",
+            "of": {
+              "anySubtypes": [
+                "Aura",
+                "Equipment"
+              ]
+            },
+            "to": "affected"
+          },
+          "toughness": {
+            "kind": "attachedTo",
+            "of": {
+              "anySubtypes": [
+                "Aura",
+                "Equipment"
+              ]
+            },
+            "to": "affected"
+          }
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "ward",
+          "cost": "{2}",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "maul_of_the_skyclaves",
+      "oracleId": "088a1f56-198c-41a1-b244-ec1c7a771041",
+      "name": "Maul of the Skyclaves",
+      "manaCost": "{2}{W}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "When this Equipment enters, attach it to target creature you control.\nEquipped creature gets +2/+2 and has flying and first strike.(It deals combat damage before creatures without first strike.)\nEquip {2}{W}{W}",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "attach",
+              "attachment": {
+                "self": true
+              },
+              "to": {
+                "of": "permanent",
+                "controller": "you",
+                "types": [
+                  "Creature"
+                ],
+                "mode": "target"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 2,
+          "toughness": 2
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "flying"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "keyword": "first_strike"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}{W}{W}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "umezawa_s_jitte",
+      "oracleId": "1da10d5c-36a8-473f-a5d4-782ad61d8057",
+      "name": "Umezawa's Jitte",
+      "manaCost": "{2}",
+      "supertypes": [
+        "Legendary"
+      ],
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Whenever equipped creature deals combat damage, put two charge counters on Umezawa's Jitte.\nRemove a charge counter from Umezawa's Jitte: Choose one —\n• Equipped creature gets +2/+2 until end of turn.\n• Target creature gets -1/-1 until end of turn.\n• You gain 2 life.\nEquip {2}",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "dealsDamage",
+            "source": {
+              "of": "permanent",
+              "relation": "host"
+            },
+            "combat": true
+          },
+          "effects": [
+            {
+              "node": "addCounters",
+              "kind": "charge",
+              "count": 2,
+              "target": {
+                "self": true
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "removeCounters",
+              "kind": "charge",
+              "count": 1
+            }
+          ],
+          "modes": {
+            "least": 1,
+            "most": 1,
+            "list": [
+              {
+                "effects": [
+                  {
+                    "node": "pump",
+                    "power": 2,
+                    "toughness": 2,
+                    "duration": "untilEndOfTurn",
+                    "target": {
+                      "of": "permanent",
+                      "relation": "host"
+                    }
+                  }
+                ]
+              },
+              {
+                "effects": [
+                  {
+                    "node": "pump",
+                    "power": -1,
+                    "toughness": -1,
+                    "duration": "untilEndOfTurn",
+                    "target": {
+                      "of": "permanent",
+                      "types": [
+                        "Creature"
+                      ],
+                      "mode": "target"
+                    }
+                  }
+                ]
+              },
+              {
+                "effects": [
+                  {
+                    "node": "gainLife",
+                    "target": {
+                      "controller": "you",
+                      "of": "player"
+                    },
+                    "amount": 2
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vulshok_morningstar",
+      "oracleId": "12a8adc4-927f-4314-b2ef-9c647ace68d5",
+      "name": "Vulshok Morningstar",
+      "manaCost": "{2}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature gets +2/+2.\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite",
+          "power": 2,
+          "toughness": 2
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "whispersilk_cloak",
+      "oracleId": "9ad4f730-a18e-4a7c-a468-a926c718c741",
+      "name": "Whispersilk Cloak",
+      "manaCost": "{3}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Equipment"
+      ],
+      "text": "Equipped creature can't be blocked and has shroud. (It can't be the target of spells or abilities.)\nEquip {2}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "cant_be_blocked",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "shroud",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "worship",
+      "oracleId": "99f9a4c8-b59f-4a41-8577-6c1e4684b240",
+      "name": "Worship",
+      "manaCost": "{3}{W}",
+      "types": [
+        "Enchantment"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "If you control a creature, damage that would reduce your life total to less than 1 reduces it to 1 instead.",
+      "abilities": [
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "damage",
+            "scope": "you"
+          },
+          "instead": {
+            "node": "lifeFloor",
+            "amount": 1,
+            "target": "you"
+          },
+          "duration": "asLongAs",
+          "while": {
+            "condition": "controls",
+            "selector": {
+              "of": "permanent",
+              "types": [
+                "Creature"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "wrench",
+      "oracleId": "fdbac0a7-18c0-48a5-a174-0d4d1473fd9c",
+      "name": "Wrench",
+      "manaCost": "{W}",
+      "types": [
+        "Artifact"
+      ],
+      "subtypes": [
+        "Clue",
+        "Equipment"
+      ],
+      "colorIdentity": [
+        "W"
+      ],
+      "text": "Equipped creature gets +1/+1 and has vigilance and \"{3}, {T}: Tap target creature.\"\n{2}, Sacrifice this Equipment: Draw a card.\nEquip {2}",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "modifyPT",
+          "power": 1,
+          "toughness": 1,
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "grantKeyword",
+          "keyword": "vigilance",
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "static",
+          "static": "grantAbility",
+          "ability": {
+            "kind": "activated",
+            "costs": [
+              {
+                "cost": "mana",
+                "amount": "{3}"
+              },
+              {
+                "cost": "tap"
+              }
+            ],
+            "effects": [
+              {
+                "node": "tap",
+                "target": {
+                  "mode": "target",
+                  "of": "permanent",
+                  "types": [
+                    "Creature"
+                  ]
+                }
+              }
+            ]
+          },
+          "affected": {
+            "of": "permanent",
+            "relation": "host"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            },
+            {
+              "cost": "sacrifice",
+              "selector": {
+                "self": true
+              }
+            }
+          ],
+          "effects": [
+            {
+              "node": "draw",
+              "target": {
+                "controller": "you",
+                "of": "player"
+              },
+              "count": 1
+            }
+          ]
+        },
+        {
+          "kind": "keyword",
+          "keyword": "equip",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{2}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
