@@ -299,10 +299,10 @@ async function windowSizes(label) {
 }
 
 async function lists() {
-  await page.click(button(".turnbar button, .start button", "Cards not working yet"), "Cards not working yet");
-  if (!(await page.eval(`!!document.querySelector(".over .listbox.missing")`))) return fault("list", "Cards not working yet showed nothing");
+  await page.click(button(".turnbar button, .start button", "Known problems"), "Known problems");
+  if (!(await page.eval(`!!document.querySelector(".over .listbox.missing")`))) return fault("list", "Known problems showed nothing");
   await page.screenshot(join(OUT, "cards-not-working.png"));
-  await page.click(button(".over button", "Close"), "Close (cards not working)");
+  await page.click(button(".over button", "Close"), "Close (known problems)");
   if (await page.eval(`!!document.querySelector(".over")`)) fault("list", "Close left the list open");
 }
 

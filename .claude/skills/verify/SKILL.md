@@ -31,6 +31,9 @@ xvfb-run -a node tools/verify/versions.mjs --app out/local/MtgPlay.Ui.dll --old 
 A full game takes about 4 minutes, the break tries about 8.
 
 ## Reading the result
+Before giving anyone a build, read `KNOWN_FAULTS` in `src/MtgPlay.Ui/wwwroot/app.js` ("Known problems" on the page):
+remove what is fixed and add what this build has that a player would hit, in plain words.
+
 Every fault is a finding: fix it, or report it with why not. Look at the screenshots too; the script cannot judge
 whether a page looks right. Add a try to the script for each new kind of thing the page can do (a new question from
 the engine gets clicked by the general rules, but check it was asked: the report lists the questions met).

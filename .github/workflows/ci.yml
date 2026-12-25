@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       base_seed:
-        description: "first game seed of the finish-line run (play 0.7.0 uses 11000; used up: 10000, 9000, 8000, 7000, 6000, 5000, practice 2000, old 0)"
+        description: "first game seed of the finish-line run (play 0.8.0 uses 12000; used up: 11000, 10000, 9000, 8000, 7000, 6000, 5000, practice 2000, old 0)"
         required: true
 
 permissions:
@@ -94,7 +94,7 @@ jobs:
           cmp runs/run-Linux/treasure-page.jsonl runs/run-Windows/treasure-page.jsonl
           echo "identical"
 
-  # Play 0.6.0 (bot-v1 1.4.0): judged on seeds 11000-11999 (BASE below); a manual run
+  # Play 0.6.0 (bot-v1 1.4.0): judged on seeds 12000-12999 (BASE below); a manual run
   # names its first seed (practice 2000, old finish line 0). The shards don't wait for the suite.
   # Ruling PLAY-2026-12-17-bot-v1-step2b §3, the finish line: bot-v1 against three random-2, 1,000 games, the bot
   # rotated through the four deck seats by seed (250 each), 60 turns per player. Cut into eight seed ranges of 125
@@ -119,7 +119,7 @@ jobs:
         run: dotnet build src/MtgPlay.Cli -c Release
       - name: games BASE+${{ matrix.shard }}*125 to BASE+${{ matrix.shard }}*125+124
         env:
-          BASE: ${{ github.event.inputs.base_seed || '11000' }}
+          BASE: ${{ github.event.inputs.base_seed || '12000' }}
         run: |
           seed=$(( BASE + ${{ matrix.shard }} * 125 ))
           echo "first seed $seed"
@@ -148,11 +148,26 @@ jobs:
           path: shards
       - name: join the eight shards; win rate with 95% Wilson range, overall and per deck (bar 70%)
         env:
-          BASE: ${{ github.event.inputs.base_seed || '11000' }}
+          BASE: ${{ github.event.inputs.base_seed || '12000' }}
         run: |
           dotnet build src/MtgPlay.Cli -c Release
           dotnet run --project src/MtgPlay.Cli -c Release --no-build -- join --out out/finish/records.jsonl --summary out/finish/summary.json shards/*/summary.json
           python3 -c "import json; w=[x for x in json.load(open('out/finish/summary.json'))['wins'] if x['agent']=='bot-v1' and x.get('deck') is None][0]; import os; print('bot-v1 finish line, first seed', os.environ['BASE'], ':', w['wins'], 'of', w['seats'], 'bar 70%:', 'MET' if w['wins']*10 >= 7*w['seats'] else 'MISSED')"
+      # Milestone 3's finish line: every deck card works except these two, which may stay basic lands. It warns for any
+      # other stand-in and does not fail the build while cards are still missing.
+      - name: finish check (deck cards that are still basic lands)
+        run: |
+          python3 -I - <<'PY'
+          import glob, json
+          allowed = {"Mountain Stronghold", "Cathedral of Serra"}
+          for f in sorted(glob.glob("decks/*.json")):
+              deck = json.load(open(f, encoding="utf-8"))
+              rows = deck.get("list") if isinstance(deck, dict) else None
+              if rows is None: continue
+              other = [r["name"] for r in rows if r["status"] != "supported" and r["name"] not in allowed]
+              print(f"{f}: {len(rows) - len(other)} of {len(rows)} card names work or are allowed lands")
+              for name in other: print(f"::warning::finish check: {name} ({f}) is still a basic land")
+          PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: finish-line

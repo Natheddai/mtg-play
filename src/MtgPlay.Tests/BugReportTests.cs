@@ -130,6 +130,7 @@ public static partial class Program
             Eq(got.Sum(c => c.GetProperty("count").GetInt32()), Decks.Load(Path.Combine(DecksDir, name + ".json")).StandIns.Count, name + " copies equal its stand-ins");
         }
         var js = File.ReadAllText(Path.Combine(Root, "src", "MtgPlay.Ui", "wwwroot", "app.js"));
-        Assert(js.Split("click: showMissing").Length == 3 && js.Split("click: reportBug").Length == 3, "app.js has both buttons on two screens");
+        // The start page, the game and the end-of-game box; a report cannot be made before a game.
+        Assert(js.Split("click: showMissing").Length == 4 && js.Split("click: reportBug").Length == 3, "app.js: Known problems on three screens, Report a bug on two");
     }
 }

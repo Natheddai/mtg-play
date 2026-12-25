@@ -119,27 +119,39 @@ async function reportBug() {
     : res.error);
 }
 
-// Faults still open that hit a deck card (typed by hand: update at each re-pin).
+// "Known problems" (the one list of faults a player should know of; review it with every new build: the verify skill).
 const KNOWN_FAULTS = [
   "A very long game with a large board can slow to a crawl.",
   "Crucible of the Spirit Dragon and Haven of the Spirit Dragon: a Dragon that only their mana can pay for is not offered until that mana is made. Use the land first, then cast.",
   "Mask of Memory: if the creature wearing it changes controller, the card draw follows the creature's controller, not the Mask's.",
-  "A search that finds nothing writes no line in the game log.",
-  "Some choices are worded badly or leave out what they are about.",
+  "The game log may not say that a search found nothing: when there was no card you could take, or when another player searched.",
 ];
 
-// The deck cards that don't work yet, from the deck files.
+// The cards of the four decks that don't work yet, read by the program from the deck files.
+let missing = null;
+async function loadMissing() {
+  if (missing === null) missing = await (await fetch("/api/missing", { cache: "no-store" })).json();
+  return missing;
+}
+const count = (n, one) => n + " " + one + (n === 1 ? "" : "s");
+// Both counts come from the two lists themselves.
+function problemsLine() {
+  const cards = missing.decks.reduce((n, d) => n + d.cards.length, 0);
+  return "Version " + S.play + ": " + count(KNOWN_FAULTS.length, "known fault") + " and " + count(cards, "card") + " not working yet.";
+}
 async function showMissing() {
-  const res = await (await fetch("/api/missing", { cache: "no-store" })).json();
+  const res = await loadMissing();
   const over = el("div", { class: "over", on: { click: e => { if (e.target === over) over.remove(); } } },
-    el("div", { class: "box wide" }, el("h2", {}, "Cards that don't work yet"),
-      el("p", {}, "Each of the cards below plays as a basic land for now."),
-      el("div", { class: "listbox missing" }, res.decks.map(d => el("section", {},
-        el("h4", {}, (DECK_TITLES[d.deck] || d.deck) + ": " + d.cards.length + " of " + d.lines + " card names"),
-        el("ul", { class: "list" }, d.cards.map(c => el("li", {}, el("strong", {}, c.name + (c.count > 1 ? " ×" + c.count : "")),
-          el("div", { class: "lognote" }, "Missing: " + c.why))))))),
-      el("h3", {}, "Known faults"),
-      el("ul", {}, KNOWN_FAULTS.map(f => el("li", {}, f))),
+    el("div", { class: "box wide" }, el("h2", {}, "Known problems"),
+      el("div", { class: "listbox missing" },
+        el("h3", {}, "Faults"),
+        el("ul", { class: "faults" }, KNOWN_FAULTS.map(f => el("li", {}, f))),
+        el("h3", {}, "Cards that don't work yet"),
+        el("p", {}, "Each of these plays as a basic land for now."),
+        res.decks.map(d => el("section", {},
+          el("h4", {}, (DECK_TITLES[d.deck] || d.deck) + ": " + d.cards.length + " of " + d.lines + " card names"),
+          el("ul", { class: "list" }, d.cards.map(c => el("li", {}, el("strong", {}, c.name + (c.count > 1 ? " ×" + c.count : "")),
+            el("div", { class: "lognote" }, "Missing: " + c.why))))))),
       el("p", {}, el("button", { class: "btn", on: { click: () => over.remove() } }, "Close"))));
   document.body.append(over);
   over.querySelector(".btn").focus();
@@ -414,7 +426,7 @@ function render() {
       el("span", { class: "spacer" }),
       el("span", { class: "meta" }, "Game " + S.game.id + ", seed " + S.game.seed + " · " + buildText()),
       el("button", { class: "btn", on: { click: reportBug } }, "Report a bug"),
-      el("button", { class: "btn quiet", on: { click: showMissing } }, "Cards not working yet"),
+      el("button", { class: "btn quiet", on: { click: showMissing } }, "Known problems"),
       el("button", { class: "btn warn", on: { click: concede } }, "Concede"),
       el("button", { class: "btn quiet", on: { click: quit } }, "Quit")),
     el("section", { class: "board" },
@@ -1084,7 +1096,8 @@ function endOverlay() {
     el("p", {}, "Seed ", el("b", {}, S.game.seed), ", your rejected clicks: ", el("b", {}, S.game.rejections)),
     el("p", {}, e.recordError ? "The record could not be written: " + e.recordError : e.recordsPath ? "Saved to " + e.recordsPath : ""),
     el("p", {}, el("button", { class: "btn primary", on: { click: newAfterEnd } }, "New game"), " ",
-      el("button", { class: "btn", on: { click: reportBug } }, "Report a bug"))));
+      el("button", { class: "btn", on: { click: reportBug } }, "Report a bug"), " ",
+      el("button", { class: "btn quiet", on: { click: showMissing } }, "Known problems"))));
 }
 
 async function concede() {
@@ -1117,6 +1130,7 @@ function renderStart() {
   if (chosenDeck === null) chosenDeck = S.defaultDeck;
   if (chosenOpponents === null) chosenOpponents = S.opponentChoices[0];
   if (chosenSeed === null) chosenSeed = freshSeed();
+  if (missing === null) loadMissing().then(() => { if (S && !S.game) renderStart(); }).catch(() => {});
   const seedInput = el("input", { type: "number", min: "0", max: String(MAX_SEED), step: "1", value: String(chosenSeed), id: "seed", on: { input: e => { chosenSeed = seedFrom(e.target.value); }, change: e => { e.target.value = String(chosenSeed); } } });
   app.replaceChildren(el("div", { class: "start" },
     el("h1", {}, "Commander, four at the table"),
@@ -1130,8 +1144,9 @@ function renderStart() {
     el("div", { class: "seedrow" }, el("label", { for: "seed" }, "Seed"), seedInput,
       el("button", { class: "btn quiet", on: { click: () => { chosenSeed = freshSeed(); renderStart(); } } }, "New seed")),
     el("button", { class: "btn primary", on: { click: start } }, "Start the game"),
-    el("button", { class: "btn quiet", on: { click: showMissing } }, "Cards not working yet"),
     el("button", { class: "btn quiet", on: { click: quit } }, "Quit"),
+    el("div", { class: "problems" }, el("button", { class: "btn quiet", on: { click: showMissing } }, "Known problems"),
+      el("span", { class: "meta" }, missing ? problemsLine() : "")),
     el("p", { class: "meta build" }, buildText())));
 }
 async function start() {
