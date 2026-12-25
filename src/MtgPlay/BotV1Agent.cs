@@ -27,7 +27,7 @@ public sealed class BotV1Agent : IAgent, ICoverageReporter
     public RoleCoverage Coverage => _core.Coverage;
 
     public DecisionResponse Decide(DecisionRequest request, AgentContext ctx) =>
-        _core.Decide(request, ctx.Seat, ctx.Me.View(), ctx.Me.CardFacts, new SeatCombatPreview(ctx.Me));
+        _core.Decide(request, ctx.Seat, ctx.Me.View(), SeatFacts.For(ctx.Me), new SeatCombatPreview(ctx.Me));
 
     public DecisionResponse? FollowUp(DecisionRequest request, DecisionResponse rejected, string reason, int attempt, AgentContext ctx) =>
         _core.FollowUp(request, rejected, attempt);

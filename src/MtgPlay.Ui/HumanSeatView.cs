@@ -121,12 +121,12 @@ public static class HumanSeatView
         // The prompt before the card facts: it names definitions too.
         w.WritePropertyName("prompt");
         if (req == null) w.WriteNullValue();
-        else Prompts.Write(w, req, v, defs, d => seat.CardFacts(d)?.Name, seat.CardFacts);
+        else Prompts.Write(w, req, v, defs, d => SeatFacts.Of(seat, d)?.Name, SeatFacts.For(seat));
 
         w.WriteStartObject("cards");
         foreach (var d in defs)
         {
-            var f = seat.CardFacts(d);
+            var f = SeatFacts.Of(seat, d);
             if (f == null) continue;
             w.WritePropertyName(d);
             WriteFacts(w, f);
