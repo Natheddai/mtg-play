@@ -4,20 +4,20 @@
 Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/handoff-archive.md` (history; read a block only when a line here points at it).
 
 ## State <!-- budget 2000 -->
-- **Version:** play 0.6.0, PR 21.
-- **Current ruling:** none (coordinator's brief); last: `rulings/PLAY-2026-12-23-p6-repin-0.3.52.md`.
+- **Version:** play 0.7.0, PR 22 (the test build).
+- **Current ruling:** `rulings/play/PLAY-2026-12-24-test-build.md`.
 - **Windows build:** artifact `mtg-play-windows` of a clean `verify-windows` run (`.claude/skills/verify`); the app's
   heap stops at 4 GB (`src/MtgPlay.Ui/runtimeconfig.template.json`).
-- **Engine pin:** 0.3.69, `PlayerApi` 1.25.0 (`engine/0.3.69/PLAYER_API.md`).
-  **Decks pin:** compiler `72270b2` (`decks/`): dain, frodo, slow_samurai, vrondiss.
-- **Agents:** random-1 and random-2 1.5.0, human (version = play version), **bot-v1 1.4.0** with profile
-  `default@1.4.0` (`docs/BOT_V1.md` §15). Finish line met: 919 of 1000 on 9000-9999.
-- **Seeds:** practice 2000-2999 (free); 9000-9999 judged on PR 21 (also the CI default: name a fresh range next time);
-  8000-8999, 7000-7999, 6000-6999, 5000-5999 and 0-999 used. CI runs the finish line only on `workflow_dispatch` or a PR's
-  `opened`. Every ruling that changes the bot names a fresh judging range and sets it as the PR default in that change.
+- **Engine pin:** 0.3.70, `PlayerApi` 1.25.0 (`engine/0.3.70/PLAYER_API.md`).
+  **Decks pin:** compiler `8bfadfb` (`decks/`), 279 of 305 deck lines. `tests/fixtures/decks-0.6.0/` feeds one test.
+- **Agents:** random-1 and random-2 1.5.0, human (version = play version), **bot-v1 1.4.1** with profile
+  `default@1.4.1` (`docs/BOT_V1.md` §16). Finish line met: 940 of 1000 on 11000-11999.
+- **Seeds:** practice 2000-2999 (free); 11000-11999 judged on PR 22 (also the CI default: name a fresh range next time);
+  10000-10999, 9000-9999, 8000-8999, 7000-7999, 6000-6999, 5000-5999 and 0-999 used. CI runs the finish line only on
+  `workflow_dispatch` or a PR's `opened`. A ruling that changes the bot names a fresh judging range.
 - **User decision (2026-12-05):** bot v1 mulligan keeps 7 with 2-6 lands and a spell while the decks are stand-in heavy.
 - **Record schema:** play-record/2, summary play-summary/4, join play-join/1 (`docs/RECORD.md`); goldens in `tests/golden/`.
-- **Last evidence:** `reports/2026-12-25-a4196b4.md`.
+- **Last evidence:** `reports/2026-12-25-97b5114.md`.
 - Interface, way of working, caps, workflows and toolchain notes: archive block "2026-12-17, from 5860fb9".
 
 ## Open items <!-- budget 5500 -->
@@ -36,8 +36,6 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
   damage, tapping, or an exiled card's owner (engine: exile `CardView` has no owner). Waits on O-12a and that owner
   field. Log kinds not reached by the pinned decks: exiled from the battlefield, battlefield to command zone, exile
   added/left, put into a hand other than by drawing, poison, left the game.
-- **O-19** Screenshots work in the build workspace now (Chromium and Playwright are preinstalled).
-- **O-3** Ward guard and menace retry are unit-tested only; no card in the pinned decks has ward or menace.
 - **O-6** The menace retry keys on the engine's message text; the engine has no structured rejection reason.
 - **O-8** The engine's mana-ability flag (PlayerApi 1.5.0) now drives the page's auto-pass and bot-v1's role table.
   random-2 still takes an `ActivateAbility` only when it needs a plan, so it skips free non-mana activations (fetch
@@ -68,15 +66,17 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
   "enters tapped" fact) and ask 5 (no ability description; bushido absent from `Keywords`).
 - **O-27** Not fixed: after New game a reload shows the finished game. PR 19 review F3 (slow menu test) and F5
   (engine-error path) still carried.
-- **O-28** closed in 0.6.0 (engine 0.3.66: the attack-cost memory fault; text in the archive).
 - **O-29** (0.6.0) Seed 9757 (bot-v1 + 3 random-2, rotated, 60 per seat) does not finish: over 2 hours, ~380 MB, still
   playing in stack samples (`PriceActions`, `WalkKeywords`, `Selectors.Matches`). For the engine project to look at; 7349
   and 7433 also ran past 1 hour on 0.3.66.
+- **O-3, O-19, O-28:** settled or unchanged; text in the archive block "2026-12-25, from 97b5114".
+- **O-30** (0.7.0) The CI suite takes about 2 hours (36 minutes on 0.6.0), most of it the 100-game random-2 page-form
+  test; on engine 0.3.70 and these decks some games are very slow. Make that test cheaper, or find the slow part.
 - **O-11** Decks cfe9a2f play 68-78 lands of 99 (stand-ins included; 87975a7: 85-90). Mulligan dial `keep7MaxLands` 6
   stays until the user rules on it.
 
 ## Next <!-- budget 1200 -->
-- **O-29:** an engine look at why seed 9757 is so slow.
-- **Real test build**, near 275 of 305 deck lines.
+- Fix what the user finds in the test build (bug-report files).
+- **O-30** and **O-29:** slow games and the slow suite.
 - Untried by any machine: SmartScreen, unzip by Explorer, a PC without Edge, the look on the user's screen.
 - `§2.7 menus, live` takes about 10 minutes alone: a test to make cheaper in a later slice.
