@@ -9,6 +9,6 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <UseAppHost>false</UseAppHost>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <EnginePin>0.3.69</EnginePin>
+    <EnginePin>0.3.70</EnginePin>
   </PropertyGroup>
 </Project>
