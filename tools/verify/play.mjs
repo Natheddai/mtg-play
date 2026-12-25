@@ -105,10 +105,13 @@ function readText(seen) {
 }
 
 // ------------------------------------------------------------------ one click of play
+const ENDED = /^(You won|.* won|A draw|Game stopped)$/;   // the end screen's heading
 let slowestConcede = 0;
 const asked = new Map();   // prompt heading -> times met, for the report
 
 async function step(rng, seen, stuck, passQuiet = false) {
+  // The end screen is for playOn to read; its "New game" button is not a move (a game can end between two looks).
+  if (ENDED.test(seen.over)) return false;
   const pick = list => list[Math.floor(rng() * list.length)];
   const click = (find, what) => page.click(find, what);
   if (seen.menu.length) {
@@ -186,7 +189,7 @@ async function playOn(rng, label, { maxClicks = 6000, meddle = null, passQuiet =
     await page.settle();
     const seen = await page.eval(LOOK);
     readText(seen);
-    if (/^(You won|.* won|A draw|Game stopped)$/.test(seen.over)) {
+    if (ENDED.test(seen.over)) {
       const s = await state();
       note(label + ": " + seen.over + " after " + clicks + " clicks, turn " + s.view.turn + ", engine rejections " + s.game.rejections);
       if (!/replays exactly/.test(seen.overText)) fault("replay check failed", seen.overText);
@@ -195,7 +198,7 @@ async function playOn(rng, label, { maxClicks = 6000, meddle = null, passQuiet =
       await page.screenshot(join(OUT, label.replace(/\W+/g, "-") + "-end.png"));
       return { clicks, ended: true, stops, result: seen.over + ", turn " + s.view.turn };
     }
-    if (seen.start || seen.stopped) { fault("the game left the table", "back on the start page mid-game; after " + clicks + " clicks; the page had called " + await page.eval(`JSON.stringify((window.__posts || []).slice(-6))`)); return { clicks, ended: false }; }
+    if (seen.start || seen.stopped) { fault("the game left the table", "back on the start page mid-game; after " + clicks + " clicks"); return { clicks, ended: false }; }
     if (seen.err && seen.err !== lastErr) note(label + ": the page says: " + seen.err.slice(0, 200));
     lastErr = seen.err;
     if (!seen.request) {   // waiting, or an auto-pass about to happen
