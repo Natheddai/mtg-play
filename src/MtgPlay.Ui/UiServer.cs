@@ -305,6 +305,7 @@ public sealed class UiServer : IAsyncDisposable
                 }
                 _lastRejection = null;
                 Observe(_game, _log!);
+                if (req is SearchLibraryRequest && !back && pick.Length == 0) _log!.EmptySearch();
                 Advance();
             });
             return rejected != null ? Rejected(rejected) : done;

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json;
 using MtgEngine;
 using MtgPlay.Ui;
 
@@ -146,9 +147,60 @@ public static partial class Program
 
     private static void OrderTests()
     {
+        Test("ui 0.8.0 a search answered with no card writes its line in the game log (O-21)", UiEmptySearch);
         Test("ui 0.8.0 a reordered scry 3 is drawn in that order", OrderScryTop);
         Test("ui 0.8.0 a scry 3 to the bottom goes there in that order", OrderScryBottom);
         Test("ui 0.8.0 a scry answer that drops or repeats a card is refused", OrderScryRefused);
         Test("ui 0.8.0 the last card clicked for the bottom is the very bottom", OrderBottomCards);
+    }
+
+    /// <summary>Rampant Growth answered with no card (701.23b). With no eligible card at all the engine asks nothing, and
+    /// Play cannot tell that the search happened (an engine ask).</summary>
+    private static void UiEmptySearch()
+    {
+        Runner.Setup FewBasics(Runner.Setup setup)
+        {
+            var seats = Runner.Prepare(DecksDir, UiServer.SeatsFor("vrondiss")).SeatDecks.ToArray();
+            var v = seats[0];
+            seats[0] = new Deck
+            {
+                Name = v.Name, Sha256 = v.Sha256, CommanderName = v.CommanderName, CommanderId = v.CommanderId,
+                ColorIdentity = v.ColorIdentity, StandIns = v.StandIns, Cards = v.Cards, CardsJson = v.CardsJson, Dsl = v.Dsl,
+                Library = Enumerable.Repeat("rampant_growth", 40).Concat(Enumerable.Repeat("command_tower", 40)).Concat(Enumerable.Repeat("mountain", 19)).ToList(),
+            };
+            return new Runner.Setup { SeatDecks = seats, Decks = setup.Decks, Cards = setup.Cards };
+        }
+        using var ui = new Ui(UiOpts(transform: FewBasics));
+        ui.Post("/api/new", new { deck = "vrondiss", seed = 1 });
+        bool asked = false;
+        for (int n = 0; n < 400; n++)
+        {
+            using var doc = JsonDocument.Parse(ui.State());
+            if (doc.RootElement.GetProperty("game").GetProperty("end").ValueKind != JsonValueKind.Null) break;
+            var p = doc.RootElement.GetProperty("view").GetProperty("prompt");
+            string kind = p.GetProperty("kind").GetString()!;
+            if (kind == nameof(SearchLibraryRequest))
+            {
+                asked = true;
+                Assert(ui.Post("/api/answer", new { requestId = p.GetProperty("requestId").GetInt32(), pick = Array.Empty<int>() }).GetProperty("ok").GetBoolean(), "empty answer accepted");
+                break;
+            }
+            if (kind == nameof(PriorityActionRequest))
+            {
+                var options = p.GetProperty("options").EnumerateArray().ToList();
+                var act = options.FirstOrDefault(o => o.GetProperty("action").GetString() == "PlayLand");
+                if (act.ValueKind == JsonValueKind.Undefined) act = options.FirstOrDefault(o => o.GetProperty("action").GetString() == "CastSpell"
+                    && (o.GetProperty("payable").GetBoolean() || o.GetProperty("affordable").GetBoolean()));
+                if (act.ValueKind != JsonValueKind.Undefined)
+                {
+                    ui.Post("/api/answer", new { requestId = p.GetProperty("requestId").GetInt32(), pick = new[] { act.GetProperty("i").GetInt32() } });
+                    continue;
+                }
+            }
+            ClickFirst(ui, p);
+        }
+        Assert(asked, "the engine never asked for a search");
+        var lines = ui.Server.Log!.Lines.Where(l => l.Tag == "search").ToList();
+        Eq(lines.Count, 1, "lines saying the search found nothing");
     }
 }
