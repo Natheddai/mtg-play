@@ -712,7 +712,7 @@ function promptBar(p) {
     case "GiftRequest":
       ask = "Promise a gift? (the opponent you name draws a card)"; btns = p.options.map(o => btn(o.label, () => answer([o.i]))); break;
     case "ChooseXRequest":
-      ask = p.sentence || "Choose X"; btns = p.options.map(o => btn(o.label, () => answer([o.i]))); break;
+      ask = p.pays ? "Pay how much for " + objName(p.pays.oid) + "?" : p.sentence || "Choose X"; btns = p.options.map(o => btn(o.label, () => answer([o.i]))); break;
     case "ChooseManaMixRequest": {
       // 106.1: one click for each mana; the answer is sent when the amount is reached.
       ask = "Choose " + p.amount + " mana in any combination of colours";

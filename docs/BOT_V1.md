@@ -455,7 +455,7 @@ Samurai are `never`. Triggers that ask a target: Bifur `protect`; Hammers of Mor
 - **Proliferate (701.34a):** every own permanent listed, every opponent listed, never itself.
 - **"Unless you pay" (118.12a, ward):** pay.
 
-## 15. 1.4.0 (play 0.6.0: engine 0.3.68, decks 72270b2)
+## 15. 1.4.0 (play 0.6.0: engine 0.3.69, decks 72270b2)
 
 No ruling; the coordinator's brief (finish line after the Norn's Annex fix). Profile `default@1.3.0` unchanged: a new
 card without a row in it is played by the general rules.

@@ -543,7 +543,11 @@ public static class Prompts
                 break;
             case ChooseWordRequest cw: w.WriteString("sentence", cw.Description); w.WriteString("wordKind", cw.WordKind); break;
             case ProliferateRequest pf: w.WriteString("sentence", pf.Description); break;
-            case ChooseXRequest cx: w.WriteString("sentence", cx.Description); break;
+            // §4t (1.25.0): with SourceStackId set, an ability is resolving and asks how much to pay for its source.
+            case ChooseXRequest cx:
+                w.WriteString("sentence", cx.Description);
+                if (cx.SourceStackId is not null) { w.WriteStartObject("pays"); w.WriteNumber("oid", cx.SourceObjectId); w.WriteEndObject(); }
+                break;
             case ManaSourcesRequest ms:
                 w.WriteString("cost", HumanSeatView.CostText(ms.Cost));
                 HumanSeatView.WritePool(w, "pool", ms.Pool, defs);
