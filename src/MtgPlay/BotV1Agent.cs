@@ -14,7 +14,7 @@ namespace MtgPlay;
 public sealed class BotV1Agent : IAgent, ICoverageReporter
 {
     public const string AgentName = "bot-v1";
-    public const string AgentVersion = "1.4.1";
+    public const string AgentVersion = "1.5.0";
     public string Name => AgentName;
     public string Version => AgentVersion;
     public string? Profile => _core.Profile.Id;
@@ -144,6 +144,10 @@ public sealed partial class BotV1Core
                 return paid;
             }
             // 1.3.0 (PlayerApi 1.10.0-1.16.0, docs/BOT_V1.md §14).
+            case LibraryLookRequest r when r.FaceDown:
+                // Hideaway (702.75a): the card with the highest mana value.
+                return new LibraryLookResponse(id, p, r.Eligible.OrderByDescending(c => ManaValue(Def(r.CardDefinitions, r.Cards.IndexOf(c))))
+                    .ThenBy(c => c).Take(1).ToImmutableArray(), ImmutableArray<int>.Empty);
             case LibraryLookRequest r:
                 return new LibraryLookResponse(id, p, r.Groups is { } groups ? CastRequests.FromGroups(groups, r.MaxTake)
                     : r.Eligible.Take(r.MaxTake).ToImmutableArray(), ImmutableArray<int>.Empty);
@@ -174,7 +178,7 @@ public sealed partial class BotV1Core
             case ChooseSourceRequest r:
                 return new ChooseSourceResponse(id, p, r.Options[0]);
             case ChooseObjectsRequest r:
-                return new ChooseObjectsResponse(id, p, r.Options.Take(r.Count).ToImmutableArray());
+                return new ChooseObjectsResponse(id, p, Objects(r));
             case TargetSelectionRequest r when !OneTargetFits(r.Min, r.Max):
                 return new TargetSelectionResponse(id, p, FirstTargets(r.Options, r.Min));
             case AbilityTargetsRequest r when !OneTargetFits(r.Min, r.Max):
@@ -183,6 +187,8 @@ public sealed partial class BotV1Core
                 return new DeclareBlockersResponse(id, p, r.Suggested.Value);
             case TargetSelectionRequest r:
                 return new TargetSelectionResponse(id, p, ImmutableArray.Create(CastTarget(r)));
+            case AbilityTargetsRequest r when r.Min == 0 && !WorthATarget(r):
+                return new AbilityTargetsResponse(id, p, ImmutableArray<Target>.Empty);
             case AbilityTargetsRequest r:
                 return new AbilityTargetsResponse(id, p, ImmutableArray.Create(AbilityTarget(r)));
             case ChooseCopyTargetsRequest:
@@ -223,17 +229,45 @@ public sealed partial class BotV1Core
             case DeclareAttackersRequest r:
                 {
                 var chosen = Attack(r);
-                if (chosen is DeclareAttackersResponse t && _noTaxTurn == _view.TurnNumber)
-                    chosen = t with { Assignments = AttackCosts.Free(r, t.Assignments) };
-                return chosen is DeclareAttackersResponse d
-                    ? d with { Assignments = AttackCosts.Affordable(r, d.Assignments, a => _preview.PreviewCombat(AttackCosts.Proposal(r.PlayerIndex, a)).Legal) }
-                    : chosen;
+                var attacks = AttackCosts.Obey(r, chosen.Assignments);
+                if (_noTaxTurn == _view.TurnNumber) attacks = AttackCosts.Free(r, attacks);
+                return chosen with { Assignments = AttackCosts.Affordable(r, attacks,
+                    a => _preview.PreviewCombat(AttackCosts.Proposal(r.PlayerIndex, a)).Legal) };
             }
             case DeclareBlockersRequest r:
                 return Block(r);
             default:
                 throw new UnknownRequestKind(request.Kind ?? request.GetType().Name);
         }
+    }
+
+    /// <summary>ForPlayer (PlayerApi 1.29.0): what that player keeps, so the own best and another's worst. A choice
+    /// that may be empty (Min 0): the opponents' best only, never an own permanent.</summary>
+    private ImmutableArray<int> Objects(ChooseObjectsRequest r)
+    {
+        int Value(int o) => Permanent(o) is { } x ? PermanentValue(x) : 0;
+        if (r.ForPlayer is int who)
+            return (who == _seat ? r.Options.OrderByDescending(Value) : r.Options.OrderBy(Value))
+                .ThenBy(o => o).Take(r.Count).ToImmutableArray();
+        if (r.Min == 0)
+            return r.Options.Where(o => Permanent(o) is { } x && x.Controller != _seat).OrderByDescending(Value)
+                .ThenBy(o => o).Take(r.Count).ToImmutableArray();
+        return r.Options.Take(r.Count).ToImmutableArray();
+    }
+
+    /// <summary>"Up to one target" (Min 0): a removal wants an opposing permanent, a protection an own creature.</summary>
+    private bool WorthATarget(AbilityTargetsRequest r)
+    {
+        var src = Permanent(r.SourceObjectId);
+        string? def = src?.DefinitionId ?? (_seenDefs.TryGetValue(r.SourceObjectId, out var seen) ? seen : null);
+        var role = def == null ? null : r.TriggerId == null ? ActivationRole(r.SourceObjectId, def, r.AbilityIndex) : Profile.TriggerRole(def);
+        var perms = r.Options.Where(o => o.Type == TargetType.Permanent).Select(o => Permanent(o.Id)).OfType<PermanentView>();
+        return role switch
+        {
+            "removal" => perms.Any(x => x.Controller != _seat),
+            "protect" => perms.Any(x => x.Controller == _seat && IsCreature(x)),
+            _ => !r.Options.IsEmpty,
+        };
     }
 
     // The turn in which an attack cost was cancelled: the bot then attacks only where it costs nothing.
@@ -482,6 +516,28 @@ public sealed partial class BotV1Core
                         return step == TurnStep.DeclareBlockers && Permanent(a.CardObjectId) is { } src && Unblocked(src) ? 50 : 0;
                     case "pumpTeam":
                         return step == TurnStep.DeclareBlockers && _view.Battlefield.Count(x => x.Controller == _seat && Unblocked(x)) >= 2 ? 50 : 0;
+                    case "removal":
+                    {
+                        if (!main) return 0;
+                        var t = _view.Battlefield.Where(x => x.Controller != _seat && x.WardCost == null
+                                && (IsCreature(x) || Has(x.Types, "Artifact") || Has(x.Types, "Planeswalker")))
+                            .Select(PermanentValue).DefaultIfEmpty(0).Max();
+                        return t >= Profile.RemovalPatience ? 800 + t : 0;
+                    }
+                    case "loyalty":
+                        return main ? 600 : 0;
+                    case "level":
+                        return step == TurnStep.Main2 ? 300 : 0;   // after the spells: with the mana left over
+                    case "hideawayLand":
+                        return main && _view.Exile.Any(c => c.ExiledWith == a.CardObjectId)
+                            && _view.Battlefield.Where(x => x.Controller == _seat && IsCreature(x)).Sum(x => x.Power ?? 0) >= 10 ? 700 : 0;
+                    case "forge":
+                    {
+                        // Exile a top card that is neither castable now nor a land the hand is short of.
+                        if (!main || _view.Self.LibraryTop is not { } top || _view.Seats[_seat].Life < Profile.MinLifeToFetch) return 0;
+                        if (r.Available.Any(x => x.CardObjectId == top.ObjectId)) return 0;
+                        return IsLandCard(top.DefinitionId) && !_view.Self.Hand.Any(c => IsLandCard(c.DefinitionId)) ? 0 : 150;
+                    }
                     default:
                         return 0;   // never (and mana abilities offered as ActivateAbility: mana only through plans)
                 }

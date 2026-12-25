@@ -13,10 +13,11 @@ public sealed class BotProfile
     public const string DefaultPath = "profiles/default.json";
 
     /// <summary>The role words (§3a). Casts: ramp, spell (default), removal, sweeperOpponents, protect, tapLand.
-    /// Activations: fetchLand, draw, pumpSelf, pumpTeam, never (an activation with no key is never activated, except an
+    /// Activations: fetchLand, draw, pumpSelf, pumpTeam, removal, loyalty, level, hideawayLand, forge, never (an activation with no key is never activated, except an
     /// Equipment's equip, §4b).</summary>
     public static readonly string[] RoleWords =
-        { "ramp", "spell", "removal", "sweeperOpponents", "protect", "tapLand", "fetchLand", "draw", "pumpSelf", "pumpTeam", "never" };
+        { "ramp", "spell", "removal", "sweeperOpponents", "protect", "tapLand", "fetchLand", "draw", "pumpSelf", "pumpTeam", "never",
+          "loyalty", "level", "hideawayLand", "forge" };
 
     public required string Name { get; init; }
     public required string Version { get; init; }

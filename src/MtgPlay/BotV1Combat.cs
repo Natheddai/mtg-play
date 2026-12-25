@@ -147,16 +147,19 @@ public sealed partial class BotV1Core
         var order = OpponentOrder();
         var attackable = new HashSet<int>(r.LegalAttackers.Where(a => !a.CanAttackPlayerIndices.IsDefaultOrEmpty).SelectMany(a => a.CanAttackPlayerIndices));
         _trace.Defender = order.Where(attackable.Contains).Select(x => (int?)x).FirstOrDefault();
+        // Creatures that must attack (508.1d) are no candidates: they are in every proposal, to their best player.
+        var forced = Forced(r, order);
+        var forcedIds = forced.Select(a => a.AttackerId).ToHashSet();
         // The keep-home check needs one preview per candidate plus one: kept back from the attack stage's budget.
         int reserve = r.LegalAttackers.Length + 1;
         var cands = new List<(int Id, int Defender)>();
         foreach (var a in r.LegalAttackers)
         {
-            if (a.CanAttackPlayerIndices.IsDefaultOrEmpty) continue;
+            if (a.CanAttackPlayerIndices.IsDefaultOrEmpty || forcedIds.Contains(a.CreatureId)) continue;
             int def = order.Where(d => a.CanAttackPlayerIndices.Contains(d)).Select(d => (int?)d).FirstOrDefault() ?? a.CanAttackPlayerIndices[0];
             var me = Permanent(a.CreatureId);
             var att = new AttackAssignment(a.CreatureId, def);
-            var attacks = ImmutableArray.Create(att);
+            var attacks = forced.Add(att);
             int? worst = null;
             bool known = true, commanderSafe = true;
             if (!CapLeft(reserve)) { _trace.CapHit = true; _trace.WorstGain[a.CreatureId] = null; continue; }
@@ -189,21 +192,41 @@ public sealed partial class BotV1Core
             _trace.WorstGain[a.CreatureId] = known ? worst : null;
             if (known && worst is int wg && wg >= -Profile.Aggression && commanderSafe) cands.Add((a.CreatureId, def));
         }
-        KeepBlockersHome(cands);
-        var list = cands.Select(c => new AttackAssignment(c.Id, c.Defender)).ToImmutableArray();
+        KeepBlockersHome(cands, forcedIds);
+        var list = forced.AddRange(cands.Select(c => new AttackAssignment(c.Id, c.Defender)));
         return new DeclareAttackersResponse(r.RequestId, r.PlayerIndex, list);
+    }
+
+    private ImmutableArray<AttackAssignment> Forced(DeclareAttackersRequest r, List<int> order)
+    {
+        var suggested = r.Suggested ?? ImmutableArray<AttackAssignment>.Empty;
+        if (r.MustAttackTogether != null) return suggested;
+        var forced = ImmutableArray.CreateBuilder<AttackAssignment>();
+        foreach (var a in r.LegalAttackers)
+        {
+            if (a.MustAttack is not { } must || must.IsDefaultOrEmpty) continue;
+            var free = order.Where(d => must.Contains(d))
+                .Select(d => new AttackAssignment(a.CreatureId, d))
+                .Where(x => AttackCosts.Free(r, ImmutableArray.Create(x)).Contains(x)).ToList();
+            if (free.Count > 0) forced.Add(free[0]);
+            else forced.AddRange(suggested.Where(s => s.AttackerId == a.CreatureId));
+        }
+        return forced.ToImmutable();
     }
 
     /// <summary>§5 step 3 (threatModel largestOpponent): the opponent with the most power attacks with every creature;
     /// bot v1's untapped creatures that don't attack (and vigilance attackers) each block the attacker with the most
     /// power it can block. While that preview says bot v1 would lose (or can't tell), the lowest-value candidate stays
     /// home.</summary>
-    private void KeepBlockersHome(List<(int Id, int Defender)> cands)
+    private void KeepBlockersHome(List<(int Id, int Defender)> cands, HashSet<int> forced)
     {
         if (cands.Count == 0) return;
         var threat = OpponentOrder().FirstOrDefault(-1);
         if (threat < 0) return;
-        var theirs = _view.Battlefield.Where(x => x.Controller == threat && IsCreature(x) && !Has(x.Keywords, "defender"))
+        // A creature the bot itself goaded attacks someone else while it can (701.15b).
+        bool elsewhere = OpponentOrder().Any(o => o != threat);
+        var theirs = _view.Battlefield.Where(x => x.Controller == threat && IsCreature(x) && !Has(x.Keywords, "defender")
+                && !(elsewhere && x.GoadedBy is { } g && g.Contains(_seat)))
             .OrderBy(x => x.ObjectId).ToList();
         if (theirs.Count == 0) return;
         var attacks = theirs.Select(x => new AttackAssignment(x.ObjectId, _seat)).ToImmutableArray();
@@ -211,13 +234,13 @@ public sealed partial class BotV1Core
         bool? allHomeAlive = null;
         while (cands.Count > 0)
         {
-            bool? alive = KeepHomeAlive(threat, attacks, cands);
+            bool? alive = KeepHomeAlive(threat, attacks, cands, forced);
             if (first && alive == false)
             {
                 // v1.1 R1: keeping attackers home only counts if it saves bot v1. With every candidate home and the
                 // threat still killing it (a known preview), nobody stays home on this check's account.
                 first = false;
-                bool? allHome = KeepHomeAlive(threat, attacks, new List<(int Id, int Defender)>(), unknownLoses: false);
+                bool? allHome = KeepHomeAlive(threat, attacks, new List<(int Id, int Defender)>(), forced, unknownLoses: false);
                 if (allHome == false) { _trace.KeepHomeAlive = false; _trace.KeepHomeHopeless = true; return; }
                 if (allHome == null) alive = null;
                 allHomeAlive = allHome;
@@ -240,9 +263,9 @@ public sealed partial class BotV1Core
     }
 
     private bool? KeepHomeAlive(int threat, ImmutableArray<AttackAssignment> attacks, List<(int Id, int Defender)> cands,
-        bool unknownLoses = true)
+        HashSet<int> forced, bool unknownLoses = true)
     {
-        var attacking = new HashSet<int>(cands.Select(c => c.Id));
+        var attacking = new HashSet<int>(cands.Select(c => c.Id).Concat(forced));
         var mine = _view.Battlefield.Where(x => x.Controller == _seat && IsCreature(x) && !x.Tapped
             && (!attacking.Contains(x.ObjectId) || Has(x.Keywords, "vigilance"))).OrderBy(x => x.ObjectId).ToList();
         var bp = RunBlocks(threat, attacks);
@@ -279,7 +302,7 @@ public sealed partial class BotV1Core
         int attackingSeat = r.Attackers[0].AttackingPlayerIndex;
         // The proposal names exactly the attacks declared (§4c), at every player.
         var attacks = _view.Battlefield.Where(x => x.AttackingPlayer != null).OrderBy(x => x.ObjectId)
-            .Select(x => new AttackAssignment(x.ObjectId, x.AttackingPlayer!.Value)).ToImmutableArray();
+            .Select(x => new AttackAssignment(x.ObjectId, x.AttackingPlayer!.Value) { PlaneswalkerId = x.AttackingPlaneswalker }).ToImmutableArray();
         var bp = RunBlocks(attackingSeat, attacks);
         foreach (var a in r.Attackers)
         {

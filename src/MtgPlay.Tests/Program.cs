@@ -98,6 +98,7 @@ public static partial class Program
         BugReportTests();
         VerifyFixTests();
         RepinNewRequestTests();
+        SixteenCardsTests();
         QuietStopTests();
         WindowTests();
 

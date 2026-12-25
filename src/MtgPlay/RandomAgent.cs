@@ -81,7 +81,7 @@ public abstract class RandomTable : IAgent
                 // With Groups (1.18.0) no draw for the cards: one from each group, as many as that allows.
                 int most = Math.Min(r.MaxTake, r.Eligible.Length);
                 var take = r.Groups is { } groups ? CastRequests.FromGroups(groups, r.MaxTake)
-                    : rng.Subset(r.Eligible, rng.NextInt(most + 1)).ToImmutableArray();
+                    : rng.Subset(r.Eligible, Math.Max(r.Least, rng.NextInt(most + 1))).ToImmutableArray();
                 var yard = r.MayGraveyard ? r.Cards.Where(c => !take.Contains(c) && rng.Chance(50)).ToImmutableArray() : ImmutableArray<int>.Empty;
                 return new LibraryLookResponse(id, p, take, yard);
             }
@@ -146,7 +146,12 @@ public abstract class RandomTable : IAgent
                 return new ChooseSourceResponse(id, p, r.Options[rng.NextInt(r.Options.Length)]);
 
             case ChooseObjectsRequest r:
-                return new ChooseObjectsResponse(id, p, rng.Subset(r.Options, r.Count).ToImmutableArray());
+            {
+                // Draws: with a Min below Count (PlayerApi 1.29.0), NextInt for how many; then Subset.
+                int least = r.Min ?? r.Count;
+                int n = least < r.Count ? least + rng.NextInt(r.Count - least + 1) : r.Count;
+                return new ChooseObjectsResponse(id, p, rng.Subset(r.Options, n).ToImmutableArray());
+            }
 
             case TargetSelectionRequest r when r.Min != null || r.Max != null:
                 return new TargetSelectionResponse(id, p, PickTargets(r.Options, r.Min, r.Max, rng));
@@ -238,17 +243,21 @@ public abstract class RandomTable : IAgent
 
             case DeclareAttackersRequest r:
             {
-                // Draws, per legal attacker in request order that has >= 1 legal player:
-                // Chance(50); if it attacks, NextInt(players).
+                // Draws, per legal attacker in request order that has >= 1 legal player or planeswalker:
+                // Chance(50); if it attacks, NextInt(players, then planeswalkers). Then what the engine requires
+                // (goad, MaxAttackers), with no further draw.
                 var list = ImmutableArray.CreateBuilder<AttackAssignment>();
                 foreach (var a in r.LegalAttackers)
                 {
-                    if (a.CanAttackPlayerIndices.IsDefaultOrEmpty) continue;
+                    int players = a.CanAttackPlayerIndices.IsDefaultOrEmpty ? 0 : a.CanAttackPlayerIndices.Length;
+                    var walkers = a.Planeswalkers is { IsDefaultOrEmpty: false } w ? w : ImmutableArray<AttackablePlaneswalker>.Empty;
+                    if (players + walkers.Length == 0) continue;
                     if (!rng.Chance(AttackPercent)) continue;
-                    int who = a.CanAttackPlayerIndices[rng.NextInt(a.CanAttackPlayerIndices.Length)];
-                    list.Add(new AttackAssignment(a.CreatureId, who));
+                    int who = rng.NextInt(players + walkers.Length);
+                    list.Add(who < players ? new AttackAssignment(a.CreatureId, a.CanAttackPlayerIndices[who])
+                        : new AttackAssignment(a.CreatureId, walkers[who - players].Defender) { PlaneswalkerId = walkers[who - players].ObjectId });
                 }
-                var attacks = list.ToImmutable();
+                var attacks = AttackCosts.Obey(r, list.ToImmutable());
                 if (_noTaxTurn == TurnOf(ctx)) attacks = AttackCosts.Free(r, attacks);
                 return new DeclareAttackersResponse(id, p, AttackCosts.Affordable(r, attacks, ctx.Me));
             }
@@ -414,7 +423,7 @@ public sealed class RandomAgent : RandomTable
 {
     public const string AgentName = "random-1";
     public override string Name => AgentName;
-    public override string Version => "1.5.0";
+    public override string Version => "1.6.0";
 
     protected override DecisionResponse Priority(PriorityActionRequest r, AgentContext ctx)
     {
