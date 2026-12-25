@@ -479,3 +479,15 @@ card without a row in it is played by the general rules.
 - **Profile `default@1.4.1`:** `cori_mountain_monastery#0` = never (no change in play: an ability without a row was
   never activated), `winds_of_abandon` = removal (cast when an opposing creature is worth exiling, at the biggest
   threat). The second changes play, so the finish line was rerun on seeds 11000-11999.
+
+## 17. 1.5.0 (play 0.8.0: engine 0.3.76)
+
+- **Attacks the engine requires** (508.1d, goad): a creature that must attack goes to one of its players or
+  planeswalkers, else where the engine's suggestion sends it; a costed attack is taken back the same way.
+- **A creature the bot goaded** attacks someone else while it can (701.15b).
+- **Planeswalker attackers limit** (508.1c): no planeswalker gets more attackers than the request allows.
+- **Choices made for another player** (`ForPlayer`): the bot picks its own best and the other player's worst.
+- **"Up to one target":** removal wants an opposing permanent, protection an own creature.
+- **Hideaway** (702.75a): the card with the highest mana value. **A face-down look at the top card:** exile it when it
+  is neither castable now nor a land the hand is short of.
+- No new role rows yet: the cards that need them arrive with the next decks.
