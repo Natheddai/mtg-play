@@ -42,14 +42,16 @@ public enum RequestCheck { None = 0, Host = 1, Origin = 2, ContentType = 4 }
 
 /// <summary>
 /// The human seat's host (ruling PLAY-2026-12-05-ui-slice1 §1-2). Owns one game at a time: a <see cref="Runner.Session"/>
-/// with seat 0 the <see cref="HumanAgent"/> and seats 1-3 random-2, answering as in the runner. Listens on 127.0.0.1
+/// with seat 0 the <see cref="HumanAgent"/> and seats 1-3 bot-v1 (or random-2, the page's "Easy"), answering as in the runner. Listens on 127.0.0.1
 /// only. The page reads only GET /api/state (seat 0's <see cref="HumanSeatView"/> plus the game's id and seed) and
 /// writes only POST /api/answer and POST /api/concede (and POST /api/new to start a game from the start page).
 /// </summary>
 public sealed class UiServer : IAsyncDisposable
 {
     public const int HumanSeat = 0;
-    public const string OpponentAgent = "random-2";
+    public const string DefaultOpponents = BotV1Agent.AgentName;
+    /// <summary>What the start page offers; the second is its "Easy".</summary>
+    public static readonly string[] OpponentChoices = { BotV1Agent.AgentName, Random2Agent.AgentName };
     public static readonly string[] DeckOrder = Decks.DefaultSeats;   // dain, frodo, slow_samurai, vrondiss
     public const string DefaultDeck = "frodo";
 
@@ -60,6 +62,10 @@ public sealed class UiServer : IAsyncDisposable
     private GameLog? _log;
     private string _deck = DefaultDeck;
     private int _gameId;
+    private string _opponents = DefaultOpponents;
+    private string _opponentVersion = "";
+    /// <summary>The bot seat deciding now, or -1. Read without the lock, which the game holds while bots play.</summary>
+    private volatile int _thinking = -1;
     private string? _lastRejection;
     private GameResult? _result;
     private string? _recordError;
@@ -102,6 +108,7 @@ public sealed class UiServer : IAsyncDisposable
         app.MapGet("/app.css", () => Asset("app.css", "text/css; charset=utf-8"));
         app.MapGet("/app.js", () => Asset("app.js", "text/javascript; charset=utf-8"));
         app.MapGet("/api/state", () => Json(State()));
+        app.MapGet("/api/thinking", () => Json(Write(w => w.WriteNumber("seat", _thinking))));
         app.MapPost("/api/new", async (HttpRequest rq) => Json(NewGame(await ReadBody(rq))));
         // "New game" on the end screen: the finished game is forgotten, so a reload shows the start page (O-27).
         app.MapPost("/api/leave", () => Json(Leave()));
@@ -228,15 +235,20 @@ public sealed class UiServer : IAsyncDisposable
         if (body.TryGetProperty("seed", out var s) && s.ValueKind == JsonValueKind.Number && !s.TryGetUInt64(out seed))
             return Error("the seed must be a whole number, 0 or more");
         if (!DeckOrder.Contains(deck)) return Error($"unknown deck '{deck}'");
+        string opponents = body.TryGetProperty("opponents", out var o) && o.ValueKind == JsonValueKind.String ? o.GetString()! : DefaultOpponents;
+        if (!OpponentChoices.Contains(opponents)) return Error($"unknown opponents '{opponents}'");
         lock (_lock)
         {
             var setup = Runner.Prepare(_o.DecksDir, SeatsFor(deck));
             if (_o.SetupTransform != null) setup = _o.SetupTransform(setup);
-            var agents = new IAgent[] { new HumanAgent() }.Concat(Enumerable.Range(1, 3).Select(_ => AgentRegistry.Create(OpponentAgent))).ToArray();
+            var agents = new IAgent[] { new HumanAgent() }.Concat(Enumerable.Range(1, 3).Select(_ => AgentRegistry.Create(opponents))).ToArray();
+            _opponents = opponents;
+            _opponentVersion = agents[1].Version;
             _game = new Runner.Session(setup, agents, seed, new RunOptions());
             _log = new GameLog();
             var game = _game; var log = _log;
             _game.AfterStep = () => Observe(game, log);
+            _game.BeforeDecision = seat => _thinking = seat;
             Observe(game, log);
             _deck = deck;
             _gameId++;
@@ -335,7 +347,7 @@ public sealed class UiServer : IAsyncDisposable
             try
             {
                 string text = BugReport.Write(new BugReport.Input(_game.GameSeed, _deck, SeatsFor(_deck), _game.SeatHandle(HumanSeat),
-                    _log!, _answers, _lastRejection, _problem, _result?.EndedBy));
+                    _log!, _answers, _lastRejection, _problem, _result?.EndedBy, _opponents, _opponentVersion));
                 string name = BugReport.Save(_o.ReportDir, _game.GameSeed, text);
                 return Write(w => { w.WriteBoolean("ok", true); w.WriteString("file", name); w.WriteString("folder", Path.GetFileName(_o.ReportDir)); });
             }
@@ -377,13 +389,13 @@ public sealed class UiServer : IAsyncDisposable
     private void Advance()
     {
         var g = _game!;
-        while (true)
+        try
         {
             int? seat = g.Advance();
             if (seat == HumanSeat) return;
-            if (seat == null) break;
-            throw new InvalidOperationException($"seat {seat} is external");
+            if (seat != null) throw new InvalidOperationException($"seat {seat} is external");
         }
+        finally { _thinking = -1; }
         _result = g.Finish(keepLog: false);
         if (_o.RecordsPath != null)
         {
@@ -416,6 +428,9 @@ public sealed class UiServer : IAsyncDisposable
                 foreach (var d in DeckOrder) w.WriteStringValue(d);
                 w.WriteEndArray();
                 w.WriteString("defaultDeck", DefaultDeck);
+                w.WriteStartArray("opponentChoices");
+                foreach (var a in OpponentChoices) w.WriteStringValue(a);
+                w.WriteEndArray();
                 if (_game == null) { w.WriteNull("game"); return; }
                 w.WriteStartObject("game");
                 w.WriteNumber("id", _gameId);
@@ -424,7 +439,7 @@ public sealed class UiServer : IAsyncDisposable
                 w.WriteStartArray("seatDecks");
                 foreach (var d in SeatsFor(_deck)) w.WriteStringValue(d);
                 w.WriteEndArray();
-                w.WriteString("opponents", OpponentAgent);
+                w.WriteString("opponents", _opponents);
                 w.WriteNumber("rejections", _game.Rejections[HumanSeat]);
                 w.WriteString("lastRejection", _lastRejection);
                 if (_result == null) w.WriteNull("end");

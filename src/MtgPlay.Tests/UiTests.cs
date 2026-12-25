@@ -22,6 +22,7 @@ public static partial class Program
         Test("P3/P4 ui: a scripted clicker plays seeds 0-2 to the end through HTTP, every game replays, 0 rejections, records byte-identical across two runs", UiScriptedGames);
         Test("P5 ui: a rejected human answer shows the engine's reason, is counted, and the request is asked again", UiRejection);
         Test("ui: every request kind random-2 meets in 100 games has a page form", UiCoverage);
+        Test("ui 0.8.0 the page plays bot-v1 by default and random-2 as Easy; record and bug report name them", UiOpponents);
         Test("P7 ui: the server listens on 127.0.0.1 only", UiLoopbackOnly);
         Test("P7 ui: the page loads nothing from outside the machine (no http(s) address but 127.0.0.1 in wwwroot)", UiNoExternalUrls);
         Test("P2 source: the page's state files read only a PlayerSeat", UiStateFilesClean);
@@ -256,6 +257,45 @@ public static partial class Program
             Console.WriteLine($"  scripted seed {seed}: {answers} answers, endedBy {by}");
         }
         return File.ReadAllBytes(path);
+    }
+
+    private static void UiOpponents()
+    {
+        Directory.CreateDirectory(Path.Combine(Root, "out"));
+        foreach (var (asked, expect) in new[] { ((string?)null, BotV1Agent.AgentName), (Random2Agent.AgentName, Random2Agent.AgentName) })
+        {
+            using var ui = new Ui(UiOpts() with { ReportDir = Path.Combine(Root, "out", "ui-opponents-reports") });
+            var made = asked == null ? ui.Post("/api/new", new { deck = "frodo", seed = 5 }) : ui.Post("/api/new", new { deck = "frodo", seed = 5, opponents = asked });
+            Assert(made.GetProperty("ok").GetBoolean(), "started: " + made);
+            string version = AgentRegistry.Create(expect).Version;
+            var report = ui.Post("/api/report", new { });
+            string text = File.ReadAllText(Path.Combine(Root, "out", "ui-opponents-reports", report.GetProperty("file").GetString()!));
+            Assert(text.Contains($"(computer players, {expect} {version})"), "the bug report names the opponents");
+            var longest = new System.Diagnostics.Stopwatch();
+            long worst = 0;
+            for (int n = 0; n < 50000; n++)
+            {
+                using var doc = JsonDocument.Parse(ui.State());
+                var game = doc.RootElement.GetProperty("game");
+                Eq(game.GetProperty("opponents").GetString(), expect, "the state's opponents");
+                if (game.GetProperty("end").ValueKind != JsonValueKind.Null) break;
+                longest.Restart();
+                ClickFirst(ui, doc.RootElement.GetProperty("view").GetProperty("prompt"));
+                worst = Math.Max(worst, longest.ElapsedMilliseconds);
+            }
+            using var record = JsonDocument.Parse(ui.Server.LastRecordLine!);
+            Assert(record.RootElement.GetProperty("replayOk").GetBoolean(), "replayOk");
+            foreach (var seat in record.RootElement.GetProperty("seats").EnumerateArray().Skip(1))
+            {
+                Eq(seat.GetProperty("agent").GetString(), expect, "record agent");
+                Eq(seat.GetProperty("agentVersion").GetString(), version, "record agent version");
+            }
+            using var idle = JsonDocument.Parse(ui.Http.GetStringAsync("/api/thinking").GetAwaiter().GetResult());
+            Eq(idle.RootElement.GetProperty("seat").GetInt32(), -1, "nobody is thinking once the answer is back");
+            Console.WriteLine($"  {expect}: longest wait for the computer players after a click {worst} ms");
+        }
+        using var bad = new Ui(UiOpts());
+        Assert(!bad.Post("/api/new", new { deck = "frodo", seed = 0, opponents = "human" }).GetProperty("ok").GetBoolean(), "unknown opponents refused");
     }
 
     private static void UiScriptedGames()

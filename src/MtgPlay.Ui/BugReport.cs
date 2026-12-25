@@ -22,7 +22,8 @@ public static class BugReport
     public const string LogHeading = "What happened (game log)";
 
     public sealed record Input(ulong Seed, string Deck, IReadOnlyList<string> SeatDecks, PlayerSeat Seat, GameLog Log,
-        IReadOnlyList<HumanAnswer> Answers, string? LastRejection, string? Problem, string? EndedBy);
+        IReadOnlyList<HumanAnswer> Answers, string? LastRejection, string? Problem, string? EndedBy,
+        string Opponents, string OpponentVersion);
 
     private static string N(long n) => n.ToString(CultureInfo.InvariantCulture);
 
@@ -35,7 +36,7 @@ public static class BugReport
         Line("Please say what went wrong in the message you send this file with.");
         Line();
         Line("Version " + PlayVersion.Current + ", engine " + EngineVersion.Current + ".");
-        Line("Your deck: " + x.Deck + ". The other seats: " + string.Join(", ", x.SeatDecks.Skip(1)) + " (computer players, " + UiServer.OpponentAgent + ").");
+        Line("Your deck: " + x.Deck + ". The other seats: " + string.Join(", ", x.SeatDecks.Skip(1)) + " (computer players, " + x.Opponents + " " + x.OpponentVersion + ").");
         Line("Seed: " + x.Seed.ToString(CultureInfo.InvariantCulture));
         if (x.EndedBy != null) Line("The game had ended: " + x.EndedBy + ".");
         if (x.LastRejection != null) Line("The last answer was refused: " + Scrub(x.LastRejection));
@@ -49,7 +50,8 @@ public static class BugReport
         foreach (var l in x.Log.Lines) Line((l.Kind == "turn" ? "" : l.Kind == "step" ? "  " : "    ") + Text(x, l));
         Line();
         Line(ReplayMarker);
-        Line(JsonSerializer.Serialize(new { play = PlayVersion.Current, engine = EngineVersion.Current, deck = x.Deck, seed = x.Seed, answers = x.Answers },
+        Line(JsonSerializer.Serialize(new { play = PlayVersion.Current, engine = EngineVersion.Current, deck = x.Deck, seed = x.Seed,
+            opponents = x.Opponents, opponentVersion = x.OpponentVersion, answers = x.Answers },
             new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
         return sb.ToString();
     }

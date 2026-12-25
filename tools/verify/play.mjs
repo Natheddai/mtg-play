@@ -7,7 +7,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { dirname, join, resolve } from "node:path";
-import { launch, sleep } from "./browser.mjs";
+import { launch, sleep, waits } from "./browser.mjs";
 
 const arg = (name, fallback) => { const i = process.argv.indexOf("--" + name); return i < 0 ? fallback : process.argv[i + 1]; };
 const flag = name => process.argv.includes("--" + name);
@@ -259,6 +259,7 @@ async function newGame(deck, seed, { twice = false } = {}) {
   const s = await state();
   if (!s.game || s.game.end) { fault("start failed", deck + " seed " + seed); return false; }
   if (s.game.deck !== deck || s.game.seed !== seed) fault("wrong game started", "asked " + deck + " seed " + seed + ", got " + s.game.deck + " seed " + s.game.seed);
+  if (s.game.opponents !== "bot-v1") fault("wrong opponents", "a new game plays against " + s.game.opponents + ", not bot-v1");
   return true;
 }
 
@@ -541,6 +542,7 @@ writeFileSync(join(OUT, "report.md"), [
   "", "## Notes", ...notes.map(n => "- " + n.replace(/\n/g, "\n  ")),
   "- bug reports saved: " + reports,
   "- slowest Concede: " + slowestConcede + " s",
+  "- longest wait for the computer players after a click: " + (waits.longest / 1000).toFixed(1) + " s",
   "", "## Questions the page asked", ...[...asked].sort((a, b) => b[1] - a[1]).map(([k, n]) => "- " + n + " × " + k), "",
 ].join("\n"));
 console.log("RESULT " + faults.size + " fault(s); " + join(OUT, "report.md"));

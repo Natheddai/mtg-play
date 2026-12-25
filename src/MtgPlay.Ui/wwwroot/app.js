@@ -15,7 +15,10 @@ let note = null;            // a message from the page itself (a stopped mana pl
 let busy = false;
 let autoPass = localStorage.getItem("autoPass") !== "off";  // pass for the user when the engine offers nothing to do
 let onlyHappening = localStorage.getItem("onlyHappening") === "on";  // pass unless something is happening (the server's quiet)
-let chosenDeck = null, chosenSeed = 0;
+let chosenDeck = null, chosenSeed = null, chosenOpponents = null;
+// A new game starts on a fresh seed; it is shown, and can be typed over to play the same deal again.
+const freshSeed = () => Math.floor(Math.random() * 1e9);
+const OPPONENT_TITLES = { "bot-v1": ["Normal", "they play to win"], "random-2": ["Easy", "they choose at random"] };
 
 function fresh(requestId) { return { requestId, picks: [], pairs: [], armed: null }; }
 
@@ -70,6 +73,25 @@ function maybeAutoPass() {
     if (passesForYou(q) && !busy && q.requestId === p.requestId) answer([pass.i]);
   }, 150);
 }
+// While the computer players play, the page says who is deciding, so that it does not look frozen.
+async function whileTheyPlay(work) {
+  let over = false;
+  const banner = el("div", { class: "thinking", role: "status" });
+  const tick = async () => {
+    if (over) return;
+    try {
+      const { seat } = await (await fetch("/api/thinking", { cache: "no-store" })).json();
+      if (!over && seat >= 0) {
+        const decks = S && S.game && S.game.seatDecks;
+        banner.textContent = (decks ? (DECK_TITLES[decks[seat]] || decks[seat]) : "Seat " + (seat + 1)) + " is thinking\u2026";
+        if (!banner.isConnected) document.body.append(banner);
+      }
+    } catch (e) { /* the answer itself reports a dead program */ }
+    setTimeout(tick, 250);
+  };
+  setTimeout(tick, 300);
+  try { return await work(); } finally { over = true; banner.remove(); }
+}
 async function post(path, body) {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
   return r.json();
@@ -79,7 +101,7 @@ async function answer(pick, pairs) {
   busy = true; note = null;
   try {
     const p = prompt_();
-    const res = await post("/api/answer", { requestId: p.requestId, pick: pick || [], pairs: pairs || [] });
+    const res = await whileTheyPlay(() => post("/api/answer", { requestId: p.requestId, pick: pick || [], pairs: pairs || [] }));
     if (!res.ok && res.error) note = "The page sent something it should not have: " + res.error;
     if (res.stale) note = STALE;
     if (res.crashed) note = CRASHED;
@@ -1039,9 +1061,10 @@ function showCard(def, extra) {
 }
 
 async function newAfterEnd() {
-  const seed = Number(S.game.seed) + 1, deck = S.game.deck;
+  const deck = S.game.deck;
+  chosenOpponents = S.game.opponents;
   await post("/api/leave");
-  chosenSeed = seed; chosenDeck = deck; sel = fresh(-1); note = null;
+  chosenSeed = freshSeed(); chosenDeck = deck; sel = fresh(-1); note = null;
   await load();
 }
 
@@ -1068,7 +1091,7 @@ async function concede() {
   const wait = el("div", { class: "over", role: "status" }, el("div", { class: "box" }, el("h2", {}, "You conceded"),
     el("p", {}, "The computer players are finishing the game. This can take a minute or two.")));
   document.body.append(wait);
-  try { const res = await post("/api/concede"); await load(); if (res.crashed) alert(CRASHED); } finally { wait.remove(); busy = false; }
+  try { const res = await whileTheyPlay(() => post("/api/concede")); await load(); if (res.crashed) alert(CRASHED); } finally { wait.remove(); busy = false; }
 }
 
 // UI-3: stops the program. The page stays; there is nothing more it can do.
@@ -1089,14 +1112,20 @@ const MAX_SEED = Number.MAX_SAFE_INTEGER;
 const seedFrom = t => Math.min(MAX_SEED, Math.max(0, Math.floor(Number(t) || 0)));
 function renderStart() {
   if (chosenDeck === null) chosenDeck = S.defaultDeck;
+  if (chosenOpponents === null) chosenOpponents = S.opponentChoices[0];
+  if (chosenSeed === null) chosenSeed = freshSeed();
   const seedInput = el("input", { type: "number", min: "0", max: String(MAX_SEED), step: "1", value: String(chosenSeed), id: "seed", on: { input: e => { chosenSeed = seedFrom(e.target.value); }, change: e => { e.target.value = String(chosenSeed); } } });
   app.replaceChildren(el("div", { class: "start" },
     el("h1", {}, "Commander, four at the table"),
-    el("p", { class: "lede" }, "You take the first seat with one of your decks. The other three decks are played by computer players that choose at random for now. The same deck and seed always deal the same game."),
+    el("p", { class: "lede" }, "You take the first seat with one of your decks. The computer plays the other three decks. Every new game deals a new seed; type an earlier seed to get the same deal again."),
     el("div", { class: "decks", role: "group", "aria-label": "Your deck" }, S.decks.map(d => el("button", { class: "deck", "aria-pressed": d === chosenDeck ? "true" : "false",
       on: { click: () => { chosenDeck = d; renderStart(); } } }, el("strong", {}, DECK_TITLES[d] || d), el("span", {}, d === chosenDeck ? "Your deck" : "")))),
+    el("div", { class: "opponents", role: "group", "aria-label": "Opponents" }, el("span", {}, "Opponents"), S.opponentChoices.map(a => {
+      const [title, what] = OPPONENT_TITLES[a] || [a, ""];
+      return el("button", { class: "btn opponent", "aria-pressed": a === chosenOpponents ? "true" : "false", on: { click: () => { chosenOpponents = a; renderStart(); } } }, title + " (" + what + ")");
+    })),
     el("div", { class: "seedrow" }, el("label", { for: "seed" }, "Seed"), seedInput,
-      el("button", { class: "btn quiet", on: { click: () => { chosenSeed += 1; renderStart(); } } }, "New seed")),
+      el("button", { class: "btn quiet", on: { click: () => { chosenSeed = freshSeed(); renderStart(); } } }, "New seed")),
     el("button", { class: "btn primary", on: { click: start } }, "Start the game"),
     el("button", { class: "btn quiet", on: { click: showMissing } }, "Cards not working yet"),
     el("button", { class: "btn quiet", on: { click: quit } }, "Quit"),
@@ -1105,7 +1134,7 @@ function renderStart() {
 async function start() {
   if (busy) return;
   busy = true;
-  try { const res = await post("/api/new", { deck: chosenDeck, seed: chosenSeed }); sel = fresh(-1); note = null; await load();
+  try { const res = await whileTheyPlay(() => post("/api/new", { deck: chosenDeck, seed: chosenSeed, opponents: chosenOpponents })); sel = fresh(-1); note = null; await load();
     if (res.crashed) alert(CRASHED); else if (!res.ok) alert("The game could not start: " + res.error); }
   finally { busy = false; }
 }
