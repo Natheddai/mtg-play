@@ -90,6 +90,9 @@ public static class Prompts
         if (v.Step is TurnStep.DeclareBlockers or TurnStep.FirstStrikeDamage && v.Battlefield.Any(p => p.AttackingPlayer == me
                 || (p.Controller == me && (p.AttackingPlayer != null || !p.BlockingAttackers.IsDefaultOrEmpty))))
             return true;
+        // 508.1: attackers are declared at the seat or its planeswalkers and it can still answer (The Wandering Emperor).
+        if (v.Step == TurnStep.DeclareAttackers && can.Count > 0 && v.ActivePlayer != me && v.Battlefield.Any(p => p.AttackingPlayer == me))
+            return true;
         if (v.ActivePlayer == me && v.Step is TurnStep.Main1 or TurnStep.Main2)
             return v.Stack.IsEmpty && can.Any(a => NeedsSorceryTiming(a, v, factsOf));
         return v.ActivePlayer != me && v.Step == TurnStep.End && can.Count > 0;
@@ -112,7 +115,8 @@ public static class Prompts
             default:
                 if (a.Sentence is { } s && (s.StartsWith("Equip", StringComparison.Ordinal) || s.Contains("only as a sorcery", StringComparison.OrdinalIgnoreCase)))
                     return true;
-                return v.Battlefield.Any(p => p.ObjectId == a.CardObjectId && p.Types.Contains("Planeswalker"));
+                // A planeswalker's loyalty ability (606.3), and a Class's next level (717.2b).
+                return v.Battlefield.Any(p => p.ObjectId == a.CardObjectId && (p.Types.Contains("Planeswalker") || p.Subtypes.Contains("Class")));
         }
     }
 
@@ -169,6 +173,7 @@ public static class Prompts
                         w.WriteNumber("ability", a.AbilityIndex);
                         w.WriteBoolean("payable", a.Payable);
                         w.WriteBoolean("affordable", a.Affordable);
+                        if (a.LoyaltyChange is int change) w.WriteNumber("loyaltyChange", change);
                         // PlayerApi 1.3.0: the engine's sentence for an ability (never serialized; null when read back).
                         if (a.Sentence != null) w.WriteString("sentence", a.Sentence);
                         // §4b: an ability used from your own hand (Channel, cycling) is labelled so on the page.
@@ -327,6 +332,22 @@ public static class Prompts
                     w.WriteStartArray("players");
                     if (!a.CanAttackPlayerIndices.IsDefault) foreach (var p in a.CanAttackPlayerIndices) w.WriteNumberValue(p);
                     w.WriteEndArray();
+                    // 508.1b (1.28.0): planeswalkers it may attack instead; the page's second number counts on past the players.
+                    if (a.Planeswalkers is { IsDefaultOrEmpty: false } walkers)
+                    {
+                        w.WriteStartArray("planeswalkers");
+                        foreach (var pw in walkers)
+                        {
+                            w.WriteStartObject();
+                            w.WriteNumber("oid", pw.ObjectId);
+                            w.WriteNumber("defender", pw.Defender);
+                            if (pw.Cost is { } cost && !cost.IsZero) w.WriteString("cost", HumanSeatView.CostText(cost));
+                            if (pw.MaxAttackers is int most) w.WriteNumber("maxAttackers", most);
+                            w.WriteEndObject();
+                        }
+                        w.WriteEndArray();
+                    }
+                    if (a.MustAttack is { IsDefaultOrEmpty: false }) w.WriteBoolean("mustAttack", true);
                     w.WriteEndObject();
                 }
                 break;
@@ -391,9 +412,10 @@ public static class Prompts
                     w.WriteStartObject();
                     w.WriteNumber("i", i);
                     w.WriteString("def", o.DefinitionId);
+                    if (o.Land) w.WriteBoolean("land", true);
                     w.WriteEndObject();
                 }
-                Opt(w, fc.Options.Length, "Cast nothing");
+                Opt(w, fc.Options.Length, fc.Options.Length > 0 && fc.Options.All(o => o.Land) ? "Play nothing" : "Cast nothing");
                 break;
             case ChooseWordRequest cw:
                 for (int i = 0; i < cw.Options.Length; i++) Opt(w, i, cw.Options[i]);
@@ -435,7 +457,8 @@ public static class Prompts
                 break;
             case ChooseObjectsRequest co:
                 for (int i = 0; i < co.Options.Length; i++) ObjectOption(w, i, co.Options[i], v, defs);
-                min = max = co.Count;
+                min = co.Min ?? co.Count;
+                max = co.Count;
                 break;
             case DeclareBlockersRequest db:
                 for (int i = 0; i < db.LegalBlockers.Length; i++)
@@ -501,6 +524,32 @@ public static class Prompts
                 if (o.Cost != null) w.WriteString("cost", HumanSeatView.CostText(o.Cost));   // "unless you pay", 118.12a
                 break;
             case DiscardRequest d: if (d.Reason != null) w.WriteString("reason", d.Reason); break;
+            // 508.1d (goad): the engine's fewest legal attacks, prefilled on the page.
+            case DeclareAttackersRequest da:
+                if (da.Suggested is { } suggestedAttacks)
+                {
+                    w.WriteStartArray("suggested");
+                    foreach (var x in suggestedAttacks)
+                    {
+                        int k = 0;
+                        while (da.LegalAttackers[k].CreatureId != x.AttackerId) k++;
+                        w.WriteStartArray();
+                        w.WriteNumberValue(k);
+                        w.WriteNumberValue(TargetIndex(da.LegalAttackers[k], x));
+                        w.WriteEndArray();
+                    }
+                    w.WriteEndArray();
+                }
+                if (da.MustAttackTogether is { } together)
+                {
+                    w.WriteStartObject("mustAttackTogether");
+                    w.WriteNumber("count", together.Count);
+                    w.WriteStartArray("creatures");
+                    foreach (var c in together.Creatures) { w.WriteStartObject(); w.WriteNumber("oid", c); w.WriteEndObject(); }
+                    w.WriteEndArray();
+                    w.WriteEndObject();
+                }
+                break;
             case CommanderZoneChoiceRequest c:
                 w.WriteStartObject("commander"); w.WriteNumber("oid", c.ObjectId); w.WriteEndObject();
                 w.WriteString("rule", c.Rule); w.WriteString("description", c.Description); break;
@@ -525,12 +574,14 @@ public static class Prompts
             case ChooseObjectsRequest co:
                 w.WriteString("sentence", co.Description);
                 if (co.Ordered) w.WriteBoolean("ordered", true);   // 401.4: the order picked is the order put back
+                if (co.ForPlayer is int keeper) w.WriteNumber("forPlayer", keeper);   // 1.29.0: what that player keeps
                 break;
             case LibraryLookRequest ll:
                 w.WriteString("sentence", ll.Description);
                 w.WriteNumber("maxTake", ll.MaxTake);
                 w.WriteBoolean("mayGraveyard", ll.MayGraveyard);
                 w.WriteNumber("least", ll.Least);
+                if (ll.FaceDown) w.WriteBoolean("faceDown", true);   // 702.75a, hideaway
                 if (ll.Destinations is { } places && places.Length > 1)
                 {
                     w.WriteStartArray("destinations");
@@ -605,6 +656,16 @@ public static class Prompts
         var halves = s.Item1.Trim('{', '}').Split('/');
         return life && halves.Contains("P") ? "P" : halves[0];
     }).ToImmutableArray();
+
+    /// <summary>Where an attack goes, as the page numbers it: the players, then the planeswalkers.</summary>
+    private static int TargetIndex(AttackerOption o, AttackAssignment a)
+    {
+        if (a.PlaneswalkerId is not int walker) return o.CanAttackPlayerIndices.IndexOf(a.DefenderPlayerIndex);
+        var walkers = o.Planeswalkers!.Value;
+        int k = 0;
+        while (walkers[k].ObjectId != walker) k++;
+        return o.CanAttackPlayerIndices.Length + k;
+    }
 
     private static void ObjectOption(Utf8JsonWriter w, int i, int id, PlayerView v, SortedSet<string> defs)
     {
@@ -844,8 +905,14 @@ public static class Prompts
                 {
                     if (pair.Length != 2 || pair[0] < 0 || pair[0] >= da.LegalAttackers.Length) { error = "an attack names no listed attacker"; return null; }
                     var a = da.LegalAttackers[pair[0]];
-                    if (pair[1] < 0 || pair[1] >= a.CanAttackPlayerIndices.Length) { error = "an attack names no listed player"; return null; }
-                    list.Add(new AttackAssignment(a.CreatureId, a.CanAttackPlayerIndices[pair[1]]));
+                    int players = a.CanAttackPlayerIndices.Length, all = players + (a.Planeswalkers?.Length ?? 0);
+                    if (pair[1] < 0 || pair[1] >= all) { error = "an attack names no listed player or planeswalker"; return null; }
+                    if (pair[1] < players) list.Add(new AttackAssignment(a.CreatureId, a.CanAttackPlayerIndices[pair[1]]));
+                    else
+                    {
+                        var pw = a.Planeswalkers!.Value[pair[1] - players];
+                        list.Add(new AttackAssignment(a.CreatureId, pw.Defender) { PlaneswalkerId = pw.ObjectId });
+                    }
                 }
                 return new DeclareAttackersResponse(id, p, list.ToImmutable());
             }
@@ -860,9 +927,15 @@ public static class Prompts
                 };
             }
             case ScryRequest sc:
-                // The page names the cards that go to the bottom; both piles keep library order.
-                return new ScryResponse(id, p, sc.Cards.Where((_, i) => !pick.Contains(i)).ToImmutableArray(),
-                    sc.Cards.Where((_, i) => pick.Contains(i)).ToImmutableArray());
+            {
+                // 701.22a: both piles in the player's order. Picks go to the bottom, the last one the new bottom card; each
+                // one-number pair names a card kept on top, the first one the next draw. No pairs: the rest, in library order.
+                var top = pairs.Length == 0 ? Enumerable.Range(0, sc.Cards.Length).Where(i => !pick.Contains(i)).ToArray()
+                    : pairs.Where(x => x.Length == 1 && x[0] >= 0 && x[0] < sc.Cards.Length).Select(x => x[0]).ToArray();
+                if (top.Concat(pick).Distinct().Count() != sc.Cards.Length || top.Length + pick.Length != sc.Cards.Length)
+                { error = "put every scried card on top or on the bottom, once"; return null; }
+                return new ScryResponse(id, p, top.Select(i => sc.Cards[i]).ToImmutableArray(), pick.Select(i => sc.Cards[i]).ToImmutableArray());
+            }
             case LibraryLookRequest ll:
                 // Picks are the cards taken; each pair names one card for the graveyard.
                 // An index past the cards names the other place for all the cards taken (1.18.0): Cards.Length + k.

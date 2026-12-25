@@ -40,6 +40,8 @@ public static class HumanSeatView
         w.WriteBoolean("hasKeptHand", v.Self.HasKeptHand);
         WritePool(w, "manaPool", v.Self.ManaPool, defs);
         WriteCards(w, "hand", v.Self.Hand, defs);
+        // 401.5 (PlayerApi 1.31.0): the top card of your library while an effect lets you look at it.
+        if (v.Self.LibraryTop is { } top) WriteCards(w, "libraryTop", ImmutableArray.Create(top), defs);
         w.WriteEndObject();
 
         // Which seat owns each commander key: from the seats' own command-zone cast lists and the battlefield.
@@ -126,6 +128,7 @@ public static class HumanSeatView
         w.WriteStartObject("cards");
         foreach (var d in defs)
         {
+            if (d.Length == 0) continue;   // a face-down card this seat may not look at (406.3): no facts to ask for
             var f = seat.CardFacts(d);
             if (f == null) continue;
             w.WritePropertyName(d);
@@ -174,6 +177,18 @@ public static class HumanSeatView
         w.WriteStartArray("blocking");
         foreach (var b in p.BlockingAttackers) { w.WriteStartObject(); w.WriteNumber("oid", b); w.WriteEndObject(); }
         w.WriteEndArray();
+        // PlayerApi 1.26.0-1.30.0: each is written only when the engine sets it.
+        if (p.Loyalty is int loyalty) w.WriteNumber("loyalty", loyalty);
+        if (p.Level is int level) w.WriteNumber("level", level);
+        if (p.GoadedBy is { IsDefaultOrEmpty: false } goaders)
+        {
+            w.WriteStartArray("goadedBy");
+            foreach (var s in goaders) w.WriteNumberValue(s);
+            w.WriteEndArray();
+        }
+        if (p.NoCombatDamage) w.WriteBoolean("noCombatDamage", true);
+        if (p.AttackingPlaneswalker is int walker) { w.WriteStartObject("attackingPlaneswalker"); w.WriteNumber("oid", walker); w.WriteEndObject(); }
+        if (p.Text != null) w.WriteString("text", p.Text);
         w.WriteEndObject();
     }
 
@@ -191,6 +206,7 @@ public static class HumanSeatView
         WriteStrings(w, "keywords", f.Keywords);
         w.WriteString("adventure", f.AdventureId);
         w.WriteString("text", f.Text);
+        if (f.Loyalty is int loyalty) w.WriteNumber("loyalty", loyalty);
         w.WriteEndObject();
     }
 
@@ -204,6 +220,8 @@ public static class HumanSeatView
                 w.WriteStartObject();
                 w.WriteNumber("oid", c.ObjectId);
                 w.WriteString("def", c.DefinitionId);
+                if (c.FaceDown) w.WriteBoolean("faceDown", true);
+                if (c.ExiledWith is int with) { w.WriteStartObject("exiledWith"); w.WriteNumber("oid", with); w.WriteEndObject(); }
                 w.WriteEndObject();
             }
         w.WriteEndArray();

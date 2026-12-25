@@ -99,6 +99,7 @@ public static partial class Program
         VerifyFixTests();
         RepinNewRequestTests();
         SixteenCardsTests();
+        OrderTests();
         QuietStopTests();
         WindowTests();
 
