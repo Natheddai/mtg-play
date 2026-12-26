@@ -70,10 +70,8 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
   playing in stack samples (`PriceActions`, `WalkKeywords`, `Selectors.Matches`). For the engine project to look at; 7349
   and 7433 also ran past 1 hour on 0.3.66.
 - **O-3, O-19, O-28:** settled or unchanged; text in the archive block "2026-12-25, from 97b5114".
-- **O-30** (0.7.0) Fixed: every check a pull request starts ends within 40 minutes (side-by-side jobs in `ci.yml` and
-  `verify-windows.yml`; `--part`/`--slice` on the test runner). A new test lands in `rest` unless `PartOf` names it.
-  The cause of the slow games was Play asking `PlayerSeat.CardFacts` on every use, and the engine (0.3.70) builds the
-  seat's whole view per call: use `SeatFacts`. Engine ask: make `CardFacts` cheap.
+- **O-30** (0.7.0) Fixed: CI ends within 40 minutes (`ci.yml` parts; a new test lands in `rest` unless `PartOf`
+  names it). Call `SeatFacts`, not `PlayerSeat.CardFacts`: the engine builds the whole view per call (engine ask).
 - **O-11** Decks cfe9a2f play 68-78 lands of 99 (stand-ins included; 87975a7: 85-90). Mulligan dial `keep7MaxLands` 6
   stays until the user rules on it.
 
