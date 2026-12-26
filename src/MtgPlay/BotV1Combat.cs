@@ -156,41 +156,46 @@ public sealed partial class BotV1Core
         foreach (var a in r.LegalAttackers)
         {
             if (a.CanAttackPlayerIndices.IsDefaultOrEmpty || forcedIds.Contains(a.CreatureId)) continue;
-            int def = order.Where(d => a.CanAttackPlayerIndices.Contains(d)).Select(d => (int?)d).FirstOrDefault() ?? a.CanAttackPlayerIndices[0];
+            int usual = order.Where(d => a.CanAttackPlayerIndices.Contains(d)).Select(d => (int?)d).FirstOrDefault() ?? a.CanAttackPlayerIndices[0];
+            // The monarch first (one hit takes the crown, 724.2), the usual player when that attack is refused.
+            var defenders = _view.Monarch is int m && m != usual && a.CanAttackPlayerIndices.Contains(m) ? new[] { m, usual } : new[] { usual };
             var me = Permanent(a.CreatureId);
-            var att = new AttackAssignment(a.CreatureId, def);
-            var attacks = forced.Add(att);
-            int? worst = null;
-            bool known = true, commanderSafe = true;
-            if (!CapLeft(reserve)) { _trace.CapHit = true; _trace.WorstGain[a.CreatureId] = null; continue; }
-            var bp = RunBlocks(_seat, attacks);
-            var opt = bp is { Legal: true } ? bp.Attackers.FirstOrDefault(x => x.AttackerId == a.CreatureId) : null;
-            if (bp == null || !bp.Legal) known = false;
-            // Single blocks only (declared simplification): a "N or more" attacker meets no single block.
-            var blockers = opt == null || opt.MinimumBlockers > 1 || opt.CanBeBlockedBy.IsDefaultOrEmpty
-                ? new List<int>() : opt.CanBeBlockedBy.OrderBy(x => x).ToList();
-            // v1.1 R2: an attacker the unblocked preview shows leaving is spent whenever it deals damage, so its own
-            // leaving is no loss in any outcome (the first option previewed is always the unblocked one).
-            bool oneShot = false;
-            var options = new List<int?> { null };
-            options.AddRange(blockers.Select(b => (int?)b));
-            foreach (var b in options)
+            foreach (var def in defenders)
             {
-                if (!known) break;
-                if (!CapLeft(reserve)) { _trace.CapHit = true; known = false; break; }
-                var blocks = b is int bid ? ImmutableArray.Create(new BlockAssignment(bid, a.CreatureId)) : ImmutableArray<BlockAssignment>.Empty;
-                var pv = RunPreview(new CombatProposal(_seat, attacks, blocks, ImmutableArray<BlockerOrderProposal>.Empty));
-                if (pv == null) { known = false; break; }
-                if (b != null && !pv.Legal && pv.Complete) continue;   // that single block can't be made: no outcome to fear
-                if (Unknown(pv)) { known = false; break; }
-                if (b == null && me != null && Gone(pv, a.CreatureId)) { oneShot = true; _trace.OneShot.Add(a.CreatureId); }
-                int gain = Gain(pv) + (b == null ? DamageTo(pv, def) : 0)
-                    + (oneShot && me != null && Gone(pv, a.CreatureId) ? PermanentValue(me) : 0);
-                worst = worst is int w ? Math.Min(w, gain) : gain;
-                if (me != null && IsOwnCommander(me) && Gone(pv, a.CreatureId)) commanderSafe = false;
+                var att = new AttackAssignment(a.CreatureId, def);
+                var attacks = forced.Add(att);
+                int? worst = null;
+                bool known = true, commanderSafe = true;
+                if (!CapLeft(reserve)) { _trace.CapHit = true; _trace.WorstGain[a.CreatureId] = null; break; }
+                var bp = RunBlocks(_seat, attacks);
+                var opt = bp is { Legal: true } ? bp.Attackers.FirstOrDefault(x => x.AttackerId == a.CreatureId) : null;
+                if (bp == null || !bp.Legal) known = false;
+                // Single blocks only (declared simplification): a "N or more" attacker meets no single block.
+                var blockers = opt == null || opt.MinimumBlockers > 1 || opt.CanBeBlockedBy.IsDefaultOrEmpty
+                    ? new List<int>() : opt.CanBeBlockedBy.OrderBy(x => x).ToList();
+                // v1.1 R2: an attacker the unblocked preview shows leaving is spent whenever it deals damage, so its own
+                // leaving is no loss in any outcome (the first option previewed is always the unblocked one).
+                bool oneShot = false;
+                var options = new List<int?> { null };
+                options.AddRange(blockers.Select(b => (int?)b));
+                foreach (var b in options)
+                {
+                    if (!known) break;
+                    if (!CapLeft(reserve)) { _trace.CapHit = true; known = false; break; }
+                    var blocks = b is int bid ? ImmutableArray.Create(new BlockAssignment(bid, a.CreatureId)) : ImmutableArray<BlockAssignment>.Empty;
+                    var pv = RunPreview(new CombatProposal(_seat, attacks, blocks, ImmutableArray<BlockerOrderProposal>.Empty));
+                    if (pv == null) { known = false; break; }
+                    if (b != null && !pv.Legal && pv.Complete) continue;   // that single block can't be made: no outcome to fear
+                    if (Unknown(pv)) { known = false; break; }
+                    if (b == null && me != null && Gone(pv, a.CreatureId)) { oneShot = true; if (!_trace.OneShot.Contains(a.CreatureId)) _trace.OneShot.Add(a.CreatureId); }
+                    int gain = Gain(pv) + (b == null ? DamageTo(pv, def) : 0)
+                        + (oneShot && me != null && Gone(pv, a.CreatureId) ? PermanentValue(me) : 0);
+                    worst = worst is int w ? Math.Min(w, gain) : gain;
+                    if (me != null && IsOwnCommander(me) && Gone(pv, a.CreatureId)) commanderSafe = false;
+                }
+                _trace.WorstGain[a.CreatureId] = known ? worst : null;
+                if (known && worst is int wg && wg >= -Profile.Aggression && commanderSafe) { cands.Add((a.CreatureId, def)); break; }
             }
-            _trace.WorstGain[a.CreatureId] = known ? worst : null;
-            if (known && worst is int wg && wg >= -Profile.Aggression && commanderSafe) cands.Add((a.CreatureId, def));
         }
         KeepBlockersHome(cands, forcedIds);
         var list = forced.AddRange(cands.Select(c => new AttackAssignment(c.Id, c.Defender)));
@@ -247,7 +252,7 @@ public sealed partial class BotV1Core
             }
             first = false;
             _trace.KeepHomeAlive = alive;
-            if (alive == true) return;
+            if (alive == true) break;
             var drop = cands.OrderBy(c => Permanent(c.Id) is { } p ? PermanentValue(p) : 0).ThenBy(c => c.Id).First();
             cands.Remove(drop);
             _trace.KeptHome.Add(drop.Id);
@@ -260,10 +265,30 @@ public sealed partial class BotV1Core
         }
         // Everyone home: that is the board the all-home check already previewed.
         if (cands.Count == 0 && allHomeAlive == true) _trace.KeepHomeAlive = true;
+        KeepTheCrown(threat, attacks, cands, forced);
+    }
+
+    /// <summary>The monarch draws a card each turn and loses the crown to one combat hit (724.2): up to two more
+    /// attackers stay home, lowest value first, when that keeps the threat's attack from connecting.</summary>
+    private void KeepTheCrown(int threat, ImmutableArray<AttackAssignment> attacks, List<(int Id, int Defender)> cands, HashSet<int> forced)
+    {
+        if (_view.Monarch != _seat || cands.Count == 0) return;
+        var rest = new List<(int Id, int Defender)>(cands);
+        var drops = new List<int>();
+        while (true)
+        {
+            if (KeepHomeAlive(threat, attacks, rest, forced, unknownLoses: false, keepCrown: true) == true) break;
+            if (drops.Count == 2 || rest.Count == 0) return;
+            var drop = rest.OrderBy(c => Permanent(c.Id) is { } p ? PermanentValue(p) : 0).ThenBy(c => c.Id).First();
+            rest.Remove(drop);
+            drops.Add(drop.Id);
+        }
+        cands.RemoveAll(c => drops.Contains(c.Id));
+        _trace.KeptHome.AddRange(drops);
     }
 
     private bool? KeepHomeAlive(int threat, ImmutableArray<AttackAssignment> attacks, List<(int Id, int Defender)> cands,
-        HashSet<int> forced, bool unknownLoses = true)
+        HashSet<int> forced, bool unknownLoses = true, bool keepCrown = false)
     {
         var attacking = new HashSet<int>(cands.Select(c => c.Id).Concat(forced));
         var mine = _view.Battlefield.Where(x => x.Controller == _seat && IsCreature(x) && !x.Tapped
@@ -287,7 +312,7 @@ public sealed partial class BotV1Core
         var pv = RunPreview(new CombatProposal(threat, attacks, blocks.ToImmutable(), ImmutableArray<BlockerOrderProposal>.Empty));
         if (pv == null) return null;
         if (Unknown(pv) || Me(pv) is not { } me) return unknownLoses ? false : null;
-        return !me.WouldLose;
+        return !me.WouldLose && (!keepCrown || me.CombatDamageTaken == 0);
     }
 
     // ---------------------------------------------------------------- blocking (§5)

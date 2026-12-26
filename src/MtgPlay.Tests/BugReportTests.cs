@@ -125,7 +125,7 @@ public static partial class Program
             var want = file.RootElement.GetProperty("list").EnumerateArray()
                 .Where(l => l.GetProperty("status").GetString() != "supported").Select(l => l.GetProperty("name").GetString()!).ToList();
             var got = d.GetProperty("cards").EnumerateArray().ToList();
-            Assert(want.Count > 0 && want.SequenceEqual(got.Select(c => c.GetProperty("name").GetString()!)), name + " names");
+            Assert(want.SequenceEqual(got.Select(c => c.GetProperty("name").GetString()!)), name + " names");
             Assert(got.All(c => c.GetProperty("why").GetString()!.Length > 0), name + " says why");
             Eq(got.Sum(c => c.GetProperty("count").GetInt32()), Decks.Load(Path.Combine(DecksDir, name + ".json")).StandIns.Count, name + " copies equal its stand-ins");
         }

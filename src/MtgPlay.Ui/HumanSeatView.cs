@@ -51,6 +51,7 @@ public static class HumanSeatView
         foreach (var p in v.Battlefield)
             if (p.CommanderKey is int k) keyOwner.TryAdd(k, p.Owner);
 
+        if (v.Monarch is int monarch) w.WriteNumber("monarch", monarch);
         w.WriteStartArray("seats");
         foreach (var s in v.Seats)
         {

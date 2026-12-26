@@ -1,6 +1,6 @@
 {
   "name": "default",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "mulligan": {
     "keep7MinLands": 2, "keep7MaxLands": 6, "keep7MinSpells": 1,
     "keep6MinLands": 2, "keep6MaxLands": 5,
@@ -108,6 +108,7 @@
     "sol_ring#0": "never",
     "sunblade_samurai#0": "never",
     "sword_of_fire_and_ice#trigger": "removal",
+    "strionic_resonator#0": "copyTrigger",
     "swords_to_plowshares": "removal",
     "the_autonomous_furnace": "tapLand",
     "the_autonomous_furnace#0": "never",
@@ -128,6 +129,7 @@
     "warstorm_surge#trigger": "removal",
     "winds_of_abandon": "removal",
     "withstand_death": "protect",
+    "wyll_s_reversal": "never",
     "wrathful_red_dragon#trigger": "removal",
     "wrench#0": "never",
     "wrench#granted": "never"

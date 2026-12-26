@@ -10,11 +10,12 @@ namespace MtgPlay;
 /// 0.9.0 (step 2a): everything but combat. 1.0.0 (ruling PLAY-2026-12-17-bot-v1-step2b): attacks and blocks by §5
 /// through the engine's combat preview (PlayerApi 1.5.0), asked of its own seat. 1.1.0 (ruling
 /// PLAY-2026-12-17-bot-v1-vrondiss): keep-home only when it saves bot v1 (R1); a one-shot attacker is spent either way (R2).
+/// 1.6.0 (ruling PLAY-2026-12-26-crown-stack-copies): sneak, the monarch, copies of abilities (docs/BOT_V1.md §18).
 /// </summary>
 public sealed class BotV1Agent : IAgent, ICoverageReporter
 {
     public const string AgentName = "bot-v1";
-    public const string AgentVersion = "1.5.0";
+    public const string AgentVersion = "1.6.0";
     public string Name => AgentName;
     public string Version => AgentVersion;
     public string? Profile => _core.Profile.Id;
@@ -168,8 +169,11 @@ public sealed partial class BotV1Core
                 return new ChooseWordResponse(id, p, ChooseWord(r));
             case AlternativeCostRequest r:
                 // The free cost when it is offered and payable, else the first payable one.
+                // Sneak only when an attacker is worth returning (§18); it is asked only in the declare blockers step.
                 return new AlternativeCostResponse(id, p, Enumerable.Range(0, r.Options.Length)
-                    .OrderBy(i => r.Options[i].Affordable ? 0 : 1).ThenBy(i => r.Options[i].Kind == "free" ? 0 : 1).First());
+                    .OrderBy(i => r.Options[i].Affordable ? 0 : 1)
+                    .ThenBy(i => r.Options[i].Kind != "sneak" ? 1 : SneakWorthIt(CardDef(r.SourceObjectId)) ? 0 : 2)
+                    .ThenBy(i => r.Options[i].Kind == "free" ? 0 : 1).First());
             case ProliferateRequest r:
                 // Every own permanent with a counter, and every opponent with one (poison); never itself.
                 return new ProliferateResponse(id, p,
@@ -191,12 +195,14 @@ public sealed partial class BotV1Core
                 return new AbilityTargetsResponse(id, p, ImmutableArray<Target>.Empty);
             case AbilityTargetsRequest r:
                 return new AbilityTargetsResponse(id, p, ImmutableArray.Create(AbilityTarget(r)));
-            case ChooseCopyTargetsRequest:
-                return new ChooseCopyTargetsResponse(id, p, ImmutableArray<Target>.Empty);
+            case ChooseCopyTargetsRequest r:
+                return new ChooseCopyTargetsResponse(id, p, CopyTargets(r));
             case ManaPaymentRequest:
                 return new ManaPaymentResponse(id, p, null!);
             case ManaSourcesRequest r:
                 return CastRequests.Suggested(r);
+            case AbilityCostChoiceRequest r when r.CostKind == "return":
+                return new AbilityCostChoiceResponse(id, p, ReturnForSneak(r.Options));
             case AbilityCostChoiceRequest r:
                 return new AbilityCostChoiceResponse(id, p, CheapestSet(r.Options));
             case AbilityManaPaymentRequest:
@@ -466,9 +472,12 @@ public sealed partial class BotV1Core
             case PriorityActionType.CastSpell:
             case PriorityActionType.CastAdventure:
             {
-                if (!main || !a.Affordable) return 0;
                 bool adventure = a.Type == PriorityActionType.CastAdventure;
                 int mv = ActionManaValue(a);
+                // Sneak (702.190a): the only cast the bot makes in its declare blockers step.
+                if (step == TurnStep.DeclareBlockers && !adventure && HasSneak(a.DefinitionId))
+                    return a.Affordable && SneakWorthIt(a.DefinitionId) ? 1_000 + mv : 0;
+                if (!main || !a.Affordable) return 0;
                 if (!adventure && _view.Seats[_seat].CommandZone.Any(c => c.ObjectId == a.CardObjectId))
                     return 1_000 + Profile.CommanderFocus + mv;
                 // The two halves of one card: when its Adventure sweeps enough (the row below), the creature side
@@ -477,6 +486,11 @@ public sealed partial class BotV1Core
                         && x.Affordable && Profile.CastRole(x.DefinitionId, true) == "sweeperOpponents") && SweepValue() >= Profile.RemovalPatience)
                     return 0;
                 var role = Profile.CastRole(a.DefinitionId, adventure) ?? "spell";
+                // Before combat, a sneak creature waits while an attacker could bring it in; in the second main phase
+                // it is cast as usual. Plain spells no larger wait with it, so its mana is still there.
+                if (step == TurnStep.Main1 && role is "spell" && r.Available.Any(x => x.Type == PriorityActionType.CastSpell
+                        && x.Affordable && HasSneak(x.DefinitionId) && mv <= ActionManaValue(x) && SneakMayCome(x.DefinitionId)))
+                    return 0;
                 switch (role)
                 {
                     case "ramp" when OwnTurns <= Profile.RampTurns: return 5_000 + mv;
@@ -508,6 +522,8 @@ public sealed partial class BotV1Core
                 }
                 switch (role)
                 {
+                    case "copyTrigger":
+                        return HelpfulOwnTriggers().Any() ? 900 : 0;
                     case "fetchLand":
                         return step == TurnStep.Main1 && _view.Seats[_seat].Life >= Profile.MinLifeToFetch ? 9_000 : 0;
                     case "draw":
@@ -675,6 +691,8 @@ public sealed partial class BotV1Core
     private Target CastTarget(TargetSelectionRequest r)
     {
         var role = Profile.CastRole(r.DefinitionId, r.DefinitionId.EndsWith("::adventure", StringComparison.Ordinal));
+        // An Aura with no role goes on the own best creature, as a boost does.
+        if (role is null or "spell" && (Facts(r.DefinitionId)?.Subtypes.Contains("Aura") ?? false)) role = "boost";
         return ByRole(r.Options, role, r.DefinitionId);
     }
 
@@ -682,6 +700,12 @@ public sealed partial class BotV1Core
     {
         var src = Permanent(r.SourceObjectId);
         var pool = NoWard(r.Options);
+        // Strionic Resonator: the topmost own trigger worth a copy.
+        if (pool.All(o => o.Type == TargetType.StackItem))
+        {
+            var trigger = HelpfulOwnTriggers().Select(s => s.StackId).FirstOrDefault(sid => pool.Any(o => o.Id == sid), pool[0].Id);
+            return new Target(TargetType.StackItem, trigger);
+        }
         // Frodo's trigger (§2): the options are Equipment; the one not yet on the trigger's source with the highest mana
         // value, then object id.
         if (r.TriggerId != null && pool.All(o => o.Type == TargetType.Permanent && Permanent(o.Id) is { } e && IsEquipmentCard(e.DefinitionId)))
@@ -703,6 +727,8 @@ public sealed partial class BotV1Core
         }
         string? def = src?.DefinitionId ?? (_seenDefs.TryGetValue(r.SourceObjectId, out var seen) ? seen : null);
         var role = def == null ? null : r.TriggerId == null ? ActivationRole(r.SourceObjectId, def, r.AbilityIndex) : Profile.TriggerRole(def);
+        // An Equipment's own trigger attaches it: the own best creature.
+        if (role == null && r.TriggerId != null && def != null && IsEquipmentCard(def)) role = "boost";
         return ByRole(r.Options, role, def == null ? $"object {r.SourceObjectId}" : r.TriggerId == null ? $"{def}#{r.AbilityIndex}" : $"{def}#trigger");
     }
 
@@ -782,6 +808,74 @@ public sealed partial class BotV1Core
         return r is TargetSelectionRequest
             ? new TargetSelectionResponse(r.RequestId, r.PlayerIndex, pick)
             : new AbilityTargetsResponse(r.RequestId, r.PlayerIndex, pick);
+    }
+
+    // ---------------------------------------------------------------- sneak and copies (§18)
+
+    private bool HasSneak(string definitionId) => HasSneak(Facts(definitionId));
+
+    /// <summary>Whether the card has sneak (702.190a), read from its text: the facts list no keyword for it.</summary>
+    public static bool HasSneak(CardFactsView? f) =>
+        f != null && (f.Text ?? "").Split('\n').Any(l => l.StartsWith("Sneak ", StringComparison.Ordinal));
+
+    /// <summary>The definition of a card the seat is casting: from its hand, its graveyard or its command zone.</summary>
+    private string CardDef(int objectId) => _view.Self.Hand.Concat(_view.Seats[_seat].Graveyard).Concat(_view.Seats[_seat].CommandZone)
+        .FirstOrDefault(c => c.ObjectId == objectId)?.DefinitionId ?? "";
+
+    /// <summary>The combat damage a creature of this power and these keywords deals: double strike deals it twice.</summary>
+    private static int Hit(int? power, ImmutableArray<string> keywords) => (power ?? 0) * (Has(keywords, "double_strike") ? 2 : 1);
+
+    /// <summary>A creature may leave combat for the sneak creature when it hits less hard, or as hard and has an ability
+    /// on entering (cast again). Never the own commander.</summary>
+    private bool WorthReturning(PermanentView p, string sneakCard)
+    {
+        if (Facts(sneakCard) is not { } f || IsOwnCommander(p)) return false;
+        int mine = Hit(p.Power, p.Keywords), theirs = Hit(f.Power, f.Keywords);
+        return mine < theirs || (mine == theirs && !p.IsToken && (Facts(p.DefinitionId)?.Text ?? "").Contains(" enters", StringComparison.Ordinal));
+    }
+
+    private bool SneakWorthIt(string sneakCard) => _view.Step == TurnStep.DeclareBlockers
+        && _view.Battlefield.Any(p => p.Controller == _seat && Unblocked(p) && WorthReturning(p, sneakCard));
+
+    /// <summary>Before combat: an own creature that could attack this turn would be worth returning.</summary>
+    private bool SneakMayCome(string sneakCard) => _view.Battlefield.Any(p => p.Controller == _seat && IsCreature(p) && !p.Tapped
+        && (!p.SummoningSick || Has(p.Keywords, "haste")) && !Has(p.Keywords, "defender") && (p.Power ?? 0) > 0 && WorthReturning(p, sneakCard));
+
+    /// <summary>The attacker to return: the sneak creature attacks what it attacked, so the monarch first (the crown
+    /// changes hands on a hit), then the least damage, then object id.</summary>
+    private int ReturnForSneak(ImmutableArray<ImmutableArray<int>> options)
+    {
+        (int, int, int) Rank(int i) => !options[i].IsDefaultOrEmpty && Permanent(options[i][0]) is { } p
+            ? (p.AttackingPlayer is int d && d == _view.Monarch ? 0 : 1, Hit(p.Power, p.Keywords) + (IsOwnCommander(p) ? 1_000 : 0), p.ObjectId)
+            : (2, 0, i);
+        return Enumerable.Range(0, options.Length).OrderBy(Rank).First();
+    }
+
+    /// <summary>Own triggered abilities on the stack that a copy helps: all but those that cost the bot something.</summary>
+    private IEnumerable<StackItemView> HelpfulOwnTriggers() => _view.Stack.Reverse()
+        .Where(s => s.Kind == StackItemKind.TriggeredAbility && s.Controller == _seat && !Harms(s.Description));
+
+    private static bool Harms(string? description) => description != null
+        && new[] { "sacrifice", "lose", "discard", "damage to you" }.Any(w => description.Contains(w, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>New targets for a copy, or for a spell or ability (PlayerApi 1.33.0): keep them all, except that a removal
+    /// aimed at the bot or its own permanent is moved to the first opposing option.</summary>
+    private ImmutableArray<Target> CopyTargets(ChooseCopyTargetsRequest r)
+    {
+        if (r.Current is not { } now) return ImmutableArray<Target>.Empty;
+        var def = r.CopiedDefinitionId;
+        if ((Profile.CastRole(def, false) ?? Profile.TriggerRole(def)) is not ("removal" or "removalTapped"))
+            return ImmutableArray<Target>.Empty;
+        bool Mine(Target t) => t.Type == TargetType.Player ? t.Id == _seat : t.Type == TargetType.Permanent && Permanent(t.Id)?.Controller == _seat;
+        var next = now.ToArray();
+        bool moved = false;
+        for (int i = 0; i < next.Length; i++)
+        {
+            if (!Mine(next[i])) continue;
+            var other = r.Options.Select(o => new Target(o.Type, o.Id)).Where(t => !Mine(t) && !next.Contains(t)).Cast<Target?>().FirstOrDefault();
+            if (other != null) { next[i] = other; moved = true; }
+        }
+        return moved ? next.ToImmutableArray() : ImmutableArray<Target>.Empty;
     }
 
     // ---------------------------------------------------------------- costs, search, arrange, "you may" (§2, §5)

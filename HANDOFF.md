@@ -4,20 +4,20 @@
 Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/handoff-archive.md` (history; read a block only when a line here points at it).
 
 ## State <!-- budget 2000 -->
-- **Version:** play 0.8.0, PR 24.
-- **Current ruling:** `rulings/play/PLAY-2026-12-25-sixteen-cards.md`.
+- **Version:** play 0.9.0, PR 25.
+- **Current ruling:** `rulings/play/PLAY-2026-12-26-crown-stack-copies.md`.
 - **Windows build:** artifact `mtg-play-<version>-windows`, uploaded only when all three `verify-windows` jobs pass
   (`.claude/skills/verify`); the app's heap stops at 4 GB.
-- **Engine pin:** 0.3.78, `PlayerApi` 1.32.0 (`engine/0.3.78/PLAYER_API.md`).
-  **Decks pin:** compiler `1797c9d`, 296 of 305 deck lines. `tests/fixtures/decks-0.6.0/` feeds one test.
-- **Agents:** random-1 and random-2 1.6.0, human (version = play version), **bot-v1 1.5.0** with `default@1.5.0`
-  (`docs/BOT_V1.md` §17); the page plays against bot-v1. Finish line met: 954 of 1000 on 12000-12999.
-- **Seeds:** practice 2000-2999 (free); 12000-12999 judged on PR 24 (also the CI default: name a fresh range next time);
-  11000-11999, 10000-10999, 9000-9999, 8000-8999, 7000-7999, 6000-6999, 5000-5999 and 0-999 used. CI runs the finish
-  line only on `workflow_dispatch` or a PR's `opened`. A ruling that changes the bot names a fresh judging range.
+- **Engine pin:** 0.3.79, `PlayerApi` 1.33.0 (`engine/0.3.79/PLAYER_API.md`).
+  **Decks pin:** compiler `4dacf87`, 300 of 305 deck lines. `tests/fixtures/decks-0.6.0/` feeds one test.
+- **Agents:** random-1 and random-2 1.7.0, human (version = play version), **bot-v1 1.6.0** with `default@1.6.0`
+  (`docs/BOT_V1.md` §18); the page plays against bot-v1. Finish line: 941 of 999 on 13000-13999 (13079 stalls, O-31).
+- **Seeds:** practice 2000-2999 (free); 13000-13999 judged on PR 25 (also the CI default: name a fresh range next time);
+  12000-12999, 11000-11999, 10000-10999, 9000-9999, 8000-8999, 7000-7999, 6000-6999, 5000-5999 and 0-999 used. CI runs
+  the finish line only on `workflow_dispatch` or a PR's `opened`. A ruling that changes the bot names a fresh range.
 - **User decision (2026-12-05):** bot v1 mulligan keeps 7 with 2-6 lands and a spell while the decks are stand-in heavy.
 - **Record schema:** play-record/2, summary play-summary/4, join play-join/1 (`docs/RECORD.md`); goldens in `tests/golden/`.
-- **Last evidence:** `reports/2026-12-26-3e3cb13.md`.
+- **Last evidence:** `reports/2026-12-26-ab6fa1e.md`.
 - Interface, way of working, caps, workflows and toolchain notes: archive block "2026-12-17, from 5860fb9".
 
 ## Open items <!-- budget 5500 -->
@@ -64,7 +64,10 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
 - **O-26** (0.2.1) BOT_V1 asks still open from O-10 (closed): 3b's other-seat attack previews are not used; ask 4 (no
   "enters tapped" fact) and ask 5 (no ability description; bushido absent from `Keywords`).
 - **O-27** Reload after New game fixed (0.8.0). PR 19 review F3 (slow menu test) and F5 (engine-error path) still carried.
-- **O-29** Seed 9757 finishes on engine 0.3.78 (56 s). 7349 and 7433 ran past 1 hour on 0.3.66; not re-run.
+- **O-29** 7349 and 7433 ran past 1 hour on 0.3.66; not re-run.
+- **O-31** (0.9.0) Engine ask: seed 13079 (bot-v1 vs 3 random-2, rotated, 60) never returns after request 3059 (Klauth's
+  Will's modes, many mana sources): `GreatestX`/`Feasible.Rec`; also on 0.3.82. In Known problems.
+- **O-32** (0.9.0) A tab unloaded 3 minutes stops the program (simulated: 179 s). In Known problems.
 - **O-3, O-19, O-28:** settled or unchanged; text in the archive block "2026-12-25, from 97b5114".
 - **O-30** (0.7.0) Fixed: CI ends within 40 minutes (`ci.yml` parts; a new test lands in `rest` unless `PartOf`
   names it). Call `SeatFacts`, not `PlayerSeat.CardFacts`: the engine builds the whole view per call (engine ask).
@@ -73,6 +76,6 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
 
 ## Next <!-- budget 1200 -->
 - Fix what the user finds in the test build (bug-report files).
-- Milestone 3: 7 deck lines besides the two banding lands (the finish check warns until they work).
-- Engine asks in the 0.8.0 report (search events; graveyard order, CR 404.3).
+- Milestone 3: 3 deck lines besides the two banding lands (Lorehold Archivist, Summon: Yojimbo, Chaos Dragon).
+- Engine asks: the X stall (O-31); search events (O-21); graveyard order (CR 404.3).
 - Untried by any machine: SmartScreen, unzip by Explorer, a PC without Edge, the look on the user's screen.

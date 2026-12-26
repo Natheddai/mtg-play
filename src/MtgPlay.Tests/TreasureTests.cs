@@ -284,8 +284,8 @@ public static partial class Program
 
     private static void RefusedTargetAgents()
     {
-        Eq(new RandomAgent().Version, "1.6.0", "random-1 version");
-        Eq(new Random2Agent().Version, "1.6.0", "random-2 version");
+        Eq(new RandomAgent().Version, "1.7.0", "random-1 version");
+        Eq(new Random2Agent().Version, "1.7.0", "random-2 version");
         var ward = ManaCost.Parse("{2}");
         foreach (var make in new Func<IAgent>[] { () => new RandomAgent(), () => new Random2Agent() })
         {

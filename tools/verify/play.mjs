@@ -85,10 +85,12 @@ const LOOK = `(() => {
     buttons: list(".prompt .btns button"),
     loose: list(".you .stats .btns button"),
     offer: list(".card.offer"),
+    sneak: typeof prompt_ === "function" && !!(prompt_() && (prompt_().options || []).some(o => o && o.sneak)),
     picked: list(".card.picked"),
     seats: list(".seat.offer"),
     stack: list("button.stackitem.offer"),
     text: document.body.innerText,
+    ninja: typeof S !== "undefined" && !!(S && S.view && S.view.you && (S.view.you.hand || []).some(c => c.def === "leonardo_sewer_samurai")),
     wide: document.documentElement.scrollWidth - window.innerWidth,
   };
 })()`;
@@ -108,6 +110,7 @@ function readText(seen) {
 const ENDED = /^(You won|.* won|A draw|Game stopped)$/;   // the end screen's heading
 let slowestConcede = 0;
 const asked = new Map();   // prompt heading -> times met, for the report
+const met = head => asked.set(head, (asked.get(head) || 0) + 1);
 
 async function step(rng, seen, stuck, passQuiet = false) {
   // The end screen is for playOn to read; its "New game" button is not a move (a game can end between two looks).
@@ -116,7 +119,9 @@ async function step(rng, seen, stuck, passQuiet = false) {
   const click = (find, what) => page.click(find, what);
   if (seen.menu.length) {
     const good = seen.menu.filter(b => !b.dim);
-    const b = good.length && rng() < 0.9 ? pick(good) : pick(seen.menu);
+    const sneaky = good.find(b => /with sneak/.test(b.text));
+    if (sneaky) met("(clicked) a sneak cast");
+    const b = sneaky ? sneaky : good.length && rng() < 0.9 ? pick(good) : pick(seen.menu);
     return click(nth("#menu button", b.i), "menu line " + b.text);
   }
   // The stop count: a priority the server calls quiet is passed without drawing, so both settings play the same game.
@@ -155,6 +160,11 @@ async function step(rng, seen, stuck, passQuiet = false) {
   if (priority) {
     const good = things.filter(o => !o.dim && !o.picked);
     const pass = named(/^Pass/);
+    // The new questions are rare: a sneak offer and Strionic Resonator are taken when they are there.
+    const rare = good.find(o => seen.sneak ? /Leonardo/.test(o.what) : /Strionic Resonator/.test(o.what));
+    if (rare && stuck < 4 && rng() < 0.9) { if (seen.sneak) met("(clicked) a sneak cast"); return touch(rare); }
+    // Leonardo castable without sneak: pass, so the mana is still there when an attacker is unblocked.
+    if (!seen.sneak && pass && stuck < 4 && good.some(o => /Leonardo/.test(o.what))) return press(pass);
     if (good.length && rng() < (stuck > 20 ? 0.2 : 0.85)) return touch(pick(good));
     if (things.length && rng() < 0.08) return touch(pick(things));
     if (pass) return press(pass);
@@ -169,6 +179,14 @@ async function step(rng, seen, stuck, passQuiet = false) {
   }
   if (/^Declare/.test(seen.ask)) {
     const go = named(/^(Attack|Block|No attacks|No blocks)$/);
+    // With Leonardo in hand, attack with one creature, so that sneak can be offered.
+    if (seen.ninja && /^Declare attackers/.test(seen.ask) && stuck < 4) {
+      // An attack button, else the player for the chosen creature, else a creature.
+      const attack = forward.find(b => /^Attack/.test(b.text));
+      if (attack) return press(attack);
+      const to = things.find(o => o.seat) || things.find(o => !o.picked && !o.dim);
+      if (to) return touch(to);
+    }
     if (things.length && rng() < (stuck > 10 ? 0.2 : 0.7)) return touch(pick(things));
     if (named(/^Use the required/) && rng() < 0.5) return press(named(/^Use the required/));
     if (go) return press(go);
@@ -212,7 +230,7 @@ async function playOn(rng, label, { maxClicks = 6000, meddle = null, passQuiet =
     if (stuck === 0) {
       if (/^(Your move|You may respond)/.test(seen.ask) && !/passing for you/.test(seen.hint)) stops++;
       const head = seen.ask.replace(/\d+/g, "#").split(/ for | of /)[0].slice(0, 60);
-      asked.set(head, (asked.get(head) || 0) + 1);
+      met(head);
     }
     last = seen.request;
     if (!shot && clicks > 80) { shot = true; await page.screenshot(join(OUT, label.replace(/\W+/g, "-") + "-mid.png")); }

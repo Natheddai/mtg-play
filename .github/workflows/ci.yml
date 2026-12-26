@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       base_seed:
-        description: "first game seed of the finish-line run (play 0.8.0 uses 12000; used up: 11000, 10000, 9000, 8000, 7000, 6000, 5000, practice 2000, old 0)"
+        description: "first game seed of the finish-line run (play 0.9.0 uses 13000; used up: 12000, 11000, 10000, 9000, 8000, 7000, 6000, 5000, practice 2000, old 0)"
         required: true
 
 permissions:
@@ -100,7 +100,7 @@ jobs:
           cmp runs/run-Linux/treasure-page.jsonl runs/run-Windows/treasure-page.jsonl
           echo "identical"
 
-  # Play 0.6.0 (bot-v1 1.4.0): judged on seeds 12000-12999 (BASE below); a manual run
+  # Play 0.9.0 (bot-v1 1.6.0): judged on seeds 13000-13999 (BASE below); a manual run
   # names its first seed (practice 2000, old finish line 0). The shards don't wait for the suite.
   # Ruling PLAY-2026-12-17-bot-v1-step2b §3, the finish line: bot-v1 against three random-2, 1,000 games, the bot
   # rotated through the four deck seats by seed (250 each), 60 turns per player. Cut into twenty seed ranges of 50
@@ -125,7 +125,7 @@ jobs:
         run: dotnet build src/MtgPlay.Cli -c Release
       - name: games BASE+${{ matrix.shard }}*50 to BASE+${{ matrix.shard }}*50+49
         env:
-          BASE: ${{ github.event.inputs.base_seed || '12000' }}
+          BASE: ${{ github.event.inputs.base_seed || '13000' }}
         run: |
           seed=$(( BASE + ${{ matrix.shard }} * 50 ))
           echo "first seed $seed"
@@ -154,7 +154,7 @@ jobs:
           path: shards
       - name: join the twenty shards; win rate with 95% Wilson range, overall and per deck (bar 70%)
         env:
-          BASE: ${{ github.event.inputs.base_seed || '12000' }}
+          BASE: ${{ github.event.inputs.base_seed || '13000' }}
         run: |
           dotnet build src/MtgPlay.Cli -c Release
           dotnet run --project src/MtgPlay.Cli -c Release --no-build -- join --out out/finish/records.jsonl --summary out/finish/summary.json shards/*/summary.json

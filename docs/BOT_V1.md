@@ -493,3 +493,15 @@ card without a row in it is played by the general rules.
 - **New role rows** for the 0.8.0 decks, in `profiles/default.json` (classes, planeswalkers, hideaway and the other new
   abilities). Two new role words: `boost` (cast in a main phase, ahead of other spells when the bot has a creature) and
   `removalTapped` (removal that only takes a tapped creature).
+
+## 18. 1.6.0 (play 0.9.0: engine 0.3.79)
+
+- **Sneak** (702.190): cast when the returned attacker is small or has an ability on entering, never when it hits
+  harder than the creature coming in; the attacker returned is the one with the least power whose player or
+  planeswalker is worth hitting. A sneak card is held in the first main phase while an attack can carry it.
+- **The crown** (725): an attack that can reach the monarch prefers them, and a creature that keeps the monarch's
+  crown stays home.
+- **Strionic Resonator:** used only when a second copy of the waiting trigger helps the bot.
+- **New targets** (707.10c): all are kept unless a change moves harm off the bot's own things.
+- **Wyll's Reversal** is never cast: using it badly is worse than holding it.
+- **An Aura or an Equipment trigger with no role row** takes the bot's best creature (`boost`).
