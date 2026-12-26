@@ -121,7 +121,7 @@ jobs:
           }
           out="$(cygpath -m "$RUNNER_TEMP")/versions"
           publish . "$out/new"
-          for release in 0.5.0:dc7f4d7 0.6.0:cb52f4f 0.7.0:f078d3c; do
+          for release in 0.5.0:dc7f4d7 0.6.0:cb52f4f 0.7.0:f078d3c 0.8.0:9ca8be7 0.9.0:25fe3b0; do
             git worktree add --detach "$RUNNER_TEMP/src-${release%:*}" "${release#*:}"
             publish "$(cygpath -u "$RUNNER_TEMP")/src-${release%:*}" "$out/${release%:*}"
           done
@@ -129,7 +129,7 @@ jobs:
         run: |
           out="$(cygpath -m "$RUNNER_TEMP")/versions"
           node tools/verify/versions.mjs --app "$out/new/MtgPlay.Ui.exe" \
-            --old "$out/0.5.0/MtgPlay.Ui.exe,$out/0.6.0/MtgPlay.Ui.exe,$out/0.7.0/MtgPlay.Ui.exe" --out out/versions
+            --old "$out/0.5.0/MtgPlay.Ui.exe,$out/0.6.0/MtgPlay.Ui.exe,$out/0.7.0/MtgPlay.Ui.exe,$out/0.8.0/MtgPlay.Ui.exe,$out/0.9.0/MtgPlay.Ui.exe" --out out/versions
       - name: the report
         if: always()
         run: cat out/versions/report.md

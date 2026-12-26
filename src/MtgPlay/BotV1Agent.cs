@@ -10,12 +10,13 @@ namespace MtgPlay;
 /// 0.9.0 (step 2a): everything but combat. 1.0.0 (ruling PLAY-2026-12-17-bot-v1-step2b): attacks and blocks by §5
 /// through the engine's combat preview (PlayerApi 1.5.0), asked of its own seat. 1.1.0 (ruling
 /// PLAY-2026-12-17-bot-v1-vrondiss): keep-home only when it saves bot v1 (R1); a one-shot attacker is spent either way (R2).
-/// 1.6.0 (ruling PLAY-2026-12-26-crown-stack-copies): sneak, the monarch, copies of abilities (docs/BOT_V1.md §18).
+/// 1.7.0 (ruling PLAY-2026-12-26-finish-303): the finished decks, a prepared copy's card target, Summon: Yojimbo's first
+/// chapter. 1.6.0 (ruling PLAY-2026-12-26-crown-stack-copies): sneak, the monarch, copies of abilities (docs/BOT_V1.md §18).
 /// </summary>
 public sealed class BotV1Agent : IAgent, ICoverageReporter
 {
     public const string AgentName = "bot-v1";
-    public const string AgentVersion = "1.6.0";
+    public const string AgentVersion = "1.7.0";
     public string Name => AgentName;
     public string Version => AgentVersion;
     public string? Profile => _core.Profile.Id;
@@ -691,6 +692,15 @@ public sealed partial class BotV1Core
     private Target CastTarget(TargetSelectionRequest r)
     {
         var role = Profile.CastRole(r.DefinitionId, r.DefinitionId.EndsWith("::adventure", StringComparison.Ordinal));
+        // A prepared creature's copy that takes a card (Restore Relic): the highest mana value one, then object id.
+        if (r.DefinitionId.EndsWith("::prepare", StringComparison.Ordinal) && r.Options.All(o => o.Type == TargetType.Card))
+        {
+            var cards = _view.Seats[_seat].Graveyard;
+            var best = r.Options
+                .OrderByDescending(o => cards.FirstOrDefault(c => c.ObjectId == o.Id) is { } c ? ManaValue(c.DefinitionId) : 0)
+                .ThenBy(o => o.Id).First();
+            return new Target(best.Type, best.Id);
+        }
         // An Aura with no role goes on the own best creature, as a boost does.
         if (role is null or "spell" && (Facts(r.DefinitionId)?.Subtypes.Contains("Aura") ?? false)) role = "boost";
         return ByRole(r.Options, role, r.DefinitionId);

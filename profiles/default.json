@@ -1,6 +1,6 @@
 {
   "name": "default",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "mulligan": {
     "keep7MinLands": 2, "keep7MaxLands": 6, "keep7MinSpells": 1,
     "keep6MinLands": 2, "keep6MaxLands": 5,
@@ -109,6 +109,7 @@
     "sunblade_samurai#0": "never",
     "sword_of_fire_and_ice#trigger": "removal",
     "strionic_resonator#0": "copyTrigger",
+    "summon_yojimbo#trigger": "removal",
     "swords_to_plowshares": "removal",
     "the_autonomous_furnace": "tapLand",
     "the_autonomous_furnace#0": "never",

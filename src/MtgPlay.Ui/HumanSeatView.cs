@@ -64,6 +64,19 @@ public static class HumanSeatView
             w.WriteBoolean("hasLost", s.HasLost);
             w.WriteBoolean("hasLeft", s.HasLeft);
             w.WriteNumber("poison", s.PoisonCounters);
+            // PlayerApi 1.35.0: what attacking this player costs for each creature, and whose next turn ends it.
+            if (s.AttackTaxes is { IsDefaultOrEmpty: false } taxes)
+            {
+                w.WriteStartArray("attackTaxes");
+                foreach (var t in taxes)
+                {
+                    w.WriteStartObject();
+                    w.WriteString("cost", CostText(t.Cost));
+                    w.WriteNumber("untilTurnOf", t.UntilTurnOf);
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+            }
             WriteCards(w, "graveyard", s.Graveyard, defs);
             WriteCards(w, "commandZone", s.CommandZone, defs);
             w.WriteStartArray("commanderDamageTaken");
@@ -163,6 +176,8 @@ public static class HumanSeatView
         w.WriteStartArray("attachedHere");
         foreach (var a in p.AttachedHere) { w.WriteStartObject(); w.WriteNumber("oid", a); w.WriteEndObject(); }
         w.WriteEndArray();
+        // PlayerApi 1.36.0: the copy of its prepare spell that waits in exile.
+        if (p.Prepared is int copy) { w.WriteStartObject("prepared"); w.WriteNumber("oid", copy); w.WriteEndObject(); }
         WriteStrings(w, "types", p.Types);
         WriteStrings(w, "subtypes", p.Subtypes);
         WriteStrings(w, "colors", p.Colors);
@@ -223,6 +238,7 @@ public static class HumanSeatView
                 w.WriteString("def", c.DefinitionId);
                 if (c.FaceDown) w.WriteBoolean("faceDown", true);
                 if (c.ExiledWith is int with) { w.WriteStartObject("exiledWith"); w.WriteNumber("oid", with); w.WriteEndObject(); }
+                if (c.PreparedBy is int by) { w.WriteStartObject("preparedBy"); w.WriteNumber("oid", by); w.WriteEndObject(); }
                 w.WriteEndObject();
             }
         w.WriteEndArray();

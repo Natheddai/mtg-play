@@ -123,8 +123,7 @@ async function reportBug() {
 const KNOWN_FAULTS = [
   "Crucible of the Spirit Dragon and Haven of the Spirit Dragon: a Dragon that only their mana can pay for is not offered until that mana is made. Use the land first, then cast.",
   "The game log may not say that a search found nothing: when there was no card you could take, or when another player searched.",
-  "If your browser unloads this tab for three minutes (to save memory), the program stops and the game is lost. Keep the tab open.",
-  "When you or a computer player casts Klauth's Will with a lot of mana (seen with about 13 lands and over 10 Treasures), the program can freeze while it works out how big X can be. The game is then lost.",
+  "A spell that would cost less aimed at a certain target may show dimmed. Press it anyway: it casts if you can pay for it with that target.",
 ];
 
 // The cards of the four decks that don't work yet, read by the program from the deck files.
@@ -228,6 +227,9 @@ function offers() {
       if (a.action === "Pass") continue;
       // An ability of a card in your graveyard (PlayerApi 1.8.0) has no card on the board: it gets a button.
       if (onScreen(a.oid)) add(o.byOid, a.oid, a); else o.loose.push(a);
+      // A prepared copy is cast from exile: its creature offers it too.
+      const copy = a.action === "CastSpell" && preparedCopy(a.oid);
+      if (copy && onScreen(copy.preparedBy.oid)) add(o.byOid, copy.preparedBy.oid, a);
     }
   } else if (picking(p)) {
     for (const opt of p.options) {
@@ -352,6 +354,11 @@ function actionLabel(a) {
 }
 function actionName(a) {
   const n = nameOf(a.def);
+  const copy = a.action === "CastSpell" && preparedCopy(a.oid);
+  if (copy) {
+    const by = view().battlefield.find(q => q.oid === copy.preparedBy.oid);
+    return "Cast " + n + (by ? " (the copy " + nameOf(by.def) + " prepared)" : " (a prepared copy)");
+  }
   if (a.sneak) return "Cast " + n + " with sneak (an unblocked attacker goes back to your hand)";
   // PlayerApi 1.3.0 (§7): the engine's sentence is the menu line; "(ability n)" only where two lines would read the same.
   if (a.sentence) {
@@ -530,7 +537,8 @@ function seatPanel(s) {
       el("span", { class: "dealt" }, "Commander damage from you ", dmgFromMe.length
         ? dmgFromMe.map((d, k) => [k ? ", " : "", el("b", {}, d.amount), " (" + nameOf(d.def) + ")"])
         : el("b", {}, 0)),
-      attacked ? el("span", { class: "tag atk" }, "being attacked") : null),
+      attacked ? el("span", { class: "tag atk" }, "being attacked") : null,
+      taxLines(s, "them")),
     permanents(s.seat, true));
 }
 
@@ -569,6 +577,14 @@ function keywordText(k) {
   }
   return name.replaceAll("_", " ");
 }
+const roman = n => ["0", "I", "II", "III", "IV", "V", "VI"][n] || String(n);
+// The copy of a prepare spell that waits in exile (PlayerApi 1.36.0).
+const preparedCopy = oid => view().exile.find(c => c.oid === oid && c.preparedBy);
+// "Attacking costs {2} per creature until X's next turn" (PlayerApi 1.35.0).
+function taxLines(s, who) {
+  return (s.attackTaxes || []).map(t => el("span", { class: "tag atk" }, "attacking " + who + " costs " + t.cost + " per creature until " +
+    (t.untilTurnOf === view().you.seat ? "your" : seatName(t.untilTurnOf) + "’s") + " next turn"));
+}
 function cardBody(def, p) {
   const f = facts(def) || {};
   const types = p ? p.types : (f.types || []);
@@ -584,7 +600,9 @@ function cardBody(def, p) {
     if (p.isCommander) tags.push(el("span", { class: "tag" }, "commander"));
     if (p.isToken) tags.push(el("span", { class: "tag" }, "token"));
     if (p.plusOne) tags.push(el("span", { class: "tag" }, "+1/+1 ×" + p.plusOne));
-    for (const c of p.counters) tags.push(el("span", { class: "tag" }, keywordText(c.name) + " counter ×" + c.count));
+    // A Saga's lore counters are its current chapter (714.2).
+    for (const c of p.counters) tags.push(el("span", { class: "tag" }, c.name === "lore" && subs.includes("Saga") ? "chapter " + roman(c.count) : keywordText(c.name) + " counter ×" + c.count));
+    if (p.prepared) tags.push(el("span", { class: "tag" }, "prepared: " + (preparedCopy(p.prepared.oid) ? "can cast " + nameOf(preparedCopy(p.prepared.oid).def) : "has a spell to cast")));
     if (p.summoningSick && types.includes("Creature")) tags.push(el("span", { class: "tag sick" }, "summoning sick"));
     if (p.attacking !== null) tags.push(el("span", { class: "tag atk" }, "attacking " + attackedName(p)));
     if (p.blocking.length) tags.push(el("span", { class: "tag blk" }, "blocking " + p.blocking.map(b => objName(b.oid)).join(", ")));
@@ -685,7 +703,7 @@ function youRow(v) {
   return el("section", { class: "you" },
     el("div", { class: "stats" },
       el("div", { class: "life" + (me.life <= 10 ? " low" : "") }, me.life),
-      el("div", { class: "facts" }, el("span", {}, "You (" + deckOf(v.you.seat) + ")" + (me.hasLeft ? ", left the game" : me.hasLost ? ", lost" : ""), v.monarch === v.you.seat ? el("span", { class: "monarch" }, "Monarch") : null), el("span", {}, "Library ", el("b", {}, v.you.librarySize)),
+      el("div", { class: "facts" }, el("span", {}, "You (" + deckOf(v.you.seat) + ")" + (me.hasLeft ? ", left the game" : me.hasLost ? ", lost" : ""), v.monarch === v.you.seat ? el("span", { class: "monarch" }, "Monarch") : null), el("span", {}, "Library ", el("b", {}, v.you.librarySize)), taxLines(me, "you"),
         v.you.libraryTop ? el("span", {}, "Top of your library: ", v.you.libraryTop.map(c => el("button", { class: "linkish cardref", on: { click: () => showCard(c.def) } }, nameOf(c.def)))) : null),
       el("div", { class: "pool", "aria-label": "mana pool" }, ["W", "U", "B", "R", "G", "C"].map(k => el("span", { class: "pip " + k + (pool[k] ? "" : " zero") }, pool[k]))),
       (pool.piles || []).length ? el("div", { class: "facts piles", "aria-label": "tagged mana" }, pool.piles.map(pileText).map(t => el("span", {}, t))) : null,
@@ -1193,6 +1211,15 @@ async function start() {
 window.addEventListener("focus", () => { if (!busy && S && S.game && !S.game.end) load(true); });
 
 // Held open while this window shows the game: the program stops a few minutes after the last window closed.
-const presence = new EventSource("/api/presence");
+// A window that is closed or reloaded says goodbye. One that goes without it (a tab the browser unloaded to save memory)
+// keeps a game in progress running for hours.
+const windowId = Math.random().toString(36).slice(2);
+let presence = new EventSource("/api/presence?window=" + windowId);
+window.addEventListener("pagehide", () => {
+  presence.close();
+  navigator.sendBeacon("/api/goodbye", new Blob([JSON.stringify({ window: windowId })], { type: "application/json" }));
+});
+// Back and forward can restore the page as it was.
+window.addEventListener("pageshow", e => { if (e.persisted) presence = new EventSource("/api/presence?window=" + windowId); });
 
 load();

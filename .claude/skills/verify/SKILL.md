@@ -17,7 +17,7 @@ whose path has a space, hides the runner's .NET, starts the program from Explore
 - A pull request that touches the page, the server, the runner, the engine, the decks or the script runs it by itself.
 - By hand: `gh api -X POST repos/Natheddai/mtg-play/actions/workflows/verify-windows.yml/dispatches -f ref=<branch> -f 'inputs[games]=4' -f 'inputs[seed]=0'`
 - Three jobs run side by side: `play (games)` (the full games), `play (rest)` (starts, stops, breaks, quitting) and
-  `versions` (`tools/verify/versions.mjs`: this build opened over 0.5.0 to 0.7.0, and the program after its window closes).
+  `versions` (`tools/verify/versions.mjs`: this build opened over 0.5.0 to 0.9.0, and the program after its window closes).
 - Only when all three pass is the build uploaded as `mtg-play-<version>-windows`: that artifact is the one to hand out.
 - Results: each job log ends `RESULT <n> fault(s)`, and each has an artifact `verify-windows-*` with `report.md` and
   screenshots. A run is clean when all are.
