@@ -718,7 +718,7 @@ function promptBar(p) {
     case "ChooseCopyTargetsRequest": {
       const what = p.def ? nameOf(p.def) : p.source ? objName(p.source.oid) : "it";
       ask = p.kind === "ChooseCopyTargetsRequest" ? "Choose new targets for the copy of " + what : "Choose targets for " + what;
-      if (p.sentence) ask = p.sentence;   // §8 (1.3.0): the engine's sentence heads the prompt
+      if (p.sentence) ask = plain(p.sentence);   // §8 (1.3.0): the engine's sentence heads the prompt
       hint = (p.description && !p.sentence ? plain(p.description) + " " : "") + "Click the highlighted cards or players." + (p.kind === "ChooseCopyTargetsRequest" ? " Choose none to keep the old targets." : "");
       if (sel.picks.length) hint = "Picked: " + sel.picks.map(i => optionText(p, p.options[i])).join(", ") + ". Press “Confirm targets” to go on, or click a pick again to take it back.";
       btns = [confirmBtn(p, p.kind === "ChooseCopyTargetsRequest" && !sel.picks.length ? "Keep the old targets" : "Confirm targets")].concat(listButtons(p));
@@ -751,7 +751,7 @@ function promptBar(p) {
       ask = "As " + nameOf(p.def) + " enters"; hint = plain(p.description);
       btns = p.options.map(o => cardBtn(o.def, o.label === "None" ? NOTHING[p.entryKind] || "None" : cap(optionText(p, o)), () => answer([o.i]))); break;
     case "LibraryLookRequest": {
-      ask = p.sentence || "Look at the top of your library";
+      ask = plain(p.sentence) || "Look at the top of your library";
       // picks: cards taken into hand; pairs: cards sent to the graveyard.
       const inYard = i => sel.pairs.some(q => q[0] === i);
       const places = p.destinations || [];
@@ -798,7 +798,7 @@ function promptBar(p) {
     case "GiftRequest":
       ask = "Promise a gift? (the player you promise it to draws a card)"; btns = p.options.map(o => btn(o.player !== undefined ? "Give it to " + seatName(o.player) : o.label, () => answer([o.i]))); break;
     case "ChooseXRequest":
-      ask = p.pays ? "Pay how much for " + objName(p.pays.oid) + "?" : p.sentence || "Choose X"; btns = p.options.map(o => btn(p.pays ? o.label.replace("X = ", "Pay ") : o.label, () => answer([o.i]))); break;
+      ask = p.pays ? "Pay how much for " + objName(p.pays.oid) + "?" : plain(p.sentence) || "Choose X"; btns = p.options.map(o => btn(p.pays ? o.label.replace("X = ", "Pay ") : o.label, () => answer([o.i]))); break;
     case "ChooseManaMixRequest": {
       // 106.1: one click for each mana; the answer is sent when the amount is reached.
       ask = "Choose " + p.amount + " mana in any combination of colours";
@@ -816,7 +816,7 @@ function promptBar(p) {
       ask = p.options.every(o => o.land || !o.def) && p.options.some(o => o.land) ? "Play this land?" : "Cast one of these without paying its mana cost?";
       btns = p.options.map(o => cardBtn(o.def, !o.def ? o.label : (o.land ? "Play " : "") + nameOf(o.def), () => answer([o.i]))); break;
     case "ChooseWordRequest": {
-      ask = p.sentence || (p.wordKind === "color" ? "Choose a colour" : "Choose a creature type");
+      ask = plain(p.sentence) || (p.wordKind === "color" ? "Choose a colour" : "Choose a creature type");
       if (p.wordKind === "color") { btns = p.options.map(o => btn(cap(o.label), () => answer([o.i]))); break; }
       // Several hundred creature types: those of your own creatures first, then all, in a list that scrolls.
       const mine = new Set([...v.you.hand.flatMap(c => (facts(c.def) || {}).subtypes || []),
@@ -831,7 +831,7 @@ function promptBar(p) {
       btns = p.options.map(o => btn(o.label + (o.def ? " (" + nameOf(o.def) + ")" : ""), () => answer([o.i]), "", !o.affordable));
       break;
     case "ProliferateRequest":
-      ask = p.sentence || "Proliferate";
+      ask = plain(p.sentence) || "Proliferate";
       hint = "Click any permanents and players to give each one more of every counter it has. Choosing none is allowed.";
       btns = [confirmBtn(p, "Proliferate")]; break;
     case "OptionalEffectRequest":
@@ -848,14 +848,14 @@ function promptBar(p) {
       hint = p.purpose ? cap(p.purpose) + "." : "";
       btns = [searchBtn(p)].concat(listButtons(p)); break;
     case "ScryRequest":
-      ask = p.sentence || "Scry: choose what stays on top";
+      ask = plain(p.sentence) || "Scry: choose what stays on top";
       hint = sel.armed === null ? "To move a card, click it and then the place it should go. To keep this order, press Done."
         : "Now click the place " + optionText(p, p.options[sel.armed]) + " should go.";
       btns = [scryPiles(p), btn("Done", () => answer(sel.picks.slice(), sel.pairs.slice()), "primary")];
       break;
     case "ChooseSourceRequest":
     case "ChooseObjectsRequest":
-      ask = p.sentence || "Choose " + (p.max === 1 ? "one" : p.max);
+      ask = plain(p.sentence) || "Choose " + (p.max === 1 ? "one" : p.max);
       hint = "Click the highlighted cards or the buttons.";
       if (p.forPlayer !== undefined && p.forPlayer !== null) ask += " (" + seatName(p.forPlayer) + ")";
       if (p.ordered) hint += " The first one you pick ends up on top." +
