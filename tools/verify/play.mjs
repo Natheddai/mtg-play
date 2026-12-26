@@ -355,10 +355,16 @@ async function breaks(browser) {
     if (n === 25) { where = "report a bug mid-game"; await reportButton("mid-game"); where = "lists mid-game"; await lists(); }
     if (n === 40) {
       where = "reload mid-game";
+      // The page may be about to pass for the player (150 ms after it draws the question). Read the table only once it
+      // has been quiet for longer than that, or the pass lands between the two reads.
+      for (let i = 0; i < 20; i++) { await page.settle(500); if (!/passing for you/.test((await page.eval(LOOK)).hint)) break; }
       const before = (await state()).view;
       await page.reload();
       const after = (await state()).view;
-      if (JSON.stringify(before) !== JSON.stringify(after)) fault("reload changed the game", "the table differs after a reload");
+      if (JSON.stringify(before) !== JSON.stringify(after)) {
+        const keys = Object.keys(before).filter(k => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
+        fault("reload changed the game", "the table differs after a reload in: " + keys.join(", ") + "; turn " + before.turn + " then " + after.turn);
+      }
     }
     if (n === 60) { where = "clicking everywhere"; await mash(rng, 250); }
     if (n === 90) {

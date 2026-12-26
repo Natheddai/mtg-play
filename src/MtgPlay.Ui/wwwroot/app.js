@@ -122,7 +122,6 @@ async function reportBug() {
 // "Known problems" (the one list of faults a player should know of; review it with every new build: the verify skill).
 const KNOWN_FAULTS = [
   "Crucible of the Spirit Dragon and Haven of the Spirit Dragon: a Dragon that only their mana can pay for is not offered until that mana is made. Use the land first, then cast.",
-  "Mask of Memory: if the creature wearing it changes controller, the card draw follows the creature's controller, not the Mask's.",
   "The game log may not say that a search found nothing: when there was no card you could take, or when another player searched.",
 ];
 
