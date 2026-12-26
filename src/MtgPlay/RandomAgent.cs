@@ -209,11 +209,20 @@ public abstract class RandomTable : IAgent
 
             case ChooseCopyTargetsRequest r:
             {
-                // Draws: Chance(25) → empty (keep the old targets); else Subset(options, k) with
-                // k = the number of targets the copied spell has on the stack (SeatReads.CopyTargetCount), capped at
-                // the number of options.
+                // Draws: Chance(25) → empty (keep the old targets); else, with the present targets given (PlayerApi
+                // 1.33.0), one NextInt for the place to change and one NextInt over the options not yet targeted
+                // (none: keep all); else Subset(options, k) with k = the number of targets the copied spell has on the
+                // stack (SeatReads.CopyTargetCount), capped at the number of options.
                 if (rng.Chance(KeepTargetsPercent))
                     return new ChooseCopyTargetsResponse(id, p, ImmutableArray<Target>.Empty);
+                if (r.Current is { } now)
+                {
+                    // Place by place: every other target is named again, which keeps it.
+                    int place = rng.NextInt(now.Length);
+                    var others = r.Options.Select(o => new Target(o.Type, o.Id)).Where(t => !now.Contains(t)).ToList();
+                    return new ChooseCopyTargetsResponse(id, p, others.Count == 0
+                        ? ImmutableArray<Target>.Empty : now.SetItem(place, others[rng.NextInt(others.Count)]));
+                }
                 int k = Math.Min(r.Count ?? SeatReads.CopyTargetCount(ctx.Me.View(), r.SourceStackId), r.Options.Length);
                 var picks = rng.Subset(r.Options, k).Select(o => new Target(o.Type, o.Id)).ToImmutableArray();
                 return new ChooseCopyTargetsResponse(id, p, picks);
@@ -423,7 +432,7 @@ public sealed class RandomAgent : RandomTable
 {
     public const string AgentName = "random-1";
     public override string Name => AgentName;
-    public override string Version => "1.6.0";
+    public override string Version => "1.7.0";
 
     protected override DecisionResponse Priority(PriorityActionRequest r, AgentContext ctx)
     {

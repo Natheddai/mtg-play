@@ -17,7 +17,7 @@ public sealed class BotProfile
     /// Equipment's equip, §4b).</summary>
     public static readonly string[] RoleWords =
         { "ramp", "spell", "removal", "sweeperOpponents", "protect", "tapLand", "fetchLand", "draw", "pumpSelf", "pumpTeam", "never",
-          "loyalty", "boost", "removalTapped", "level", "hideawayLand", "forge" };
+          "loyalty", "boost", "removalTapped", "level", "hideawayLand", "forge", "copyTrigger" };
 
     public required string Name { get; init; }
     public required string Version { get; init; }

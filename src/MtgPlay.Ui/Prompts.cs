@@ -40,6 +40,8 @@ public static class Prompts
             or AbilityManaPaymentRequest or ManaChoiceRequest or OptionalEffectRequest or CommanderZoneChoiceRequest
             or EntryChoiceRequest or ChooseWordRequest or AlternativeCostRequest or GiftRequest or ChooseXRequest
             or FreeCastRequest => "choice",
+        // New targets place by place (PlayerApi 1.33.0): the present targets are given.
+        ChooseCopyTargetsRequest { Current: not null } => "retarget",
         BottomCardsRequest or DiscardRequest or TargetSelectionRequest or AbilityTargetsRequest
             or ChooseCopyTargetsRequest or SearchLibraryRequest or ChooseSourceRequest or ChooseObjectsRequest or ProliferateRequest
             or ChooseModesRequest => "select",
@@ -53,6 +55,11 @@ public static class Prompts
         LibraryLookRequest => "look",
         _ => "unsupported",
     };
+
+    /// <summary>The seat's own declare blockers step with an unblocked attacker of its own (702.190a).</summary>
+    private static bool IsSneakWindow(PlayerView v, int seat) => v.Step == TurnStep.DeclareBlockers && v.ActivePlayer == seat
+        && v.Battlefield.Any(a => a.Controller == seat && a.AttackingPlayer != null
+            && !v.Battlefield.Any(b => !b.BlockingAttackers.IsDefaultOrEmpty && b.BlockingAttackers.Contains(a.ObjectId)));
 
     /// <summary>§4b: the search's heading, from how many cards may be taken.</summary>
     public static string SearchHeading(int min, int max)
@@ -178,6 +185,10 @@ public static class Prompts
                         if (a.Sentence != null) w.WriteString("sentence", a.Sentence);
                         // §4b: an ability used from your own hand (Channel, cycling) is labelled so on the page.
                         if (a.Type == PriorityActionType.ActivateAbility) w.WriteBoolean("fromHand", v.Self.Hand.Any(c => c.ObjectId == a.CardObjectId));
+                        // Sneak: with one unblocked attacker nothing more is asked, so the offer says what it does.
+                        if (a.Type == PriorityActionType.CastSpell && IsSneakWindow(v, p.PlayerIndex)
+                                && BotV1Core.HasSneak(factsOf?.Invoke(a.DefinitionId)))
+                            w.WriteBoolean("sneak", true);
                         w.WriteStartArray("plan");
                         if (!a.ManaPlan.IsDefault)
                             foreach (var s in a.ManaPlan)
@@ -207,7 +218,7 @@ public static class Prompts
                 break;
             case ChooseCopyTargetsRequest t:
                 defs.Add(t.CopiedDefinitionId);
-                TargetOptions(w, t.Options); min = 0; max = t.Options.Length;
+                TargetOptions(w, t.Options); min = 0; max = t.Current?.Length ?? t.Options.Length;
                 break;
             case ManaPaymentRequest m:
                 defs.Add(m.DefinitionId);
@@ -436,6 +447,7 @@ public static class Prompts
                     w.WriteString("label", o.Kind switch
                     {
                         "free" => "Pay nothing",
+                        "sneak" => "Sneak: pay " + HumanSeatView.CostText(o.Cost) + " and return an unblocked attacker",
                         "overload" => "Overload (each instead of target): pay " + HumanSeatView.CostText(o.Cost),
                         "flashback" => "Flashback: pay " + HumanSeatView.CostText(o.Cost),
                         _ => "Pay " + HumanSeatView.CostText(o.Cost),
@@ -502,7 +514,16 @@ public static class Prompts
                 w.WriteString("description", t.Description);
                 if (t.Sentence != null) w.WriteString("sentence", t.Sentence);   // 1.3.0: heads the prompt
                 break;
-            case ChooseCopyTargetsRequest t: w.WriteString("def", t.CopiedDefinitionId); break;
+            case ChooseCopyTargetsRequest t:
+                w.WriteString("def", t.CopiedDefinitionId);
+                w.WriteBoolean("original", t.Original);
+                if (t.Current is { } now)
+                {
+                    w.WriteStartArray("current");
+                    foreach (var x in now) HumanSeatView.WriteTarget(w, x.Type, x.Id, null);
+                    w.WriteEndArray();
+                }
+                break;
             case ManaPaymentRequest m: w.WriteString("def", m.DefinitionId); w.WriteString("cost", HumanSeatView.CostText(m.Cost)); break;
             case AbilityCostChoiceRequest c:
                 w.WriteStartObject("source"); w.WriteNumber("oid", c.SourceObjectId); w.WriteEndObject();
@@ -884,6 +905,16 @@ public static class Prompts
             }
             case TargetSelectionRequest t: return new TargetSelectionResponse(id, p, Targets(t.Options, pick));
             case AbilityTargetsRequest t: return new AbilityTargetsResponse(id, p, Targets(t.Options, pick));
+            case ChooseCopyTargetsRequest { Current: { } now } t:
+            {
+                // Pairs of (place, option). None keeps them all; every place without one names its present target.
+                if (pairs.Any(x => x.Length != 2 || x[0] < 0 || x[0] >= now.Length || x[1] < 0 || x[1] >= t.Options.Length)
+                    || pairs.Select(x => x[0]).Distinct().Count() != pairs.Length || pairs.Select(x => x[1]).Distinct().Count() != pairs.Length)
+                { error = "a new target names no place or option, or one twice"; return null; }
+                var next = now.ToArray();
+                foreach (var x in pairs) next[x[0]] = new Target(t.Options[x[1]].Type, t.Options[x[1]].Id);
+                return new ChooseCopyTargetsResponse(id, p, pairs.Length == 0 ? ImmutableArray<Target>.Empty : next.ToImmutableArray());
+            }
             case ChooseCopyTargetsRequest t: return new ChooseCopyTargetsResponse(id, p, Targets(t.Options, pick));
             case ManaPaymentRequest m:   // 0: the engine pays (as the bots do); 1 mana, 2 life for the Phyrexian halves
                 return new ManaPaymentResponse(id, p, null!, pick[0] == 0 ? null : HybridHalves(m.Cost, life: pick[0] == 2));

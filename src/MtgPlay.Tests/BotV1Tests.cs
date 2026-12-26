@@ -15,10 +15,10 @@ namespace MtgPlay.Tests;
 /// </summary>
 public static partial class Program
 {
-    /// <summary>SHA-256 of profiles/default.json as committed for default@1.5.0 (1.5.0: rows for the 0.8.0 decks; 1.4.1: Cori Mountain Monastery's ability "never", Winds of Abandon "removal"; 1.4.0: rows for Haven of the Spirit Dragon, Ossification, Return to Nature and Tyvar's Stand; 1.3.0: three protect, two removal rows) (test 22; 1.0.1 added the two Metzali rows,
+    /// <summary>SHA-256 of profiles/default.json as committed for default@1.6.0 (1.6.0: strionic_resonator copyTrigger, wyll_s_reversal never; 1.5.0: rows for the 0.8.0 decks; 1.4.1: Cori Mountain Monastery's ability "never", Winds of Abandon "removal"; 1.4.0: rows for Haven of the Spirit Dragon, Ossification, Return to Nature and Tyvar's Stand; 1.3.0: three protect, two removal rows) (test 22; 1.0.1 added the two Metzali rows,
     /// decks cfe9a2f; 1.1.0 changed only the version, for bot v1.1's rules R1 and R2; 1.2.0 added rows for Cloudshift and
     /// Rile).</summary>
-    public const string DefaultProfileSha256 = "c630d031d6258e944da98d5547117d32bb197a8623e248376f8a937585829fb3";
+    public const string DefaultProfileSha256 = "96652b7d6484e33c1e80a6c7df803299b78d2193989cc50dfd93806b780d8b2f";
     private const int BotGamesPerSeat = 6;
 
     private static void BotV1Tests()
@@ -82,6 +82,7 @@ public static partial class Program
         public int Active;
         public TurnStep Step = TurnStep.Main1;
         public int Turn = 5;
+        public int? Monarch;
         public List<CardView> Hand = new();
         public List<PermanentView> Field = new();
         public int[] Life = { 40, 40, 40, 40 };
@@ -119,7 +120,7 @@ public static partial class Program
             new SelfView(Hand.ToImmutableArray(), new ManaPool(0, 0, 0, 0, 0, 0, ImmutableArray<ManaPile>.Empty), 60, 0, true),
             Enumerable.Range(0, 4).Select(i => new SeatView(i, $"p{i}", Life[i], 7, 60, false, false, 0, ImmutableArray<CardView>.Empty,
                 Command[i].ToImmutableArray(), ImmutableArray<CommanderDamageView>.Empty, ImmutableArray<CommanderCastView>.Empty)).ToImmutableArray(),
-            Field.ToImmutableArray(), Stack.ToImmutableArray(), ImmutableArray<CardView>.Empty);
+            Field.ToImmutableArray(), Stack.ToImmutableArray(), ImmutableArray<CardView>.Empty) { Monarch = Monarch };
     }
 
     private static AvailableAction Act(PriorityActionType t, int oid, string def, int idx = 0, bool affordable = true) =>
@@ -747,7 +748,13 @@ public static partial class Program
                             Count("9.4 tapped land played");
                         break;
                     }
-                    if (!main) { if (pa.Action is PriorityActionType.CastSpell or PriorityActionType.CastAdventure) Fail("cast outside a main phase"); break; }
+                    if (!main)
+                    {
+                        bool sneak = v.Step == TurnStep.DeclareBlockers && pa.Action == PriorityActionType.CastSpell
+                            && BotV1Core.HasSneak(facts(pa.DefinitionIdOf(pr)));
+                        if (!sneak && pa.Action is PriorityActionType.CastSpell or PriorityActionType.CastAdventure) Fail("cast outside a main phase");
+                        break;
+                    }
                     var casts = pr.Available.Where(x => x.Affordable && x.Type is PriorityActionType.CastSpell or PriorityActionType.CastAdventure).ToList();
                     bool fetch = pr.Available.Any(x => x.Affordable && p.AbilityRole(x.DefinitionId, x.AbilityIndex) == "fetchLand" && pr.Step == TurnStep.Main1);
                     bool rampNow = core.OwnTurns <= p.RampTurns && casts.Any(x => x.Type == PriorityActionType.CastSpell && p.CastRole(x.DefinitionId, false) == "ramp");
@@ -779,6 +786,7 @@ public static partial class Program
                     break;
                 case (AbilityTargetsRequest at, AbilityTargetsResponse ar):
                 {
+                    if (at.Min == 0 && ar.Targets.IsEmpty) break;   // "up to one target", none worth taking (Thorin, decks 4dacf87)
                     WardCheck(at.Options, ar.Targets[0], "ability");
                     var src = v.Battlefield.FirstOrDefault(x => x.ObjectId == at.SourceObjectId);
                     if (src == null) break;
@@ -847,7 +855,8 @@ public static partial class Program
                     {
                         Count("9.10 attacker at a defender");
                         var opt = dr.LegalAttackers.First(o => o.CreatureId == x.AttackerId);
-                        if (order.FirstOrDefault(opt.CanAttackPlayerIndices.Contains, -1) is int want && want >= 0 && x.DefenderPlayerIndex != want)
+                        if (order.FirstOrDefault(opt.CanAttackPlayerIndices.Contains, -1) is int want && want >= 0 && x.DefenderPlayerIndex != want
+                                && x.DefenderPlayerIndex != v.Monarch)   // one hit takes the crown (§18)
                             Fail($"9.10: attacked {x.DefenderPlayerIndex}, the leader it can attack is {want}");
                         Count("9.11 attacker judged safe");
                         if (t.WorstGain.GetValueOrDefault(x.AttackerId) is not int wg || wg < -p.Aggression) Fail($"9.11: attacker {x.AttackerId} with worst gain {t.WorstGain.GetValueOrDefault(x.AttackerId)}");
@@ -1071,7 +1080,7 @@ public static partial class Program
     {
         var path = Path.Combine(Root, BotProfile.DefaultPath);
         var p = BotProfile.Load(path);
-        Assert(p.Id == "default@1.5.0", p.Id);
+        Assert(p.Id == "default@1.6.0", p.Id);
         Assert(p.Sha256 == DefaultProfileSha256, $"profiles/default.json sha256 {p.Sha256}, pinned {DefaultProfileSha256}");
         var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
         foreach (var key in p.Roles.Keys)
