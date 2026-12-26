@@ -130,7 +130,7 @@ public static partial class Program
         using (var ui = new Ui(UiOpts(records: recs)))
         {
             ui.Post("/api/new", new { deck, seed });
-            string? lastPriority = null;
+            string? lastPriority = null, lastDeclare = null;
             for (int n = 0; n < 50000; n++)
             {
                 var st = StateOf(ui);
@@ -139,6 +139,7 @@ public static partial class Program
                 var prompt = view.GetProperty("prompt");
                 string kind = Kind(prompt);
                 if (kind == nameof(PriorityActionRequest)) lastPriority = ViewSansRequest(st);
+                if (kind == nameof(DeclareAttackersRequest)) lastDeclare = ViewSansRequest(st);
                 if (Flag(prompt, "cancelable") && backedThisGame.Add(kind))
                 {
                     Assert(lastPriority != null, "a cancelable prompt comes after a priority");
@@ -147,8 +148,10 @@ public static partial class Program
                     cancels++;
                     var after = StateOf(ui);
                     var p2 = after.GetProperty("view").GetProperty("prompt");
-                    Eq(Kind(p2), nameof(PriorityActionRequest), $"after Back at {kind}");
-                    Assert(ViewSansRequest(after) == lastPriority, $"{deck} seed {seed}: Back at {kind} changed the view");
+                    // Back from an attack's cost declares attackers again (508.1; PLAYER_API 4d); every other Back returns to priority.
+                    bool attack = kind == nameof(AttackCostRequest);
+                    Eq(Kind(p2), attack ? nameof(DeclareAttackersRequest) : nameof(PriorityActionRequest), $"after Back at {kind}");
+                    Assert(ViewSansRequest(after) == (attack ? lastDeclare : lastPriority), $"{deck} seed {seed}: Back at {kind} changed the view");
                     Assert(after.GetProperty("game").GetProperty("lastRejection").ValueKind == JsonValueKind.Null, "no rejection");
                     if (met.Add(kind)) lines.Add($"  {kind}: {deck} seed {seed}, turn {view.GetProperty("turn").GetInt32()}");
                     continue;

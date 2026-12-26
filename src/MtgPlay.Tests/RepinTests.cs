@@ -278,7 +278,7 @@ public static partial class Program
         foreach (var c in cards.EnumerateObject())
             Assert(!c.Value.TryGetProperty("abilities", out _) && c.Value.TryGetProperty("text", out _), "facts carry text, not Abilities as well: " + c.Name);
         var js = AppJs();
-        Assert(!js.Contains("f.abilities") && !js.Contains(".abilities") && js.Contains("el(\"p\", {}, f.text || \"\")"), "app.js: the hover text is the card's text, once");
+        Assert(!js.Contains("f.abilities") && !js.Contains(".abilities") && js.Contains("el(\"p\", {}, (p && p.text) || f.text || \"\")"), "app.js: the hover text is the card's text, once");
     }
 
     // ---------------------------------------------------------------- §2.10
