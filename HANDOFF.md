@@ -17,7 +17,7 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
   `workflow_dispatch` or a PR's `opened`. A ruling that changes the bot names a fresh judging range.
 - **User decision (2026-12-05):** bot v1 mulligan keeps 7 with 2-6 lands and a spell while the decks are stand-in heavy.
 - **Record schema:** play-record/2, summary play-summary/4, join play-join/1 (`docs/RECORD.md`); goldens in `tests/golden/`.
-- **Last evidence:** `reports/2026-12-25-97b5114.md`.
+- **Last evidence:** `reports/2026-12-26-3bfb4b6.md`.
 - Interface, way of working, caps, workflows and toolchain notes: archive block "2026-12-17, from 5860fb9".
 
 ## Open items <!-- budget 5500 -->
@@ -70,13 +70,14 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
   playing in stack samples (`PriceActions`, `WalkKeywords`, `Selectors.Matches`). For the engine project to look at; 7349
   and 7433 also ran past 1 hour on 0.3.66.
 - **O-3, O-19, O-28:** settled or unchanged; text in the archive block "2026-12-25, from 97b5114".
-- **O-30** (0.7.0) The CI suite takes about 2 hours (36 minutes on 0.6.0), most of it the 100-game random-2 page-form
-  test; on engine 0.3.70 and these decks some games are very slow. Make that test cheaper, or find the slow part.
+- **O-30** (0.7.0) Fixed: every check a pull request starts ends within 40 minutes (side-by-side jobs in `ci.yml` and
+  `verify-windows.yml`; `--part`/`--slice` on the test runner). A new test lands in `rest` unless `PartOf` names it.
+  The cause of the slow games was Play asking `PlayerSeat.CardFacts` on every use, and the engine (0.3.70) builds the
+  seat's whole view per call: use `SeatFacts`. Engine ask: make `CardFacts` cheap.
 - **O-11** Decks cfe9a2f play 68-78 lands of 99 (stand-ins included; 87975a7: 85-90). Mulligan dial `keep7MaxLands` 6
   stays until the user rules on it.
 
 ## Next <!-- budget 1200 -->
 - Fix what the user finds in the test build (bug-report files).
-- **O-30** and **O-29:** slow games and the slow suite.
+- **O-29:** the game that does not finish.
 - Untried by any machine: SmartScreen, unzip by Explorer, a PC without Edge, the look on the user's screen.
-- `§2.7 menus, live` takes about 10 minutes alone: a test to make cheaper in a later slice.
