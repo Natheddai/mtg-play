@@ -103,7 +103,7 @@ public static partial class Program
             Assert(seen.Contains("none") && seen.Count == 2, $"{a.Name}: both the option and none are drawn");
         }
         var js = AppJs();
-        Assert(js.Contains("case \"EntryChoiceRequest\":") && js.Contains("\"As \" + nameOf(p.def) + \" enters\"") && js.Contains("hint = p.description"),
+        Assert(js.Contains("case \"EntryChoiceRequest\":") && js.Contains("\"As \" + nameOf(p.def) + \" enters\"") && js.Contains("hint = plain(p.description)"),
             "app.js: the entry prompt is headed by the entering card, with Description as its text");
     }
 
