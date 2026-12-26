@@ -1,6 +1,6 @@
 {
-  "engine": "0.3.69",
-  "dsl": "0.45",
+  "engine": "0.3.76",
+  "dsl": "0.46",
   "deck": "vrondiss",
   "commander": "Vrondiss, Rage of Ancients",
   "colorIdentity": [
@@ -26,9 +26,7 @@
     {
       "name": "Barbarian Class",
       "count": 1,
-      "status": "residue",
-      "blocker": "If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Beast Within",
@@ -140,9 +138,7 @@
     {
       "name": "Druid of Purification",
       "count": 1,
-      "status": "residue",
-      "blocker": "When this creature enters, starting with you, each player may choose an artifact or enchantment you don't control.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Earthquake Dragon",
@@ -237,9 +233,7 @@
     {
       "name": "Mosswort Bridge",
       "count": 1,
-      "status": "residue",
-      "blocker": "Hideaway 4.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Mountain",
@@ -274,9 +268,7 @@
     {
       "name": "Rhythm of the Wild",
       "count": 1,
-      "status": "residue",
-      "blocker": "Creature spells you control can't be countered.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Rile",
@@ -341,9 +333,7 @@
     {
       "name": "Taurean Mauler",
       "count": 1,
-      "status": "residue",
-      "blocker": "Changeling.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "The Autonomous Furnace",
@@ -378,9 +368,7 @@
     {
       "name": "Underdark Rift",
       "count": 1,
-      "status": "residue",
-      "blocker": "{5}, {T}, Exile this land: Roll a d10.",
-      "refusal": null
+      "status": "supported"
     },
     {
       "name": "Vexing Puzzlebox",
@@ -544,6 +532,98 @@
                 "of": "permanent",
                 "ref": "triggerObject"
               }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "barbarian_class",
+      "oracleId": "59faa1b9-17aa-4f2c-a8f8-17ab50392b36",
+      "name": "Barbarian Class",
+      "manaCost": "{R}",
+      "types": [
+        "Enchantment"
+      ],
+      "subtypes": [
+        "Class"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "text": "(Gain the next level as a sorcery to add its ability.)\nIf you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll.\n{1}{R}: Level 2\nWhenever you roll one or more dice, target creature you control gets +2/+0 and gains menace until end of turn.\n{2}{R}: Level 3\nCreatures you control have haste.",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "extraDice",
+          "players": "you",
+          "extra": 1,
+          "duration": "whileSourceRemains"
+        },
+        {
+          "kind": "classLevel",
+          "level": 2,
+          "cost": "{1}{R}",
+          "abilities": [
+            {
+              "kind": "triggered",
+              "trigger": {
+                "on": "rollsDice",
+                "source": {
+                  "controller": "you",
+                  "of": "any"
+                }
+              },
+              "effects": [
+                {
+                  "node": "pump",
+                  "power": 2,
+                  "toughness": 0,
+                  "duration": "untilEndOfTurn",
+                  "target": {
+                    "mode": "target",
+                    "of": "permanent",
+                    "types": [
+                      "Creature"
+                    ],
+                    "controller": "you"
+                  }
+                },
+                {
+                  "node": "grantKeyword",
+                  "keyword": "menace",
+                  "duration": "untilEndOfTurn",
+                  "target": {
+                    "mode": "target",
+                    "of": "permanent",
+                    "types": [
+                      "Creature"
+                    ],
+                    "controller": "you"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "classLevel",
+          "level": 3,
+          "cost": "{2}{R}",
+          "abilities": [
+            {
+              "kind": "static",
+              "static": "grantKeyword",
+              "keyword": "haste",
+              "affected": {
+                "controller": "you",
+                "mode": "each",
+                "of": "permanent",
+                "types": [
+                  "Creature"
+                ]
+              },
+              "duration": "whileSourceRemains"
             }
           ]
         }
@@ -1698,6 +1778,51 @@
       ]
     },
     {
+      "id": "druid_of_purification",
+      "oracleId": "5bb32efd-9e58-4021-bbda-4ffccfa1d601",
+      "name": "Druid of Purification",
+      "manaCost": "{3}{G}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Human",
+        "Druid"
+      ],
+      "colorIdentity": [
+        "G"
+      ],
+      "power": 2,
+      "toughness": 3,
+      "text": "When this creature enters, starting with you, each player may choose an artifact or enchantment you don't control. Destroy each permanent chosen this way.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "destroy",
+              "target": {
+                "mode": "chosen",
+                "of": "permanent",
+                "controller": "opponent",
+                "anyTypes": [
+                  "Artifact",
+                  "Enchantment"
+                ]
+              },
+              "chosenBy": "eachPlayer"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "earthquake_dragon",
       "oracleId": "1903200d-0350-48a9-ac7c-b851f7df647f",
       "name": "Earthquake Dragon",
@@ -2766,6 +2891,105 @@
       ]
     },
     {
+      "id": "mosswort_bridge",
+      "oracleId": "7cb9e29f-835f-4155-a2a5-4b778866c773",
+      "name": "Mosswort Bridge",
+      "types": [
+        "Land"
+      ],
+      "colorIdentity": [
+        "G"
+      ],
+      "text": "Hideaway 4 (When this land enters, look at the top four cards of your library, exile one face down, then put the rest on the bottom in a random order.)\nThis land enters tapped.\n{T}: Add {G}.\n{G}, {T}: You may play the exiled card without paying its mana cost if creatures you control have total power 10 or greater.",
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "entersBattlefield",
+            "source": {
+              "self": true
+            }
+          },
+          "effects": [
+            {
+              "node": "lookTop",
+              "count": 4,
+              "take": {
+                "exactly": 1
+              },
+              "destination": "exile",
+              "faceDown": true,
+              "rest": "bottomRandom"
+            }
+          ]
+        },
+        {
+          "kind": "replacement",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "self"
+          },
+          "instead": {
+            "node": "enterTapped"
+          },
+          "duration": "indefinite"
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "G",
+              "amount": 1,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{G}"
+            },
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "playExiled",
+              "optional": true,
+              "if": {
+                "condition": "compare",
+                "left": {
+                  "kind": "total",
+                  "stat": "power",
+                  "of": {
+                    "of": "permanent",
+                    "controller": "you",
+                    "types": [
+                      "Creature"
+                    ]
+                  }
+                },
+                "op": "atLeast",
+                "right": 10
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "mountain",
       "oracleId": "a3fb7228-e76b-4e96-a40e-20b5fed75685",
       "name": "Mountain",
@@ -3081,6 +3305,53 @@
           ]
         }
       }
+    },
+    {
+      "id": "rhythm_of_the_wild",
+      "oracleId": "acfa77fd-3610-4f12-9c3c-bd860ce91700",
+      "name": "Rhythm of the Wild",
+      "manaCost": "{1}{R}{G}",
+      "types": [
+        "Enchantment"
+      ],
+      "colorIdentity": [
+        "G",
+        "R"
+      ],
+      "text": "Creature spells you control can't be countered.\nNontoken creatures you control have riot. (They enter with your choice of a +1/+1 counter or haste.)",
+      "abilities": [
+        {
+          "kind": "static",
+          "static": "cantBeCountered",
+          "players": "you",
+          "spells": {
+            "of": "spell",
+            "types": [
+              "Creature"
+            ]
+          },
+          "duration": "whileSourceRemains"
+        },
+        {
+          "kind": "replacement",
+          "instead": {
+            "node": "riot"
+          },
+          "duration": "indefinite",
+          "replaces": {
+            "event": "entersBattlefield",
+            "scope": "other",
+            "affected": {
+              "of": "permanent",
+              "types": [
+                "Creature"
+              ],
+              "controller": "you",
+              "token": false
+            }
+          }
+        }
+      ]
     },
     {
       "id": "rile",
@@ -3758,6 +4029,50 @@
       }
     },
     {
+      "id": "taurean_mauler",
+      "oracleId": "fd5ee26c-cc54-4dc0-b611-5cda14354a5e",
+      "name": "Taurean Mauler",
+      "manaCost": "{2}{R}",
+      "types": [
+        "Creature"
+      ],
+      "subtypes": [
+        "Shapeshifter"
+      ],
+      "colorIdentity": [
+        "R"
+      ],
+      "power": 2,
+      "toughness": 2,
+      "text": "Changeling (This card is every creature type.)\nWhenever an opponent casts a spell, you may put a +1/+1 counter on this creature.",
+      "keywords": [
+        "changeling"
+      ],
+      "abilities": [
+        {
+          "kind": "triggered",
+          "trigger": {
+            "on": "castSpell",
+            "source": {
+              "of": "spell",
+              "controller": "opponent"
+            }
+          },
+          "effects": [
+            {
+              "node": "addCounters",
+              "kind": "p1p1",
+              "count": 1,
+              "optional": true,
+              "target": {
+                "self": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "the_autonomous_furnace",
       "oracleId": "e2dd05d5-312e-47f1-873e-c0741ee6ef4a",
       "name": "The Autonomous Furnace",
@@ -4071,6 +4386,81 @@
           }
         ]
       }
+    },
+    {
+      "id": "underdark_rift",
+      "oracleId": "199c7604-6b4b-4cec-b6c2-b6b2918b11c8",
+      "name": "Underdark Rift",
+      "types": [
+        "Land"
+      ],
+      "text": "{T}: Add {C}.\n{5}, {T}, Exile this land: Roll a d10. Put target artifact, creature, or planeswalker into its owner's library just beneath the top X cards of that library, where X is the result. Activate only as a sorcery.",
+      "abilities": [
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "tap"
+            }
+          ],
+          "effects": [
+            {
+              "node": "addMana",
+              "color": "C",
+              "amount": 1,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            }
+          ]
+        },
+        {
+          "kind": "activated",
+          "costs": [
+            {
+              "cost": "mana",
+              "amount": "{5}"
+            },
+            {
+              "cost": "tap"
+            },
+            {
+              "cost": "exile",
+              "selector": {
+                "self": true
+              }
+            }
+          ],
+          "effects": [
+            {
+              "node": "rollDice",
+              "sides": 10,
+              "target": {
+                "controller": "you",
+                "of": "player"
+              }
+            },
+            {
+              "node": "moveZone",
+              "destination": "library",
+              "beneath": {
+                "kind": "diceResult"
+              },
+              "target": {
+                "mode": "target",
+                "of": "permanent",
+                "anyTypes": [
+                  "Artifact",
+                  "Creature",
+                  "Planeswalker"
+                ]
+              }
+            }
+          ],
+          "timing": "sorcery"
+        }
+      ]
     },
     {
       "id": "vexing_puzzlebox",

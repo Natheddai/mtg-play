@@ -13,10 +13,11 @@ public sealed class BotProfile
     public const string DefaultPath = "profiles/default.json";
 
     /// <summary>The role words (§3a). Casts: ramp, spell (default), removal, sweeperOpponents, protect, tapLand.
-    /// Activations: fetchLand, draw, pumpSelf, pumpTeam, never (an activation with no key is never activated, except an
+    /// Activations: fetchLand, draw, pumpSelf, pumpTeam, removal, loyalty, level, hideawayLand, forge, never (an activation with no key is never activated, except an
     /// Equipment's equip, §4b).</summary>
     public static readonly string[] RoleWords =
-        { "ramp", "spell", "removal", "sweeperOpponents", "protect", "tapLand", "fetchLand", "draw", "pumpSelf", "pumpTeam", "never" };
+        { "ramp", "spell", "removal", "sweeperOpponents", "protect", "tapLand", "fetchLand", "draw", "pumpSelf", "pumpTeam", "never",
+          "loyalty", "boost", "removalTapped", "level", "hideawayLand", "forge" };
 
     public required string Name { get; init; }
     public required string Version { get; init; }
@@ -149,6 +150,16 @@ public sealed class BotProfile
         return p2;
     }
 
+    /// <summary>profiles/default.json as built into the library (play 0.8.0: the page's opponents play it).</summary>
+    private static byte[] Embedded()
+    {
+        using var s = typeof(BotProfile).Assembly.GetManifestResourceStream(DefaultPath)
+            ?? throw new FileNotFoundException(DefaultPath);
+        using var ms = new MemoryStream();
+        s.CopyTo(ms);
+        return ms.ToArray();
+    }
+
     private static BotProfile? _default;
     private static readonly object Gate = new();
 
@@ -157,7 +168,7 @@ public sealed class BotProfile
     {
         get
         {
-            lock (Gate) return _default ??= Load(Path.Combine(Decks.FindRepoRoot(), DefaultPath));
+            lock (Gate) return _default ??= Parse(Embedded(), DefaultPath);
         }
     }
 }

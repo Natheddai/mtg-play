@@ -12,23 +12,29 @@ does not start or stop.
 
 ## On real Windows (the proof)
 GitHub's `windows-latest` runner, workflow `verify-windows`: it builds the self-contained zip, unpacks it into a folder
-with a space in its name, hides the runner's .NET, starts the program from Explorer, then plays and breaks it.
+whose path has a space, hides the runner's .NET, starts the program from Explorer, then plays and breaks it.
 
 - A pull request that touches the page, the server, the runner, the engine, the decks or the script runs it by itself.
 - By hand: `gh api -X POST repos/Natheddai/mtg-play/actions/workflows/verify-windows.yml/dispatches -f ref=<branch> -f 'inputs[games]=4' -f 'inputs[seed]=0'`
-- A clean run uploads the build it tested as `mtg-play-windows`: that artifact is the one to hand out.
-- Results: two jobs side by side (`games`, and `rest`: everything else). Each job log ends `RESULT <n> fault(s)`, and
-  each has an artifact `verify-windows-<job>` with `report.md` and screenshots. A run is clean when both are.
+- Three jobs run side by side: `play (games)` (the full games), `play (rest)` (starts, stops, breaks, quitting) and
+  `versions` (`tools/verify/versions.mjs`: this build opened over 0.5.0 to 0.7.0, and the program after its window closes).
+- Only when all three pass is the build uploaded as `mtg-play-<version>-windows`: that artifact is the one to hand out.
+- Results: each job log ends `RESULT <n> fault(s)`, and each has an artifact `verify-windows-*` with `report.md` and
+  screenshots. A run is clean when all are.
   Where artifact downloads are blocked, the job log has the whole report.
 
 ## Here (quick, while fixing)
 ```bash
 dotnet publish src/MtgPlay.Ui -c Release -o out/local && cp -r decks out/local/decks
-node tools/verify/play.mjs --app out/local/MtgPlay.Ui.dll --games 4        # --only games | rest | breaks, --seed N, --headed
+node tools/verify/play.mjs --app out/local/MtgPlay.Ui.dll --games 4        # --only games | breaks | stops | rest, --seed N, --headed
+xvfb-run -a node tools/verify/versions.mjs --app out/local/MtgPlay.Ui.dll --old <a released build's MtgPlay.Ui.dll>
 ```
 A full game takes about 4 minutes, the break tries about 8.
 
 ## Reading the result
+Before giving anyone a build, read `KNOWN_FAULTS` in `src/MtgPlay.Ui/wwwroot/app.js` ("Known problems" on the page):
+remove what is fixed and add what this build has that a player would hit, in plain words.
+
 Every fault is a finding: fix it, or report it with why not. Look at the screenshots too; the script cannot judge
 whether a page looks right. Add a try to the script for each new kind of thing the page can do (a new question from
 the engine gets clicked by the general rules, but check it was asked: the report lists the questions met).

@@ -200,6 +200,9 @@ public static class Runner
         /// </summary>
         public Action? AfterStep { get; set; }
 
+        /// <summary>Called with a bot's seat just before it decides (play 0.8.0: the page shows who is thinking). Display only.</summary>
+        public Action<int>? BeforeDecision { get; set; }
+
         /// <summary>The seat's own handle (P2): what an external seat's front end may read and answer through.</summary>
         public PlayerSeat SeatHandle(int seat) => _ctxs[seat].Me;
 
@@ -221,6 +224,7 @@ public static class Runner
                 var (seat, req) = pending.Value;
                 if (IsExternal(seat)) return seat;
                 var agent = _agents[seat];
+                BeforeDecision?.Invoke(seat);
                 DecisionResponse resp;
                 try { resp = agent.Decide(req, _ctxs[seat]); }
                 catch (AgentFailure e)

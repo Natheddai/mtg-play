@@ -69,6 +69,10 @@ public sealed class GameLog
         _lines.Add(new Line(_prev?.TurnNumber ?? 0, "event", ImmutableArray.Create(new Part(Text: text)), "raw"));
     }
 
+    /// <summary>O-21: a search of the seat's own that ended with no card says so. No card is named (701.23b).</summary>
+    public void EmptySearch() =>
+        _lines.Add(new Line(_prev?.TurnNumber ?? 0, "event", ImmutableArray.Create(new Part(Text: "The search found no matching card.")), "search"));
+
     private void Add(IEnumerable<Line> lines) => _lines.AddRange(lines);
 
     private static IEnumerable<string> DefsIn(PlayerView v)

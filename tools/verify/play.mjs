@@ -7,7 +7,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { dirname, join, resolve } from "node:path";
-import { launch, sleep } from "./browser.mjs";
+import { launch, sleep, waits } from "./browser.mjs";
 
 const arg = (name, fallback) => { const i = process.argv.indexOf("--" + name); return i < 0 ? fallback : process.argv[i + 1]; };
 const flag = name => process.argv.includes("--" + name);
@@ -259,6 +259,7 @@ async function newGame(deck, seed, { twice = false } = {}) {
   const s = await state();
   if (!s.game || s.game.end) { fault("start failed", deck + " seed " + seed); return false; }
   if (s.game.deck !== deck || s.game.seed !== seed) fault("wrong game started", "asked " + deck + " seed " + seed + ", got " + s.game.deck + " seed " + s.game.seed);
+  if (s.game.opponents !== "bot-v1") fault("wrong opponents", "a new game plays against " + s.game.opponents + ", not bot-v1");
   return true;
 }
 
@@ -298,10 +299,10 @@ async function windowSizes(label) {
 }
 
 async function lists() {
-  await page.click(button(".turnbar button, .start button", "Cards not working yet"), "Cards not working yet");
-  if (!(await page.eval(`!!document.querySelector(".over .listbox.missing")`))) return fault("list", "Cards not working yet showed nothing");
+  await page.click(button(".turnbar button, .start button", "Known problems"), "Known problems");
+  if (!(await page.eval(`!!document.querySelector(".over .listbox.missing")`))) return fault("list", "Known problems showed nothing");
   await page.screenshot(join(OUT, "cards-not-working.png"));
-  await page.click(button(".over button", "Close"), "Close (cards not working)");
+  await page.click(button(".over button", "Close"), "Close (known problems)");
   if (await page.eval(`!!document.querySelector(".over")`)) fault("list", "Close left the list open");
 }
 
@@ -354,10 +355,16 @@ async function breaks(browser) {
     if (n === 25) { where = "report a bug mid-game"; await reportButton("mid-game"); where = "lists mid-game"; await lists(); }
     if (n === 40) {
       where = "reload mid-game";
+      // The page may be about to pass for the player (150 ms after it draws the question). Read the table only once it
+      // has been quiet for longer than that, or the pass lands between the two reads.
+      for (let i = 0; i < 20; i++) { await page.settle(500); if (!/passing for you/.test((await page.eval(LOOK)).hint)) break; }
       const before = (await state()).view;
       await page.reload();
       const after = (await state()).view;
-      if (JSON.stringify(before) !== JSON.stringify(after)) fault("reload changed the game", "the table differs after a reload");
+      if (JSON.stringify(before) !== JSON.stringify(after)) {
+        const keys = Object.keys(before).filter(k => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
+        fault("reload changed the game", "the table differs after a reload in: " + keys.join(", ") + "; turn " + before.turn + " then " + after.turn);
+      }
     }
     if (n === 60) { where = "clicking everywhere"; await mash(rng, 250); }
     if (n === 90) {
@@ -415,7 +422,7 @@ async function breaks(browser) {
       await page.click(button(".over button", "New game"), "New game");
       if (!(await page.eval(LOOK)).start) fault("new game", "New game did not show the start page");
       await page.reload();
-      if (!(await page.eval(LOOK)).start) note("after New game a reload shows the finished game again");
+      if (!(await page.eval(LOOK)).start) fault("new game", "after New game a reload shows the finished game again");
     }
   }
 
@@ -541,6 +548,7 @@ writeFileSync(join(OUT, "report.md"), [
   "", "## Notes", ...notes.map(n => "- " + n.replace(/\n/g, "\n  ")),
   "- bug reports saved: " + reports,
   "- slowest Concede: " + slowestConcede + " s",
+  "- longest wait for the computer players after a click: " + (waits.longest / 1000).toFixed(1) + " s",
   "", "## Questions the page asked", ...[...asked].sort((a, b) => b[1] - a[1]).map(([k, n]) => "- " + n + " × " + k), "",
 ].join("\n"));
 console.log("RESULT " + faults.size + " fault(s); " + join(OUT, "report.md"));

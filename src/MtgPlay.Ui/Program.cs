@@ -9,18 +9,21 @@ namespace MtgPlay.Ui;
 /// `dotnet run --project src/MtgPlay.Ui -c Release [-- --port 5170] [--no-browser]`: serves the human seat's page on
 /// http://127.0.0.1:&lt;port&gt; only and prints the address. UI-3 (one-click start, ruling PLAY-2026-12-23 §6): the page
 /// opens in its own window (Microsoft Edge's app mode on Windows, else the default browser), the Quit button stops the
-/// program, and starting it a second time opens the running game.
+/// program, and starting it a second time opens the running game. 0.8.0: when a different version is running, the
+/// player is asked whether to close it (<see cref="OtherCopy"/>), and the program stops a few minutes after its last
+/// window closed (<see cref="Presence"/>).
 /// </summary>
 public static class Program
 {
     private const string Usage =
-        "usage: MtgPlay.Ui [--port 5170] [--no-browser] [--decks DIR] [--out out/human-games.jsonl]\n" +
+        "usage: MtgPlay.Ui [--port 5170] [--no-browser] [--decks DIR] [--out out/human-games.jsonl] [--replace] [--stop-after 180]\n" +
+        "--replace closes a different version that is running, without asking. --stop-after 0 never stops by itself.\n" +
         "Serves the page on http://127.0.0.1:<port> only (never other machines) and opens your browser.";
 
     public static async Task<int> Main(string[] args)
     {
         // The windowless program has no console: any failure to start is shown, never silent.
-        try { return await Run(args); }
+        try { return await Run(args, Ask); }
         catch (Exception e)
         {
             Fail($"could not start: {BugReport.Scrub(e.Message)}. Unzip the whole folder again and try once more.");
@@ -28,10 +31,12 @@ public static class Program
         }
     }
 
-    private static async Task<int> Run(string[] args)
+    /// <summary><paramref name="ask"/> puts a yes/no question to the player; null when there is nobody to ask.</summary>
+    public static async Task<int> Run(string[] args, Func<string, bool?> ask)
     {
         int port = 5170;
-        bool browser = true;
+        bool browser = true, replace = false;
+        int stopAfter = 180;   // seconds with no window open
         string? decks = null, outPath = null;
         for (int i = 0; i < args.Length; i++)
         {
@@ -39,6 +44,8 @@ public static class Program
             {
                 case "--help" or "-h": Console.WriteLine(Usage); return 0;
                 case "--no-browser": browser = false; break;
+                case "--replace": replace = true; break;
+                case "--stop-after" when i + 1 < args.Length: stopAfter = int.Parse(args[++i], CultureInfo.InvariantCulture); break;
                 case "--port" when i + 1 < args.Length: port = int.Parse(args[++i], CultureInfo.InvariantCulture); break;
                 case "--decks" when i + 1 < args.Length: decks = args[++i]; break;
                 case "--out" when i + 1 < args.Length: outPath = args[++i]; break;
@@ -54,20 +61,50 @@ public static class Program
             RecordsPath = outPath ?? Path.Combine(home, "out", "human-games.jsonl"),
             ReportDir = Path.Combine(home, "bug-reports"),
         };
-        await using var server = new UiServer(o);
+        o = o with { StopAfterSeconds = stopAfter };
+        var server = new UiServer(o);
         try { await server.StartAsync(); }
         catch (IOException e)
         {
+            await server.DisposeAsync();
             string url = "http://127.0.0.1:" + port.ToString(CultureInfo.InvariantCulture);
-            if (await IsRunningGame(url)) { if (browser && HasDesktop()) Open(url); return 0; }
-            Fail($"could not listen on 127.0.0.1:{port} ({e.Message}). Another program uses the port; try --port {port + 1}.");
-            return 1;
+            var other = await OtherCopy.At(url);
+            if (other == null) return PortTaken(port, e);
+            if (other.Version == PlayVersion.Current) { if (browser && HasDesktop()) Open(url); return 0; }
+            if (!replace)
+            {
+                bool? yes = ask(other.Question(PlayVersion.Current));
+                if (yes == false) return 0;
+                if (yes == null)
+                {
+                    Console.Error.WriteLine($"MTG play version {other.Version} is running on {url}. Start with --replace to close it and start {PlayVersion.Current}.");
+                    return 1;
+                }
+            }
+            if (!await OtherCopy.Close(url))
+            {
+                Fail($"version {other.Version} could not be closed. Press Quit in its window, or restart the PC, then start again.");
+                return 1;
+            }
+            // The old program lets go of the port a moment after it answers.
+            for (int attempt = 0; ; attempt++)
+            {
+                server = new UiServer(o);
+                try { await server.StartAsync(); break; }
+                catch (IOException again)
+                {
+                    await server.DisposeAsync();
+                    if (attempt == 100) return PortTaken(port, again);
+                    await Task.Delay(200);
+                }
+            }
         }
-        Console.WriteLine($"MTG play version {PlayVersion.Current} (engine {MtgEngine.EngineVersion.Current}): open {server.Url} in your browser. Press Quit on the page to stop.");
+        await using var running = server;
+        Console.WriteLine($"MTG play version {PlayVersion.Current} (engine {MtgEngine.EngineVersion.Current}): open {server.Url} in your browser. Press Quit on the page, or close its window, to stop.");
         Console.WriteLine($"Finished games are written to {o.RecordsPath}");
         if (browser && HasDesktop()) Open(server.Url);
 
-        await server.WaitForShutdownAsync();   // the Quit button or Ctrl+C
+        await server.WaitForShutdownAsync();   // the Quit button, the last window closed, or Ctrl+C
         return 0;
     }
 
@@ -87,20 +124,6 @@ public static class Program
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows) || RuntimeInformation.IsOSPlatform(OSPlatform.OSX)) return true;
         return !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")) ||
                !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"));
-    }
-
-    /// <summary>True when the program listening at <paramref name="url"/> is this game (its state names a play version
-    /// and an engine).</summary>
-    public static async Task<bool> IsRunningGame(string url)
-    {
-        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
-        try
-        {
-            using var doc = JsonDocument.Parse(await http.GetStringAsync(url + "/api/state"));
-            return doc.RootElement.ValueKind == JsonValueKind.Object
-                && doc.RootElement.TryGetProperty("play", out _) && doc.RootElement.TryGetProperty("engine", out _);
-        }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException) { return false; }
     }
 
     private static void Open(string url)
@@ -123,14 +146,34 @@ public static class Program
         catch (Exception e) { Console.WriteLine($"(could not open the window: {e.Message})"); return false; }
     }
 
+    private static int PortTaken(int port, Exception e)
+    {
+        Fail($"could not listen on 127.0.0.1:{port} ({e.Message}). Another program uses the port; try --port {port + 1}.");
+        return 1;
+    }
+
+    /// <summary>A yes/no message box, "No" preselected; null when there is nobody to ask (not Windows, or started with
+    /// its output taken).</summary>
+    private static bool? Ask(string text)
+    {
+        if (!OperatingSystem.IsWindows() || !BoxWanted()) return null;
+        const uint yesNo = 0x4, warning = 0x30, secondIsDefault = 0x100, foreground = 0x10000, topmost = 0x40000;
+        return MessageBoxW(IntPtr.Zero, text, "MTG play", yesNo | warning | secondIsDefault | foreground | topmost) == 6;   // IDYES
+    }
+
     /// <summary>The published Windows program has no console, so a failure is also shown in a message box.</summary>
     private static void Fail(string text)
     {
         Console.Error.WriteLine(text);
-        if (!OperatingSystem.IsWindows()) return;
+        if (OperatingSystem.IsWindows() && BoxWanted()) Message(text);
+    }
+
+    private static bool BoxWanted()
+    {
+        if (!OperatingSystem.IsWindows()) return false;
         nint handle = GetStdHandle(StdErrorHandle);
         uint type = handle is 0 or -1 ? FileTypeUnknown : GetFileType(handle);
-        if (ShowErrorBox(Console.IsErrorRedirected, type)) Message(text);
+        return ShowErrorBox(Console.IsErrorRedirected, type);
     }
 
     /// <summary>

@@ -103,7 +103,7 @@ public static partial class Program
             Assert(seen.Contains("none") && seen.Count == 2, $"{a.Name}: both the option and none are drawn");
         }
         var js = AppJs();
-        Assert(js.Contains("case \"EntryChoiceRequest\":") && js.Contains("\"As \" + nameOf(p.def) + \" enters\"") && js.Contains("hint = p.description"),
+        Assert(js.Contains("case \"EntryChoiceRequest\":") && js.Contains("\"As \" + nameOf(p.def) + \" enters\"") && js.Contains("hint = plain(p.description)"),
             "app.js: the entry prompt is headed by the entering card, with Description as its text");
     }
 
@@ -263,7 +263,7 @@ public static partial class Program
             Eq(doc.RootElement.GetProperty("p").GetProperty("sentence").GetString(), s, "sentence");
         using (var doc = JsonDocument.Parse(PromptJson(r with { Sentence = null }, v)))
             Assert(!doc.RootElement.GetProperty("p").TryGetProperty("sentence", out _), "read back: no sentence, the description stays");
-        Assert(AppJs().Contains("if (p.sentence) ask = p.sentence;"), "app.js: the sentence heads the target prompt");
+        Assert(AppJs().Contains("if (p.sentence) ask = plain(p.sentence);"), "app.js: the sentence heads the target prompt");
     }
 
     private static void CardTextOnce()
@@ -278,7 +278,7 @@ public static partial class Program
         foreach (var c in cards.EnumerateObject())
             Assert(!c.Value.TryGetProperty("abilities", out _) && c.Value.TryGetProperty("text", out _), "facts carry text, not Abilities as well: " + c.Name);
         var js = AppJs();
-        Assert(!js.Contains("f.abilities") && !js.Contains(".abilities") && js.Contains("el(\"p\", {}, f.text || \"\")"), "app.js: the hover text is the card's text, once");
+        Assert(!js.Contains("f.abilities") && !js.Contains(".abilities") && js.Contains("el(\"p\", {}, (p && p.text) || f.text || \"\")"), "app.js: the hover text is the card's text, once");
     }
 
     // ---------------------------------------------------------------- §2.10

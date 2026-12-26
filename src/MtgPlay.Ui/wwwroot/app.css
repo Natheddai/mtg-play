@@ -177,7 +177,9 @@ button.card { border-left: 0; border-right: 0; border-bottom: 0; }
 .cardtext h4 { font: 600 1.1rem var(--serif); margin: 0 0 .2rem; }
 .cardtext .tl { font-size: 12px; color: var(--ink-dim); margin-bottom: .4rem; }
 .cardtext .txt { white-space: pre-wrap; color: var(--ink); }
-.listbox.missing { max-height: 40vh; overflow: auto; }
+.listbox.missing { max-height: 62vh; overflow: auto; }
+.scrypiles { display: flex; flex-direction: column; gap: .3rem; }
+.scrypile { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
 .words { display: flex; flex-wrap: wrap; gap: .3rem; max-height: 30vh; overflow: auto; }
 
 /* The question and your hand stay at the bottom of the window while the table scrolls behind them. */
@@ -190,3 +192,9 @@ button.card { border-left: 0; border-right: 0; border-bottom: 0; }
 }
 .btn.orderrow { display: flex; flex-direction: column; align-items: flex-start; text-align: left; max-width: 28rem; }
 .btn.orderrow .abtext { white-space: pre-line; font-weight: normal; }
+
+.opponents { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 0 0 12px; }
+.opponent[aria-pressed="true"] { outline: 2px solid currentColor; }
+.thinking { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 60; padding: 8px 18px; border-radius: 999px; background: #222; color: #fff; border: 1px solid #777; animation: thinking 1.2s ease-in-out infinite; }
+@keyframes thinking { 50% { opacity: .55; } }
+.problems { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin-top: .8rem; }

@@ -10,4 +10,8 @@
       <Private>true</Private>
     </Reference>
   </ItemGroup>
+  <ItemGroup>
+    <!-- bot-v1's profile travels inside the library: the packaged app has no profiles folder. -->
+    <EmbeddedResource Include="../../profiles/default.json" LogicalName="profiles/default.json" />
+  </ItemGroup>
 </Project>

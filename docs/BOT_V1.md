@@ -134,7 +134,7 @@ The dials live in a file, not in code. Integers only (P6: byte-stable). Exact sh
 | `maxPreviewsPerDecision` | 128 | Bound on combat-preview calls for one attack or block decision (§5). |
 | `minLifeToFetch` | 6 | A fetch land (pays 1 life) is used only at or above this life. |
 | `evasionKeywords` | list | What counts as "evasive" when choosing the creature to equip. |
-| `roles` | table | §1. Vocabulary: `ramp`, `spell` (default), `removal`, `sweeperOpponents`, `protect`, `tapLand`, and for activations `fetchLand`, `draw`, `pumpSelf`, `pumpTeam`, `never` (`unknown` default = never). Keys: `<definition id>` for a card, `<id>@adventure` for its Adventure, `<id>#<ability index>` for an `ActivateAbility` (index as the engine offers it). |
+| `roles` | table | §1. Vocabulary: `ramp`, `spell` (default), `removal`, `sweeperOpponents`, `protect`, `boost`, `removalTapped` (§17), `tapLand`, and for activations `fetchLand`, `draw`, `pumpSelf`, `pumpTeam`, `never` (`unknown` default = never). Keys: `<definition id>` for a card, `<id>@adventure` for its Adventure, `<id>#<ability index>` for an `ActivateAbility` (index as the engine offers it). |
 | `optional` | table | §3e. |
 
 **b. Card value** (used by attacks, blocks, removal, discard): a creature on the battlefield is worth its printed mana value
@@ -479,3 +479,17 @@ card without a row in it is played by the general rules.
 - **Profile `default@1.4.1`:** `cori_mountain_monastery#0` = never (no change in play: an ability without a row was
   never activated), `winds_of_abandon` = removal (cast when an opposing creature is worth exiling, at the biggest
   threat). The second changes play, so the finish line was rerun on seeds 11000-11999.
+
+## 17. 1.5.0 (play 0.8.0: engine 0.3.76)
+
+- **Attacks the engine requires** (508.1d, goad): a creature that must attack goes to one of its players or
+  planeswalkers, else where the engine's suggestion sends it; a costed attack is taken back the same way.
+- **A creature the bot goaded** attacks someone else while it can (701.15b).
+- **Planeswalker attackers limit** (508.1c): no planeswalker gets more attackers than the request allows.
+- **Choices made for another player** (`ForPlayer`): the bot picks its own best and the other player's worst.
+- **"Up to one target":** removal wants an opposing permanent, protection an own creature.
+- **Hideaway** (702.75a): the card with the highest mana value. **A face-down look at the top card:** exile it when it
+  is neither castable now nor a land the hand is short of.
+- **New role rows** for the 0.8.0 decks, in `profiles/default.json` (classes, planeswalkers, hideaway and the other new
+  abilities). Two new role words: `boost` (cast in a main phase, ahead of other spells when the bot has a creature) and
+  `removalTapped` (removal that only takes a tapped creature).

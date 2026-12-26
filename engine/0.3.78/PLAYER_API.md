@@ -1,4 +1,4 @@
-# Player surface (`PlayerApi` 1.25.0)
+# Player surface (`PlayerApi` 1.32.0)
 
 Status: **built in engine 0.3.32** (rulings f6a4b8c and f6653ff; DECISIONS D64). This file is the surface's documentation
 and ships in `dist/engine-player-<engine version>/`. Step 1 (the walkthrough, `f6653ff`) was approved with the additions of
@@ -592,6 +592,76 @@ An Aura that is cast asks the usual `TargetSelectionRequest`.
 - Not `Cancelable`: X = 0 is always legal and counts as paid. `Most` counts the pool and the mana sources the engine plans, as for any payment. When only 0 can be paid, X isn't asked: it is 0.
 - The texts in `Items` (§4s) are better for two cards: a "when that mana is spent" ability (Path of Ancestry) says what was cast, and two destroy triggers of one card (Duergar Hedge-Mage) say what each destroys. They are still not promised word for word.
 
+## 4u. Creatures that must attack (1.26.0; D105)
+
+- **`AttackerOption.MustAttack`** (508.1d, 701.15b; goad): set when this creature must attack: it has to be declared as attacking one of these players. Null (and left out of the JSON) when it may stay home. A player it can attack for free is always first; one with a cost (§4d, `AttackCosts`) is only
+  there when attacking them obeys as much. Nobody has to pay, so a creature that could attack only at a cost has null.
+- **`DeclareAttackersRequest.Suggested`**: the fewest attacks that are legal, all of them free; null when no creature must attack.
+- **A program must read one of them.** An answer that leaves such a creature home, or sends it at another player, is refused with a reason that names the creature, the players and 508.1d; the question stays open. "Attack with nothing" is therefore no longer always legal: send `Suggested ?? empty` instead,
+  also when a cost can't be paid or was taken back. The previews refuse such a proposal with the same reason, and make the suggested attacks for the other seats.
+- **`PermanentView.GoadedBy`** (public): the players who goaded it and whose next turn hasn't begun; left out when none. **`PermanentView.NoCombatDamage`** (public): it assigns no combat damage this turn (510.1a; Dwarven Vigilantes); left out when false.
+- Events: `PermanentGoadedEvent`, `CombatDamageWithheldEvent`. A mark's end has no event of its own: it is part of `TurnStartedEvent`.
+
+## 4v. Riot and changeling (1.27.0; D106)
+
+- **`EntryChoiceRequest` with `EntryKind` `riot`** (702.136a; Rhythm of the Wild): the creature is about to enter and its controller picks one of `Options`: `+1/+1 counter` or `haste`. `AllowNone` is false. A creature with riot twice gets the question twice. The answer is a word of `Options`, as for a color.
+- **The subtype `every creature type`** (702.73a; changeling): a card or permanent with changeling lists it among its subtypes, after the printed ones. Show it as it is, and treat it as having each creature type.
+- **"Can't be countered"** (101.2): a counterspell may still target such a spell. It resolves, and the spell stays on the stack.
+
+## 4w. Planeswalkers (1.28.0; D107)
+
+Nothing changes for a program while no opponent has a planeswalker: every new field is then null and left out of the JSON.
+
+- **`AttackerOption.Planeswalkers`** (508.1b): the planeswalkers this creature may be declared as attacking instead of a player: `ObjectId`, `Defender` (the opponent who controls it) and `Cost` (null: free). To attack one, answer `new AttackAssignment(creature, Defender) { PlaneswalkerId = ObjectId }`. A planeswalker with another
+  player's index, or something that isn't one, is refused with a reason.
+- **A program that rebuilds an attack must copy `PlaneswalkerId`**: from `Suggested`, from `AttackCostRequest.Assignments`, and into a `CombatProposal` for a declared attack (otherwise the preview answers that it isn't the attack that was declared).
+- **`AttackerOption.MustAttackPlaneswalkers`**: with `MustAttack`, the planeswalkers that obey as many requirements. The first player of `MustAttack` is then not always free to attack; `Suggested` always is. `MustAttack` itself is still never empty.
+- **Loyalty abilities** are ordinary `ActivateAbility` offers at sorcery speed, with `AvailableAction.LoyaltyChange` (+1, 0, −2). After one, that permanent offers none this turn. One that adds mana is no mana ability.
+- **`PermanentView.Loyalty`**, **`AttackingPlaneswalker`** (`AttackingPlayer` is its controller; null again once it has left combat), **`AttackerInfo.PlaneswalkerId`** for the blocking player; **`CardFactsView.Loyalty`** and **`AbilityLoyalty`** (one entry for each of `Abilities`).
+- **`CombatPreview.Planeswalkers`**: loyalty before and after, the damage dealt and whether it dies. A planeswalker that is no creature isn't listed among `Creatures`, and damage to it is no damage to a player.
+- **`PermanentView.Text`**: this permanent's own text when it differs from its card's: a token of Helm of the Host "isn't legendary". Null: show the card's text.
+- Events: `DamageDealtEvent.LoyaltyLost` and `Unmarked`; `CounterChangedEvent` with the kind `loyalty`; `Loyalty` on `AbilityActivatedEvent`; the state-based action `704.5i`.
+
+## 4x. The first planeswalker cards (1.29.0; D108)
+
+Every new field is null and left out of the JSON unless one of these cards asks.
+
+- **`AbilityTargetsRequest.Min` 0** ("up to one target"): `Targets` may be empty, and that is a real choice. Absent: exactly one, as before. With no legal target there is no question.
+- **`ChooseObjectsRequest.Min` 0** ("each player may choose"): `Chosen` may be empty. Absent: exactly `Count`. **`Earlier`**: what the players before chose; the same may be chosen again.
+- **`ChooseObjectsRequest.ForPlayer`**: whose creatures the options are. The player asked chooses the one that player **keeps**; the others are sacrificed. So choose your best for yourself and the weakest for an opponent.
+- **`AttackablePlaneswalker.MaxAttackers`**: the most creatures that can attack this planeswalker in this combat; more are refused with 508.1c, and the same question stands.
+- **`DeclareAttackersRequest.MustAttackTogether`** (`Count`, `Creatures`): at least that many of these goaded creatures must attack; no `AttackerOption.MustAttack` is set then. `Suggested` is one legal declaration.
+- **Loyalty abilities at instant speed**: The Wandering Emperor offers hers on any player's turn while she entered this turn. A program that looks for loyalty offers only in its own main phase misses them.
+
+## 4y. Classes, ignored dice, Underdark Rift (1.30.0; D109)
+
+- **`PermanentView.Level`**: the level of a Class (717) once it is above 1. Absent (null) at level 1 and on every other permanent.
+- **Gaining a level** is an ordinary offer in `Available`: an activated ability at sorcery speed, offered only for the next level. There is no new question.
+- **Ignored dice**: an ordering question or a history line about a roll says which results were ignored. No answer changes.
+- **Underdark Rift**: its ability asks for one target as usual; the roll happens as it resolves. It exiles the land itself.
+- **A bot** breaks on nothing here. To play the cards well it gains a level when it has the mana left over in its main phase, and uses the Rift on an opponent's permanent only.
+
+## 4z. The top card of the library, face-down exile (1.31.0; D110)
+
+Every new field is null or false, and left out of the JSON, unless one of these cards is in play. A field shows a card only to the seat that may look at it.
+
+- **`SelfView.LibraryTop`** (401.5; Mystic Forge): the top card of your own library while an effect lets you look at it. Null while you are paying for something (the next card stays unseen until the payment is done). Never in another seat's view.
+- **`CastSpell` / `CastAdventure` offers** can name that card. There is nothing else to answer: it is cast like a card in hand.
+- **`CardView.FaceDown`** and **`ExiledWith`** (406.3, 702.75a; hideaway): a card in exile face down, and the permanent that exiled it. `DefinitionId` is `""` for a seat that may not look at it: show a card back. A seat that may look sees the card, also after the permanent has left.
+- **`LibraryLookRequest.FaceDown`**: the card you take is exiled face down and the rest goes to the bottom in a random order. `Least` is 1: exactly one card must be taken, also when only one is offered.
+- **`FreeCastRequest`** may offer a **land** (`FreeCastOption.Land` true; Mosswort Bridge): answering with it plays the land, as your land for the turn. It is not offered when you can't play a land. Declining is always allowed, and the card stays exiled.
+- **The log** is the runner's: it holds the identity of a card exiled face down, as it already does for draws. Never show it to a seat.
+- **A bot** that respects `Least` breaks on nothing here. To play the cards well it looks at `LibraryTop` before it uses Mystic Forge's exile ability, and takes the best card with hideaway.
+
+## 4za. The monarch, finality counters, sneak (1.32.0; D111 to D114)
+
+- **`PlayerView`: `Monarch`** (726; Crown of Gondor): the seat of the monarch, null and left out of the JSON when there is none. Its two triggers are on the stack without a source object (`SourceObjectId` null); their description names the monarch.
+- **Finality counters** show in `PermanentView.Counters` as any named counter does. Such a permanent is exiled instead of going to the graveyard; beside another replacement of the same move its controller is asked for the order (`ReplacementOrderRequest`, as always).
+- **`CastSpell` offers** can name a creature card in your graveyard during your turn (Leonardo). Nothing else to answer.
+- **`AlternativeCostRequest` option `sneak`** (702.190a): only in your own declare blockers step, when you control an unblocked attacking creature. It is asked only if there is another way to cast the card at that moment (a flash permission); otherwise the offer itself is the sneak cast.
+- **`AbilityCostChoiceRequest.CostKind` `return`**: which unblocked attacker goes back to its owner's hand, when there are several. The spell isn't cast yet: cancel takes it back.
+- **A bot** that casts any affordable offer will now also be offered sneak in its declare blockers step, and answers `return` as it answers `tap`: any option is legal.
+
 ## 5. Runner checks without `State`
 ```csharp
 public sealed record GameStatusView(
@@ -654,7 +724,7 @@ its submit path says about an object id the caller sends that the seat may not s
 | `ProliferateRequest` (1.14.0) | the resolving source's id, every permanent and player with a counter, a sentence | yes (counters are public, 122.1) | "Object #N is not a permanent with a counter." (id only) |
 | `ChooseWordRequest` (1.12.0) | the resolving item's id, every colour or creature type, a sentence | yes (public) | no ids taken |
 | `ScryRequest` (1.9.0) | the top cards of the seat's own library and their definitions, a count, a sentence | yes: the scrier looks at them (701.22a); only that seat is sent it | "Card #N is not one of the cards you are scrying." (id only) |
-| `DeclareAttackersRequest` / `DeclareBlockersRequest` | own creatures, public attackers | yes | `ValidateAttacker` / `ValidateBlock` check the battlefield and control first: "Attacker N is not on the battlefield." (id only); a name only for a permanent |
+| `DeclareAttackersRequest` / `DeclareBlockersRequest` (1.26.0: `MustAttack`, `Suggested`, from public marks and costs) | own creatures, public attackers | yes | `ValidateAttacker` / `ValidateBlock` check the battlefield and control first: "Attacker N is not on the battlefield." (id only); a name only for a permanent |
 | `OrderBlockersRequest` | public creatures | yes (slated for removal) | the current blockers' ids only |
 | `SearchLibraryRequest` | every card of the searched library in order, which are eligible; 1.3.0: `CardDefinitions` (each card's definition id, same order) and `Sentence` ("Find up to one basic Plains card. Reveal it and put it into your hand, then shuffle.") | yes: the searcher looks at the whole library (701.23a); `library` accepts `you` only today (O-21); only the searcher is sent it, and only while it is pending | checked against `Eligible`: "Card #N doesn't match the search (701.23a)." (id only) |
 | `ArrangeLibraryTopRequest` / `AssignFoundCardsRequest` | the cards it found; 1.3.0: `CardDefinitions` for them | yes (own search) | checked against the found cards (no names) |
