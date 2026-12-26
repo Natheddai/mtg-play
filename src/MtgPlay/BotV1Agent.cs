@@ -264,8 +264,8 @@ public sealed partial class BotV1Core
         var perms = r.Options.Where(o => o.Type == TargetType.Permanent).Select(o => Permanent(o.Id)).OfType<PermanentView>();
         return role switch
         {
-            "removal" => perms.Any(x => x.Controller != _seat),
-            "protect" => perms.Any(x => x.Controller == _seat && IsCreature(x)),
+            "removal" or "removalTapped" => perms.Any(x => x.Controller != _seat),
+            "protect" or "boost" => perms.Any(x => x.Controller == _seat && IsCreature(x)),
             _ => !r.Options.IsEmpty,
         };
     }
@@ -524,8 +524,17 @@ public sealed partial class BotV1Core
                             .Select(PermanentValue).DefaultIfEmpty(0).Max();
                         return t >= Profile.RemovalPatience ? 800 + t : 0;
                     }
+                    case "removalTapped":
+                    {
+                        if (!main) return 0;
+                        var t = _view.Battlefield.Where(x => x.Controller != _seat && x.WardCost == null && x.Tapped && IsCreature(x))
+                            .Select(PermanentValue).DefaultIfEmpty(0).Max();
+                        return t >= Profile.RemovalPatience ? 800 + t : 0;
+                    }
                     case "loyalty":
                         return main ? 600 : 0;
+                    case "boost":   // ahead of a plain loyalty ability only when there is a creature to help
+                        return !main ? 0 : _view.Battlefield.Any(x => x.Controller == _seat && IsCreature(x)) ? 610 : 500;
                     case "level":
                         return step == TurnStep.Main2 ? 300 : 0;   // after the spells: with the mana left over
                     case "hideawayLand":
@@ -708,7 +717,7 @@ public sealed partial class BotV1Core
         var perms = pool.Where(o => o.Type == TargetType.Permanent).Select(o => Permanent(o.Id)).OfType<PermanentView>().ToList();
         switch (role)
         {
-            case "removal":
+            case "removal" or "removalTapped":
             {
                 var t = Threats().FirstOrDefault(x => perms.Any(p => p.ObjectId == x.ObjectId));
                 if (t != null) return new Target(TargetType.Permanent, t.ObjectId);
@@ -723,7 +732,7 @@ public sealed partial class BotV1Core
                 if (theirs != null) return new Target(TargetType.Permanent, theirs.ObjectId);
                 break;
             }
-            case "protect":
+            case "protect" or "boost":
             {
                 var b = BestCreature(perms.Where(x => x.Controller == _seat && IsCreature(x)).ToList());
                 if (b != null) return new Target(TargetType.Permanent, b.ObjectId);
