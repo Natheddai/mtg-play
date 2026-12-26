@@ -416,10 +416,15 @@ public static partial class Program
         var modes = new System.Collections.Concurrent.ConcurrentDictionary<string, string>();
         var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
         var o = new RunOptions();   // the runner's default caps, as the page's games use
-        System.Threading.Tasks.Parallel.For(0, 100, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
+        // In CI each job takes every n-th game (--slice k/n): every assertion here is about one game or one request kind,
+        // so the slices together check what one run of the 100 does.
+        var games = Enumerable.Range(0, 100).Where(i => i % _slices == _slice).ToArray();
+        System.Threading.Tasks.Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(games, loadBalance: true), new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
         {
             var agents = Enumerable.Range(0, 4).Select(_ => (IAgent)new KindProbe(modes)).ToArray();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             var g = Runner.PlayGame(setup, agents, (ulong)i, o, keepLog: false);
+            if (clock.Elapsed.TotalSeconds >= 120) Console.WriteLine($"TIME {clock.Elapsed.TotalSeconds:F0} s: coverage game seed {i}");
             Assert(g.AgentError == null, $"game {i}: {g.AgentError}");
         });
         var list = modes.OrderBy(k => k.Key, StringComparer.Ordinal).ToList();

@@ -21,6 +21,8 @@ jobs:
         part: [games, rest]
     runs-on: windows-latest
     timeout-minutes: 120
+    outputs:
+      version: ${{ steps.build.outputs.version }}
     defaults:
       run:
         shell: bash
@@ -31,6 +33,7 @@ jobs:
           dotnet-version: 10.0.x
       # The same publish as ci.yml's (P7: Microsoft's runtime packs, through a temporary config).
       - name: publish the self-contained Windows build, zip it, unpack it as a player would
+        id: build
         run: |
           printf '%s' '<?xml version="1.0" encoding="utf-8"?><configuration><packageSources><clear /><add key="nuget.org" value="https://api.nuget.org/v3/index.json" /></packageSources></configuration>' > "$RUNNER_TEMP/nuget-publish.config"
           dotnet publish src/MtgPlay.Ui -c Release -r win-x64 --self-contained -o out/ui \
@@ -49,6 +52,7 @@ jobs:
           version="$(grep -oP 'Current = "\K[0-9.]+' src/MtgPlay/Agents.cs)"
           test -n "$version"
           echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           mkdir -p out/pkg && cp -r out/ui "out/pkg/mtg-play-$version"
           powershell -NoProfile -Command "Compress-Archive -Path out/pkg/mtg-play-$version -DestinationPath out/mtg-play-$version.zip; Expand-Archive out/mtg-play-$version.zip -DestinationPath \"\$env:RUNNER_TEMP\\My Games\""
       - name: hide every installed .NET, so the program has only what the zip holds
@@ -82,13 +86,13 @@ jobs:
         with:
           name: verify-windows-${{ matrix.part }}
           path: out/verify/
-      # The build to hand out: the very files the games above were played from, and only when they found no fault.
+      # The very files the games above were played from. Not the build to hand out until the `hand-out` job renames it.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: matrix.part == 'games'
         with:
-          name: mtg-play-${{ env.VERSION }}-windows
+          name: unchecked-build
           path: out/pkg/
-          retention-days: 90
+          retention-days: 1
 
   # A new version opened while a released one is still running (0.5.0 to 0.7.0, each built from its own commit), and
   # the program after its window is closed.
@@ -134,3 +138,16 @@ jobs:
         with:
           name: verify-windows-versions
           path: out/versions/
+
+  # The build to hand out, and only when every job above found no fault.
+  hand-out:
+    needs: [play, versions]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/upload-artifact/merge@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mtg-play-${{ needs.play.outputs.version }}-windows
+          pattern: unchecked-build
+          delete-merged: true
+          retention-days: 90

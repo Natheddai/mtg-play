@@ -18,8 +18,9 @@ whose path has a space, hides the runner's .NET, starts the program from Explore
 - By hand: `gh api -X POST repos/Natheddai/mtg-play/actions/workflows/verify-windows.yml/dispatches -f ref=<branch> -f 'inputs[games]=4' -f 'inputs[seed]=0'`
 - Three jobs run side by side: `play (games)` (the full games), `play (rest)` (starts, stops, breaks, quitting) and
   `versions` (`tools/verify/versions.mjs`: this build opened over 0.5.0 to 0.7.0, and the program after its window closes).
-- A clean `play (games)` uploads the build it played as `mtg-play-<version>-windows`: that artifact is the one to hand out.
-- Results: the job log ends `RESULT <n> fault(s)`; the artifacts `verify-windows-*` hold `report.md` and screenshots.
+- Only when all three pass is the build uploaded as `mtg-play-<version>-windows`: that artifact is the one to hand out.
+- Results: each job log ends `RESULT <n> fault(s)`, and each has an artifact `verify-windows-*` with `report.md` and
+  screenshots. A run is clean when all are.
   Where artifact downloads are blocked, the job log has the whole report.
 
 ## Here (quick, while fixing)
