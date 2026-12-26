@@ -26,6 +26,7 @@
     "arid_mesa#0": "fetchLand",
     "auron_venerated_guardian#trigger": "removal",
     "banishing_light#trigger": "removal",
+    "banishing_slash": "removalTapped",
     "barbarian_class#0": "level",
     "barbarian_class#1": "level",
     "barbarian_class#trigger": "protect",

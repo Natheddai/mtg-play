@@ -235,10 +235,10 @@ public static partial class Program
     {
         var expected = new Dictionary<string, (int standIns, string[] basics)>
         {
-            ["dain"] = (8, new[] { "plains", "mountain" }),      // colorIdentity W,R; decks 8bfadfb: 71 of 79 supported
-            ["frodo"] = (3, new[] { "plains" }),                 // 8bfadfb: 73 of 76
-            ["slow_samurai"] = (7, new[] { "plains" }),           // 8bfadfb: 66 of 73
-            ["vrondiss"] = (8, new[] { "mountain", "forest" }),  // colorIdentity R,G; 8bfadfb: 69 of 77
+            ["dain"] = (8, new[] { "plains", "mountain" }),      // colorIdentity W,R; decks 1797c9d: 76 of 79 supported
+            ["frodo"] = (3, new[] { "plains" }),                 // 1797c9d: 75 of 76
+            ["slow_samurai"] = (7, new[] { "plains" }),           // 1797c9d: 70 of 73
+            ["vrondiss"] = (8, new[] { "mountain", "forest" }),  // colorIdentity R,G; 1797c9d: 75 of 77
         };
         foreach (var (name, (count, basics)) in expected)
         {

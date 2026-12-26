@@ -134,7 +134,7 @@ The dials live in a file, not in code. Integers only (P6: byte-stable). Exact sh
 | `maxPreviewsPerDecision` | 128 | Bound on combat-preview calls for one attack or block decision (§5). |
 | `minLifeToFetch` | 6 | A fetch land (pays 1 life) is used only at or above this life. |
 | `evasionKeywords` | list | What counts as "evasive" when choosing the creature to equip. |
-| `roles` | table | §1. Vocabulary: `ramp`, `spell` (default), `removal`, `sweeperOpponents`, `protect`, `tapLand`, and for activations `fetchLand`, `draw`, `pumpSelf`, `pumpTeam`, `never` (`unknown` default = never). Keys: `<definition id>` for a card, `<id>@adventure` for its Adventure, `<id>#<ability index>` for an `ActivateAbility` (index as the engine offers it). |
+| `roles` | table | §1. Vocabulary: `ramp`, `spell` (default), `removal`, `sweeperOpponents`, `protect`, `boost`, `removalTapped` (§17), `tapLand`, and for activations `fetchLand`, `draw`, `pumpSelf`, `pumpTeam`, `never` (`unknown` default = never). Keys: `<definition id>` for a card, `<id>@adventure` for its Adventure, `<id>#<ability index>` for an `ActivateAbility` (index as the engine offers it). |
 | `optional` | table | §3e. |
 
 **b. Card value** (used by attacks, blocks, removal, discard): a creature on the battlefield is worth its printed mana value
@@ -490,4 +490,6 @@ card without a row in it is played by the general rules.
 - **"Up to one target":** removal wants an opposing permanent, protection an own creature.
 - **Hideaway** (702.75a): the card with the highest mana value. **A face-down look at the top card:** exile it when it
   is neither castable now nor a land the hand is short of.
-- No new role rows yet: the cards that need them arrive with the next decks.
+- **New role rows** for the 0.8.0 decks, in `profiles/default.json` (classes, planeswalkers, hideaway and the other new
+  abilities). Two new role words: `boost` (cast in a main phase, ahead of other spells when the bot has a creature) and
+  `removalTapped` (removal that only takes a tapped creature).

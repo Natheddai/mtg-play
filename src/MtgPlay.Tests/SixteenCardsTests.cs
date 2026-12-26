@@ -3,7 +3,7 @@ using MtgEngine;
 
 namespace MtgPlay.Tests;
 
-/// <summary>Play 0.8.0: the requests and answers of PlayerApi 1.26.0-1.31.0 (engine 0.3.76). One test each, on constructed requests.</summary>
+/// <summary>Play 0.8.0: the requests and answers of PlayerApi 1.26.0-1.31.0 (engine 0.3.76+). One test each, on constructed requests.</summary>
 public static partial class Program
 {
     private static void SixteenCardsTests()
