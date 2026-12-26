@@ -124,6 +124,7 @@ const KNOWN_FAULTS = [
   "Crucible of the Spirit Dragon and Haven of the Spirit Dragon: a Dragon that only their mana can pay for is not offered until that mana is made. Use the land first, then cast.",
   "The game log may not say that a search found nothing: when there was no card you could take, or when another player searched.",
   "A spell that would cost less aimed at a certain target may show dimmed. Press it anyway: it casts if you can pay for it with that target.",
+  "On a very large board the computer players can take many seconds to move, rarely longer. Wait: the game has not frozen.",
 ];
 
 // The cards of the four decks that don't work yet, read by the program from the deck files.
@@ -1212,14 +1213,18 @@ window.addEventListener("focus", () => { if (!busy && S && S.game && !S.game.end
 
 // Held open while this window shows the game: the program stops a few minutes after the last window closed.
 // A window that is closed or reloaded says goodbye. One that goes without it (a tab the browser unloaded to save memory)
-// keeps a game in progress running for hours.
+// keeps a game in progress running for hours. A discarded tab still gets pagehide, but while hidden and with no
+// beforeunload; a close or reload asks beforeunload first.
 const windowId = Math.random().toString(36).slice(2);
 let presence = new EventSource("/api/presence?window=" + windowId);
+let leaving = false;
+window.addEventListener("beforeunload", () => { leaving = true; });
 window.addEventListener("pagehide", () => {
   presence.close();
+  if (!leaving && document.visibilityState !== "visible") return;
   navigator.sendBeacon("/api/goodbye", new Blob([JSON.stringify({ window: windowId })], { type: "application/json" }));
 });
 // Back and forward can restore the page as it was.
-window.addEventListener("pageshow", e => { if (e.persisted) presence = new EventSource("/api/presence?window=" + windowId); });
+window.addEventListener("pageshow", e => { leaving = false; if (e.persisted) presence = new EventSource("/api/presence?window=" + windowId); });
 
 load();

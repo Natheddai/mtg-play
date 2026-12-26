@@ -104,33 +104,6 @@ async function over(oldApp, inGame) {
   }
 }
 
-/** A real tab discard (the browser's own discards page), else the tab's process crashed: either way the page goes
- *  without a goodbye. Says which it was. */
-async function unload(browser, page) {
-  const walk = "const all=[]; const walk=r=>{for(const e of r.querySelectorAll('*')){all.push(e); if(e.shadowRoot)walk(e.shadowRoot)}}; walk(document);";
-  let why = "";
-  try {
-    const tool = await browser.page("chrome://chrome-urls", () => {});
-    await sleep(2000);
-    await tool.eval(`(()=>{${walk} const b=all.find(e=>/BUTTON$/.test(e.tagName)&&/enable/i.test(e.textContent)); if(b) b.click(); })()`);
-    await sleep(1000);
-    await tool.goto("chrome://discards");
-    await sleep(3000);
-    // A row's cells may hold their text in shadow trees, so a row is read and searched through them.
-    const clicked = await tool.eval(`(()=>{${walk} const within=e=>[e,...[...e.querySelectorAll("*"),...(e.shadowRoot?e.shadowRoot.querySelectorAll("*"):[])].flatMap(c=>c.shadowRoot?[c,...c.shadowRoot.querySelectorAll("*")]:[c])];
-      const row=all.find(e=>e.tagName==="TR"&&within(e).some(c=>c.textContent.includes("127.0.0.1:${PORT}")));
-      const link=row&&within(row).find(c=>c.children.length===0&&/Urgent Discard/.test(c.textContent)); if(link) link.click(); return !!link; })()`);
-    if (clicked) {
-      await sleep(3000);
-      const gone = await within(page.eval("1").catch(() => "gone"), 5000);
-      if (gone !== 1) return "the tab was really discarded by the browser";
-      why = "Urgent Discard left the tab as it was";
-    } else why = "the discards page had no row to discard";
-  } catch (e) { why = String(e.message).split("\n")[0]; }
-  page.send("Page.crash").catch(() => {});
-  return "a real discard could not be done (" + why + "), so the tab's process was crashed";
-}
-
 async function closedWindow() {
   const where = "closed window";
   const app = start(APP, ["--no-browser", "--port", String(PORT), "--stop-after", "10"]);
@@ -138,7 +111,7 @@ async function closedWindow() {
   try {
     if (!(await until(s => s, 60))) return fault(where, "the program did not start: " + app.text);
     await post("/api/new", { deck: "frodo", seed: 0 });
-    browser = await launch({ headed: true });
+    browser = await launch({ headed: true, canDiscard: true });
     const page = await browser.page(URL_, (kind, detail) => fault(where, kind + ": " + detail));
     await sleep(15000);
     if (!(await state())) return fault(where, "stopped with the window open");
@@ -146,12 +119,13 @@ async function closedWindow() {
     await sleep(15000);
     const s = await state();
     if (!s || !s.game || s.game.end) return fault(where, "a reload lost the game");
-    // 0.10.0: the browser unloads the hidden tab, as it does to save memory; the game must outlive the short limit.
-    const how = await unload(browser, page);
+    // 0.10.0: the browser discards the hidden tab, as it does to save memory; the game must outlive the short limit.
+    try { await browser.discard(URL_); }
+    catch (e) { return fault(where, "the tab could not be discarded: " + e.message.split("\n")[0]); }
     await sleep(25000);
     const after = await state();
-    if (!after || !after.game || after.game.end) return fault(where, "the game was lost when the tab was unloaded (" + how + ")");
-    note(where + ": " + how + "; 25 s later (limit 10 s) the program and its game were still there");
+    if (!after || !after.game || after.game.end) return fault(where, "the game was lost when the tab was discarded");
+    note(where + ": the tab was really discarded by the browser; 25 s later (limit 10 s) the program and its game were still there");
     // The player comes back, then closes the window as with its close button.
     const back = await browser.page(URL_, (kind, detail) => fault(where, kind + ": " + detail));
     await sleep(3000);

@@ -66,9 +66,9 @@ Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/h
   "enters tapped" fact) and ask 5 (no ability description; bushido absent from `Keywords`).
 - **O-27** Reload after New game fixed (0.8.0). PR 19 review F3 (slow menu test) and F5 (engine-error path) still carried.
 - **O-29** 7349 and 7433 ran past 1 hour on 0.3.66; not re-run.
-- **O-31** Fixed (0.10.0): the Klauth's Will stall is gone on 0.3.83 (seed 13079 ends by a win).
-- **O-32** Fixed (0.10.0): an unloaded or crashed tab holds the program up to 8 hours; closing the window still stops it
-  in minutes. A real browser discard is untried.
+- **O-31** Fixed (0.10.0): the Klauth's Will stall (seed 13079 ends).
+- **O-32** Fixed (0.10.0): a discarded tab keeps the game; `versions.mjs` really discards one.
+- **O-33** (0.10.0) bot-v1 can think long on a very large board (worst 58 s rigged, 16 s real decks). In Known problems.
 - **O-3, O-19, O-28:** settled or unchanged; text in the archive block "2026-12-25, from 97b5114".
 - **O-30** (0.7.0) Fixed: CI ends within 40 minutes (`ci.yml` parts; a new test lands in `rest` unless `PartOf`
   names it). Call `SeatFacts`, not `PlayerSeat.CardFacts`: the engine builds the whole view per call (engine ask).
