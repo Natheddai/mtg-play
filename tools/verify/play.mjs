@@ -1,7 +1,7 @@
 // The verify run: start the packaged app as a player would, play whole games by clicking its page, and try to break
 // it. Usage (see .claude/skills/verify/SKILL.md):
 //   node tools/verify/play.mjs --app out/ui/MtgPlay.Ui.exe [--games 1] [--seed 0] [--decks frodo,dain] [--headed]
-//                              [--only games|breaks|stops] [--out out/verify]
+//                              [--only games|breaks|stops|rest] [--out out/verify]
 // Exit 0: no fault. Exit 1: faults, listed in <out>/report.md with screenshots.
 import { spawn, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -499,15 +499,17 @@ async function portTaken() {
 if (!existsSync(APP)) { console.error("no program at " + APP); process.exit(2); }
 let server = null, browser = null;
 try {
-  await doubleClickStart();
-  await portTaken();
+  if (ONLY !== "games") {   // "games" is verify-windows' second job: the two starts run once, in its "rest" job
+    await doubleClickStart();
+    await portTaken();
+  }
   where = "start";
   server = start(["--no-browser", "--port", String(PORT)]);
   if (!(await up())) throw new Error("the program did not start: " + server.text);
   browser = await launch({ headed: flag("headed") });
   page = await browser.page(URL_, fault);
-  if (ONLY === "all" || ONLY === "stops") await stopCount(DECKS[0], SEED);
-  if (ONLY !== "breaks" && ONLY !== "stops") {
+  if (ONLY === "all" || ONLY === "stops" || ONLY === "rest") await stopCount(DECKS[0], SEED);
+  if (ONLY === "all" || ONLY === "games") {
     for (let g = 0; g < GAMES; g++) {
       const deck = DECKS[g % DECKS.length], seed = SEED + g, label = "game " + deck + " seed " + seed;
       where = label;

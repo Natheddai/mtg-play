@@ -17,13 +17,14 @@ with a space in its name, hides the runner's .NET, starts the program from Explo
 - A pull request that touches the page, the server, the runner, the engine, the decks or the script runs it by itself.
 - By hand: `gh api -X POST repos/Natheddai/mtg-play/actions/workflows/verify-windows.yml/dispatches -f ref=<branch> -f 'inputs[games]=4' -f 'inputs[seed]=0'`
 - A clean run uploads the build it tested as `mtg-play-windows`: that artifact is the one to hand out.
-- Results: the job log ends `RESULT <n> fault(s)`; the artifact `verify-windows` holds `report.md` and screenshots.
+- Results: two jobs side by side (`games`, and `rest`: everything else). Each job log ends `RESULT <n> fault(s)`, and
+  each has an artifact `verify-windows-<job>` with `report.md` and screenshots. A run is clean when both are.
   Where artifact downloads are blocked, the job log has the whole report.
 
 ## Here (quick, while fixing)
 ```bash
 dotnet publish src/MtgPlay.Ui -c Release -o out/local && cp -r decks out/local/decks
-node tools/verify/play.mjs --app out/local/MtgPlay.Ui.dll --games 4        # --only games | breaks, --seed N, --headed
+node tools/verify/play.mjs --app out/local/MtgPlay.Ui.dll --games 4        # --only games | rest | breaks, --seed N, --headed
 ```
 A full game takes about 4 minutes, the break tries about 8.
 

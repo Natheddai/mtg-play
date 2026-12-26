@@ -11,8 +11,13 @@ on:
 permissions:
   contents: read
 
+# Two jobs side by side, so the check ends within 40 minutes (O-30): the full games, and everything else play.mjs does.
 jobs:
-  verify:
+  play:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [games, rest]
     runs-on: windows-latest
     timeout-minutes: 120
     defaults:
@@ -62,17 +67,18 @@ jobs:
           DOTNET_ROOT: C:\nonexistent
         run: |
           app="$(cygpath -u "$RUNNER_TEMP")/My Games/MTG play/MtgPlay.Ui.exe"
-          node tools/verify/play.mjs --app "$(cygpath -m "$app")" --games "$GAMES" --seed "$SEED" --headed --out out/verify
+          node tools/verify/play.mjs --app "$(cygpath -m "$app")" --games "$GAMES" --seed "$SEED" --only ${{ matrix.part }} --headed --out out/verify
       - name: the report
         if: always()
         run: cat out/verify/report.md
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: verify-windows
+          name: verify-windows-${{ matrix.part }}
           path: out/verify/
-      # The build to hand out: the very files the run above was zipped from, and only when it found no fault.
+      # The build to hand out: the very files the games above were played from, and only when they found no fault.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: matrix.part == 'games'
         with:
           name: mtg-play-windows
           path: out/ui/
