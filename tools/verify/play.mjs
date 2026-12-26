@@ -111,6 +111,7 @@ const ENDED = /^(You won|.* won|A draw|Game stopped)$/;   // the end screen's he
 let slowestConcede = 0;
 const asked = new Map();   // prompt heading -> times met, for the report
 const met = head => asked.set(head, (asked.get(head) || 0) + 1);
+const PREPARED = /\(the copy .+ prepared\)/;   // the button that casts a prepared creature's copy
 
 async function step(rng, seen, stuck, passQuiet = false) {
   // The end screen is for playOn to read; its "New game" button is not a move (a game can end between two looks).
@@ -121,7 +122,9 @@ async function step(rng, seen, stuck, passQuiet = false) {
     const good = seen.menu.filter(b => !b.dim);
     const sneaky = good.find(b => /with sneak/.test(b.text));
     if (sneaky) met("(clicked) a sneak cast");
-    const b = sneaky ? sneaky : good.length && rng() < 0.9 ? pick(good) : pick(seen.menu);
+    const copy = good.find(b => PREPARED.test(b.text));
+    if (copy && !sneaky) met("(clicked) a prepared creature's copy");
+    const b = sneaky ? sneaky : copy ? copy : good.length && rng() < 0.9 ? pick(good) : pick(seen.menu);
     return click(nth("#menu button", b.i), "menu line " + b.text);
   }
   // The stop count: a priority the server calls quiet is passed without drawing, so both settings play the same game.
@@ -163,6 +166,11 @@ async function step(rng, seen, stuck, passQuiet = false) {
     // The new questions are rare: a sneak offer and Strionic Resonator are taken when they are there.
     const rare = good.find(o => seen.sneak ? /Leonardo/.test(o.what) : /Strionic Resonator/.test(o.what));
     if (rare && stuck < 4 && rng() < 0.9) { if (seen.sneak) met("(clicked) a sneak cast"); return touch(rare); }
+    // So are a prepared creature's copy, Summon: Yojimbo and the creature that gets prepared.
+    const copy = good.find(o => PREPARED.test(o.what));
+    if (copy && stuck < 4) { met("(clicked) a prepared creature's copy"); return touch(copy); }
+    const finished = good.find(o => /Summon: Yojimbo|Lorehold Archivist/.test(o.what));
+    if (finished && stuck < 4 && rng() < 0.9) return touch(finished);
     // Leonardo castable without sneak: pass, so the mana is still there when an attacker is unblocked.
     if (!seen.sneak && pass && stuck < 4 && good.some(o => /Leonardo/.test(o.what))) return press(pass);
     if (good.length && rng() < (stuck > 20 ? 0.2 : 0.85)) return touch(pick(good));
@@ -231,6 +239,7 @@ async function playOn(rng, label, { maxClicks = 6000, meddle = null, passQuiet =
       if (/^(Your move|You may respond)/.test(seen.ask) && !/passing for you/.test(seen.hint)) stops++;
       const head = seen.ask.replace(/\d+/g, "#").split(/ for | of /)[0].slice(0, 60);
       met(head);
+      if (/\bchapter (IV|I{1,3})\b/.test(seen.text)) met("(on the page) a Saga showing its chapter");
     }
     last = seen.request;
     if (!shot && clicks > 80) { shot = true; await page.screenshot(join(OUT, label.replace(/\W+/g, "-") + "-mid.png")); }

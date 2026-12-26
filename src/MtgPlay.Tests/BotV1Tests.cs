@@ -15,10 +15,10 @@ namespace MtgPlay.Tests;
 /// </summary>
 public static partial class Program
 {
-    /// <summary>SHA-256 of profiles/default.json as committed for default@1.6.0 (1.6.0: strionic_resonator copyTrigger, wyll_s_reversal never; 1.5.0: rows for the 0.8.0 decks; 1.4.1: Cori Mountain Monastery's ability "never", Winds of Abandon "removal"; 1.4.0: rows for Haven of the Spirit Dragon, Ossification, Return to Nature and Tyvar's Stand; 1.3.0: three protect, two removal rows) (test 22; 1.0.1 added the two Metzali rows,
+    /// <summary>SHA-256 of profiles/default.json as committed for default@1.7.0 (1.7.0: summon_yojimbo trigger "removal"; 1.6.0: strionic_resonator copyTrigger, wyll_s_reversal never; 1.5.0: rows for the 0.8.0 decks; 1.4.1: Cori Mountain Monastery's ability "never", Winds of Abandon "removal"; 1.4.0: rows for Haven of the Spirit Dragon, Ossification, Return to Nature and Tyvar's Stand; 1.3.0: three protect, two removal rows) (test 22; 1.0.1 added the two Metzali rows,
     /// decks cfe9a2f; 1.1.0 changed only the version, for bot v1.1's rules R1 and R2; 1.2.0 added rows for Cloudshift and
     /// Rile).</summary>
-    public const string DefaultProfileSha256 = "96652b7d6484e33c1e80a6c7df803299b78d2193989cc50dfd93806b780d8b2f";
+    public const string DefaultProfileSha256 = "b637d13d4f4b9b2e52319484acc8cd19f56783f7ddad42c4101679bbbfddd0d5";
     private const int BotGamesPerSeat = 6;
 
     private static void BotV1Tests()
@@ -49,7 +49,7 @@ public static partial class Program
         Test("bot-v1 equip loop guard: an Equipment whose chosen creature is not offered is equipped once that turn (game seed 10)", BotEquipOnce);
         Test("bot-v1 follow-up: a refused target tries the others (no-ward first), then cancels; not cancelable: none", BotFollowUp);
         Test("bot-v1 in-game: every scenario rule holds in seeded games, every game replays, 0 rejections (§9.1-9.20, P4, P5)", BotInGameRules);
-        Test("bot-v1 v1.1 in-game: practice seeds 2103, 2111, 2395, 2399 (Vrondiss seat): R1 and R2 met and held, every game replays from its log (P4, P5)", BotV11InGame);
+        Test("bot-v1 v1.1 in-game: practice seeds 2100, 2111, 2160, 2208 (Vrondiss seat): R1 and R2 met and held, every game replays from its log (P4, P5)", BotV11InGame);
         Test("bot-v1 §9.23 every request kind that occurs is answered, rejections 0 (P5)", BotEveryKind);
         Test("bot-v1 review (a): role coverage over the games: every offered ability has a role or is an equip; 0 target requests for default-role cards", BotCoverage);
         Test("bot-v1 §9.21 determinism: the same seeds give byte-identical records; bot v1 never reads its stream", BotDeterminism);
@@ -84,6 +84,7 @@ public static partial class Program
         public int Turn = 5;
         public int? Monarch;
         public List<CardView> Hand = new();
+        public List<CardView> Yard = new();
         public List<PermanentView> Field = new();
         public int[] Life = { 40, 40, 40, 40 };
         public List<CardView>[] Command = { new(), new(), new(), new() };
@@ -118,7 +119,7 @@ public static partial class Program
         public PlayerView View() => new(Seat, Turn, Active, Step, Seat,
             new GameStatusView(Turn, Active, Step, false, false, null, null!),
             new SelfView(Hand.ToImmutableArray(), new ManaPool(0, 0, 0, 0, 0, 0, ImmutableArray<ManaPile>.Empty), 60, 0, true),
-            Enumerable.Range(0, 4).Select(i => new SeatView(i, $"p{i}", Life[i], 7, 60, false, false, 0, ImmutableArray<CardView>.Empty,
+            Enumerable.Range(0, 4).Select(i => new SeatView(i, $"p{i}", Life[i], 7, 60, false, false, 0, i == Seat ? Yard.ToImmutableArray() : ImmutableArray<CardView>.Empty,
                 Command[i].ToImmutableArray(), ImmutableArray<CommanderDamageView>.Empty, ImmutableArray<CommanderCastView>.Empty)).ToImmutableArray(),
             Field.ToImmutableArray(), Stack.ToImmutableArray(), ImmutableArray<CardView>.Empty) { Monarch = Monarch };
     }
@@ -858,6 +859,7 @@ public static partial class Program
                         if (order.FirstOrDefault(opt.CanAttackPlayerIndices.Contains, -1) is int want && want >= 0 && x.DefenderPlayerIndex != want
                                 && x.DefenderPlayerIndex != v.Monarch)   // one hit takes the crown (§18)
                             Fail($"9.10: attacked {x.DefenderPlayerIndex}, the leader it can attack is {want}");
+                        if (opt.MustAttack is { IsDefaultOrEmpty: false }) continue;   // must attack (508.1d): forced, never judged
                         Count("9.11 attacker judged safe");
                         if (t.WorstGain.GetValueOrDefault(x.AttackerId) is not int wg || wg < -p.Aggression) Fail($"9.11: attacker {x.AttackerId} with worst gain {t.WorstGain.GetValueOrDefault(x.AttackerId)}");
                         if (t.KeptHome.Contains(x.AttackerId)) Fail("9.12: a creature kept home attacked");
@@ -1008,7 +1010,7 @@ public static partial class Program
         var o = new RunOptions { Agents = new[] { Random2Agent.AgentName, Random2Agent.AgentName, Random2Agent.AgentName, BotV1Agent.AgentName }, MaxTurnsPerSeat = 60 };
         var violations = new ConcurrentQueue<string>();
         var seen = new ConcurrentDictionary<string, int>();
-        ulong[] seeds = { 2103, 2111, 2395, 2399 };   // decks 1797c9d: R2 in each, R1 in 2395
+        ulong[] seeds = { 2100, 2111, 2160, 2208 };   // decks af253b9: R2 in 2100 and 2111, R1 in 2160 and 2208
         var results = new GameResult[seeds.Length];
         System.Threading.Tasks.Parallel.For(0, seeds.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(2, Environment.ProcessorCount) }, i =>
         {
@@ -1080,7 +1082,7 @@ public static partial class Program
     {
         var path = Path.Combine(Root, BotProfile.DefaultPath);
         var p = BotProfile.Load(path);
-        Assert(p.Id == "default@1.6.0", p.Id);
+        Assert(p.Id == "default@1.7.0", p.Id);
         Assert(p.Sha256 == DefaultProfileSha256, $"profiles/default.json sha256 {p.Sha256}, pinned {DefaultProfileSha256}");
         var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
         foreach (var key in p.Roles.Keys)

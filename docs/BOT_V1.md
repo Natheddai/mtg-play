@@ -499,9 +499,16 @@ card without a row in it is played by the general rules.
 - **Sneak** (702.190): cast when the returned attacker is small or has an ability on entering, never when it hits
   harder than the creature coming in; the attacker returned is the one with the least power whose player or
   planeswalker is worth hitting. A sneak card is held in the first main phase while an attack can carry it.
-- **The crown** (725): an attack that can reach the monarch prefers them, and a creature that keeps the monarch's
+- **The crown** (CR 726): an attack that can reach the monarch prefers them, and a creature that keeps the monarch's
   crown stays home.
 - **Strionic Resonator:** used only when a second copy of the waiting trigger helps the bot.
 - **New targets** (707.10c): all are kept unless a change moves harm off the bot's own things.
 - **Wyll's Reversal** is never cast: using it badly is worse than holding it.
 - **An Aura or an Equipment trigger with no role row** takes the bot's best creature (`boost`).
+
+## 19. 1.7.0 (play 0.10.0: engine 0.3.83)
+
+- **A prepared creature's copy** is cast like any other spell. A copy that takes a card from a graveyard (Restore
+  Relic) takes the one with the highest mana value.
+- **Summon: Yojimbo, chapter I** is removal: the biggest threat among the offered permanents.
+- **An attack tax** changes nothing in how attacks are chosen: an attack bot v1 would not make for free is not paid for.

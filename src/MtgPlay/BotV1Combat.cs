@@ -157,7 +157,7 @@ public sealed partial class BotV1Core
         {
             if (a.CanAttackPlayerIndices.IsDefaultOrEmpty || forcedIds.Contains(a.CreatureId)) continue;
             int usual = order.Where(d => a.CanAttackPlayerIndices.Contains(d)).Select(d => (int?)d).FirstOrDefault() ?? a.CanAttackPlayerIndices[0];
-            // The monarch first (one hit takes the crown, 724.2), the usual player when that attack is refused.
+            // The monarch first (one hit takes the crown, CR 726.2), the usual player when that attack is refused.
             var defenders = _view.Monarch is int m && m != usual && a.CanAttackPlayerIndices.Contains(m) ? new[] { m, usual } : new[] { usual };
             var me = Permanent(a.CreatureId);
             foreach (var def in defenders)
@@ -268,7 +268,7 @@ public sealed partial class BotV1Core
         KeepTheCrown(threat, attacks, cands, forced);
     }
 
-    /// <summary>The monarch draws a card each turn and loses the crown to one combat hit (724.2): up to two more
+    /// <summary>The monarch draws a card each turn and loses the crown to one combat hit (CR 726.2): up to two more
     /// attackers stay home, lowest value first, when that keeps the threat's attack from connecting.</summary>
     private void KeepTheCrown(int threat, ImmutableArray<AttackAssignment> attacks, List<(int Id, int Defender)> cands, HashSet<int> forced)
     {

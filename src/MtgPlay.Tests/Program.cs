@@ -126,6 +126,7 @@ public static partial class Program
         VerifyFixTests();
         RepinNewRequestTests();
         SixteenCardsTests();
+        FinishedDecksTests();
         CrownStackTests();
         OrderTests();
         QuietStopTests();
@@ -237,10 +238,10 @@ public static partial class Program
     {
         var expected = new Dictionary<string, (int standIns, string[] basics)>
         {
-            ["dain"] = (3, new[] { "plains", "mountain" }),      // colorIdentity W,R; decks 4dacf87: 76 of 79 supported
+            ["dain"] = (2, new[] { "plains", "mountain" }),      // colorIdentity W,R; the two "bands with other" lands
             ["frodo"] = (0, new[] { "plains" }),                 // 4dacf87: 76 of 76
-            ["slow_samurai"] = (1, new[] { "plains" }),           // 4dacf87: 72 of 73
-            ["vrondiss"] = (1, new[] { "mountain", "forest" }),  // colorIdentity R,G; 4dacf87: 76 of 77
+            ["slow_samurai"] = (0, new[] { "plains" }),
+            ["vrondiss"] = (0, new[] { "mountain", "forest" }),  // colorIdentity R,G
         };
         foreach (var (name, (count, basics)) in expected)
         {

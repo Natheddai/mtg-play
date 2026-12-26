@@ -34,6 +34,8 @@ public sealed record UiOptions
     public RequestCheck SkipCheck { get; init; } = RequestCheck.None;
     /// <summary>Stop the program this many seconds after the last window closed (<see cref="Presence"/>). 0 = never.</summary>
     public int StopAfterSeconds { get; init; }
+    /// <summary>The same, during a game, after a window went without a goodbye: a tab the browser unloaded.</summary>
+    public int StopLostAfterSeconds { get; init; } = 8 * 60 * 60;
 }
 
 /// <summary>The three request checks (ruling PLAY-2026-12-12-ui-slice2 §1, UI-1 review finding 1).</summary>
@@ -118,6 +120,7 @@ public sealed class UiServer : IAsyncDisposable
         app.MapGet("/api/missing", () => Json(Missing()));
         // Held open by each window for as long as it shows the page.
         app.MapGet("/api/presence", (HttpContext ctx) => Hold(ctx, app.Lifetime.ApplicationStopping));
+        app.MapPost("/api/goodbye", async (HttpRequest rq) => Json(Goodbye(await ReadBody(rq))));
         // UI-3: the Quit button. The answer goes out first, then the program stops.
         app.MapPost("/api/quit", (HttpContext ctx) =>
         {
@@ -139,7 +142,8 @@ public sealed class UiServer : IAsyncDisposable
         using var end = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, stopping);
         ctx.Response.ContentType = "text/event-stream";
         ctx.Response.Headers.CacheControl = "no-store";
-        _presence.Opened();
+        string window = ctx.Request.Query["window"].ToString();
+        _presence.Opened(window);
         try
         {
             await ctx.Response.WriteAsync("retry: 1000\n\n", end.Token);
@@ -151,7 +155,13 @@ public sealed class UiServer : IAsyncDisposable
             }
         }
         catch (Exception e) when (e is OperationCanceledException or IOException) { }
-        finally { _presence.Closed(); }
+        finally { _presence.Closed(window); }
+    }
+
+    private string Goodbye(JsonElement body)
+    {
+        if (body.TryGetProperty("window", out var w) && w.ValueKind == JsonValueKind.String) _presence.Goodbye(w.GetString()!);
+        return Ok();
     }
 
     private async Task StopWhenNoWindow(IHostApplicationLifetime lifetime)
@@ -160,10 +170,13 @@ public sealed class UiServer : IAsyncDisposable
         try
         {
             while (await second.WaitForNextTickAsync(lifetime.ApplicationStopping))
-                if (_presence.Tick(_o.StopAfterSeconds)) { lifetime.StopApplication(); return; }
+                if (_presence.Tick(_o.StopAfterSeconds, _o.StopLostAfterSeconds, InGame())) { lifetime.StopApplication(); return; }
         }
         catch (OperationCanceledException) { }
     }
+
+    // _game is read without the lock: the engine may be at work under it, and the timer must not wait.
+    private bool InGame() => _game is { } g && g.EndedBy == null && _problem == null;
 
     private int _port = -1;
 

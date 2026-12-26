@@ -1,7 +1,7 @@
 // A browser driven the way a person drives it: real mouse and key events at screen positions, over the DevTools
 // protocol. No packages (P7): Node's own fetch and WebSocket, and the Edge or Chrome already on the machine.
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -17,10 +17,21 @@ export function findBrowser() {
   return found;
 }
 
-export async function launch({ headed = false, width = 1280, height = 800 } = {}) {
+/** A two-file extension whose only use is chrome.tabs.discard: the unload a browser does to save memory. */
+function discarder(profile) {
+  const dir = join(profile, "discarder");
+  mkdirSync(dir);
+  writeFileSync(join(dir, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "verify discard", version: "1", permissions: ["tabs"], background: { service_worker: "worker.js" } }));
+  writeFileSync(join(dir, "worker.js"), "");
+  writeFileSync(join(dir, "page.html"), "<!doctype html><title>discard</title>");
+  return dir;
+}
+
+export async function launch({ headed = false, width = 1280, height = 800, canDiscard = false } = {}) {
   const profile = mkdtempSync(join(tmpdir(), "verify-"));
   const args = ["--remote-debugging-port=0", "--user-data-dir=" + profile, "--no-first-run", "--no-default-browser-check",
-    "--disable-features=msEdgeFirstRunExperience", "--window-size=" + width + "," + height, "about:blank"];
+    "--disable-features=msEdgeFirstRunExperience,DisableLoadExtensionCommandLineSwitch", "--window-size=" + width + "," + height, "about:blank"];
+  if (canDiscard) args.unshift("--load-extension=" + discarder(profile));
   if (!headed) args.unshift("--headless=new");
   if (process.platform === "linux") args.unshift("--no-sandbox");
   const proc = spawn(findBrowser(), args, { stdio: "ignore" });
@@ -44,6 +55,12 @@ export async function launch({ headed = false, width = 1280, height = 800 } = {}
     waiting.set(id, { ok, bad, method });
     ws.send(JSON.stringify({ id, method, params: params || {}, sessionId }));
   });
+  // The worker names the extension's address; the browser stops an idle worker after half a minute, so ask at once.
+  let extension = "";
+  for (let i = 0; canDiscard && i < 100 && !extension; i++) {
+    const w = (await send("Target.getTargets", { filter: [{}] })).targetInfos.find(t => t.type === "service_worker" && /^chrome-extension:.*\/worker\.js$/.test(t.url));
+    if (w) extension = w.url.slice(0, -"worker.js".length); else await sleep(100);
+  }
   return {
     async page(url, faults) {
       const { targetId } = await send("Target.createTarget", { url: "about:blank" });
@@ -54,6 +71,23 @@ export async function launch({ headed = false, width = 1280, height = 800 } = {}
       await p.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
       await p.goto(url);
       return p;
+    },
+    /** Really discards the tab showing `url` (launch with canDiscard). Throws when the browser will not. */
+    async discard(url) {
+      if (!extension) throw new Error("the discard extension did not load");
+      const { targetId } = await send("Target.createTarget", { url: extension + "page.html" });
+      const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+      await sleep(1000);
+      const r = await send("Runtime.evaluate", { returnByValue: true, awaitPromise: true, expression: `(async () => {
+        const tab = (await chrome.tabs.query({})).find(t => (t.url || "").startsWith(${JSON.stringify(url)}));
+        if (!tab) return "no tab shows " + ${JSON.stringify(url)};
+        await chrome.tabs.create({ url: "about:blank", active: true, windowId: tab.windowId });   // only a hidden tab can be discarded
+        await new Promise(ok => setTimeout(ok, 2000));
+        const gone = await chrome.tabs.discard(tab.id);
+        return gone && gone.discarded ? "" : "chrome.tabs.discard left the tab as it was";
+      })()` }, sessionId);
+      if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+      if (r.result.value) throw new Error(r.result.value);
     },
     async close() { try { await send("Browser.close"); } catch { /* already gone */ } proc.kill(); },
   };
@@ -79,7 +113,7 @@ class Page {
       this.faults("console error", p.args.map(a => a.value ?? a.description).join(" "));
     // The presence stream is open for as long as the page is; it is not something to wait for.
     else if (method === "Network.requestWillBeSent") {
-      if (!p.request.url.endsWith("/api/presence")) this.pending.add(p.requestId);
+      if (!p.request.url.includes("/api/presence")) this.pending.add(p.requestId);
       if (/\/api\/(answer|new)$/.test(p.request.url)) this.started.set(p.requestId, p.timestamp);
     } else if (method === "Network.loadingFinished" || method === "Network.loadingFailed") {
       this.pending.delete(p.requestId);
