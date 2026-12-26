@@ -123,6 +123,7 @@ async function reportBug() {
 const KNOWN_FAULTS = [
   "Crucible of the Spirit Dragon and Haven of the Spirit Dragon: a Dragon that only their mana can pay for is not offered until that mana is made. Use the land first, then cast.",
   "The game log may not say that a search found nothing: when there was no card you could take, or when another player searched.",
+  "If your browser unloads this tab for three minutes (to save memory), the program stops and the game is lost. Keep the tab open.",
 ];
 
 // The cards of the four decks that don't work yet, read by the program from the deck files.
@@ -148,6 +149,7 @@ async function showMissing() {
         el("p", {}, "Each of these plays as a basic land for now."),
         res.decks.map(d => el("section", {},
           el("h4", {}, (DECK_TITLES[d.deck] || d.deck) + ": " + d.cards.length + " of " + d.lines + " card names"),
+          d.cards.length ? null : el("p", {}, "All of its cards work."),
           el("ul", { class: "list" }, d.cards.map(c => el("li", {}, el("strong", {}, c.name + (c.count > 1 ? " ×" + c.count : "")),
             el("div", { class: "lognote" }, "Missing: " + c.why))))))),
       el("p", {}, el("button", { class: "btn", on: { click: () => over.remove() } }, "Close"))));
@@ -226,7 +228,7 @@ function offers() {
       // An ability of a card in your graveyard (PlayerApi 1.8.0) has no card on the board: it gets a button.
       if (onScreen(a.oid)) add(o.byOid, a.oid, a); else o.loose.push(a);
     }
-  } else if (p.mode === "select") {
+  } else if (picking(p)) {
     for (const opt of p.options) {
       if (opt.target) {
         if (opt.target.type === "Player") add(o.bySeat, opt.target.seat, opt);
@@ -255,7 +257,7 @@ function onCardClick(oid, ev) {
   const p = prompt_(); if (!p || busy) return;
   const list = OFF.byOid.get(oid); if (!list) return;
   if (p.kind === "PriorityActionRequest") return openActions(list, ev.currentTarget);
-  if (p.mode === "select") return toggle(list[0].i);
+  if (picking(p)) return toggle(list[0].i);
   if (p.mode === "sources") {
     // One option per permanent: a source that makes one thing toggles; one that makes several opens a small menu.
     const picked = list.find(x => sel.picks.includes(x.i));
@@ -290,7 +292,7 @@ function onCardClick(oid, ev) {
 function onSeatClick(seat) {
   const p = prompt_(); if (!p || busy) return;
   const list = OFF.bySeat.get(seat); if (!list) return;
-  if (p.mode === "select") return toggle(list[0].i);
+  if (picking(p)) return toggle(list[0].i);
   if (p.mode === "attack" && sel.armed !== null) {
     const k = p.options[sel.armed].players.indexOf(seat);
     sel.pairs.push([sel.armed, k]); sel.armed = null; render();
@@ -298,7 +300,7 @@ function onSeatClick(seat) {
 }
 function onStackClick(sid) {
   const p = prompt_(); if (!p || busy) return;
-  const list = OFF.bySid.get(sid); if (list && p.mode === "select") toggle(list[0].i);
+  const list = OFF.bySid.get(sid); if (list && picking(p)) toggle(list[0].i);
 }
 function toggleSource(i) {
   const p = prompt_();
@@ -315,9 +317,26 @@ function poolAfter(p) {
   const s = ["W", "U", "B", "R", "G", "C"].map(c => ("{" + c + "}").repeat(t[c])).join("");
   return s || "nothing";
 }
+// Picking things off the board: a selection, or new targets for given places ("retarget").
+const picking = p => p.mode === "select" || p.mode === "retarget";
+// A new target for one place: the armed one, else the first not yet changed. sel.pairs is (place, option).
+function retarget(p, i) {
+  const had = sel.pairs.findIndex(q => q[1] === i);
+  if (had >= 0) sel.pairs.splice(had, 1);
+  else {
+    const free = p.current.findIndex((_, k) => !sel.pairs.some(q => q[0] === k));
+    const place = sel.armed !== null ? sel.armed : Math.max(free, 0);
+    sel.pairs = sel.pairs.filter(q => q[0] !== place);
+    sel.pairs.push([place, i]);
+  }
+  sel.armed = null;
+  sel.picks = sel.pairs.map(q => q[1]);   // the highlighting reads the picks
+  render();
+}
 function toggle(i) {
-  const k = sel.picks.indexOf(i);
   const p = prompt_();
+  if (p.mode === "retarget") return retarget(p, i);
+  const k = sel.picks.indexOf(i);
   if (k >= 0) sel.picks.splice(k, 1);
   else { if (p.max === 1) sel.picks = []; sel.picks.push(i); }   // one to choose: a second click changes the choice
   // A choice of exactly one thing goes straight away.
@@ -332,6 +351,7 @@ function actionLabel(a) {
 }
 function actionName(a) {
   const n = nameOf(a.def);
+  if (a.sneak) return "Cast " + n + " with sneak (an unblocked attacker goes back to your hand)";
   // PlayerApi 1.3.0 (§7): the engine's sentence is the menu line; "(ability n)" only where two lines would read the same.
   if (a.sentence) {
     const p = prompt_();
@@ -498,7 +518,7 @@ function seatPanel(s) {
       "data-seat": s.seat, on: { click: e => { if (!e.target.closest(".card,.linkish")) onSeatClick(s.seat); } },
       "aria-label": deckOf(s.seat) },
     el("div", { class: "seathead" },
-      el("div", {}, el("h2", {}, deckOf(s.seat)), el("div", { class: "deckname" }, s.name + ", computer" + (out ? (s.hasLeft ? ", left the game" : ", lost") : ""))),
+      el("div", {}, el("h2", {}, deckOf(s.seat), v.monarch === s.seat ? el("span", { class: "monarch" }, "Monarch") : null), el("div", { class: "deckname" }, s.name + ", computer" + (out ? (s.hasLeft ? ", left the game" : ", lost") : ""))),
       el("div", { class: "life" + (s.life <= 10 ? " low" : "") }, s.life)),
     el("div", { class: "facts" },
       el("span", {}, "Hand ", el("b", {}, s.handSize)),
@@ -589,7 +609,7 @@ function cardClasses(oid, def, colors) {
   const p = prompt_();
   let c = "card " + colorClass(def, colors);
   if (list) {
-    const pickedHere = p && (p.mode === "select" || p.mode === "sources" ? list.some(x => sel.picks.includes(x.i))
+    const pickedHere = p && (picking(p) || p.mode === "sources" ? list.some(x => sel.picks.includes(x.i))
       : (p.mode === "attack" || p.mode === "block") ? list.some(x => x.i !== undefined && sel.pairs.some(q => q[0] === x.i)) : false);
     if (pickedHere) c += " picked";
     else {
@@ -664,7 +684,7 @@ function youRow(v) {
   return el("section", { class: "you" },
     el("div", { class: "stats" },
       el("div", { class: "life" + (me.life <= 10 ? " low" : "") }, me.life),
-      el("div", { class: "facts" }, el("span", {}, "You (" + deckOf(v.you.seat) + ")" + (me.hasLeft ? ", left the game" : me.hasLost ? ", lost" : "")), el("span", {}, "Library ", el("b", {}, v.you.librarySize)),
+      el("div", { class: "facts" }, el("span", {}, "You (" + deckOf(v.you.seat) + ")" + (me.hasLeft ? ", left the game" : me.hasLost ? ", lost" : ""), v.monarch === v.you.seat ? el("span", { class: "monarch" }, "Monarch") : null), el("span", {}, "Library ", el("b", {}, v.you.librarySize)),
         v.you.libraryTop ? el("span", {}, "Top of your library: ", v.you.libraryTop.map(c => el("button", { class: "linkish cardref", on: { click: () => showCard(c.def) } }, nameOf(c.def)))) : null),
       el("div", { class: "pool", "aria-label": "mana pool" }, ["W", "U", "B", "R", "G", "C"].map(k => el("span", { class: "pip " + k + (pool[k] ? "" : " zero") }, pool[k]))),
       (pool.piles || []).length ? el("div", { class: "facts piles", "aria-label": "tagged mana" }, pool.piles.map(pileText).map(t => el("span", {}, t))) : null,
@@ -717,7 +737,20 @@ function promptBar(p) {
     case "AbilityTargetsRequest":
     case "ChooseCopyTargetsRequest": {
       const what = p.def ? nameOf(p.def) : p.source ? objName(p.source.oid) : "it";
-      ask = p.kind === "ChooseCopyTargetsRequest" ? "Choose new targets for the copy of " + what : "Choose targets for " + what;
+      const copy = p.original ? what + " itself (not a copy)" : "the copy of " + what;
+      if (p.mode === "retarget") {   // PlayerApi 1.33.0: the present targets, each changed or kept
+        ask = "New targets for " + copy;
+        const now = p.current.map((t, k) => {
+          const q = sel.pairs.find(x => x[0] === k);
+          return targetText(t) + (q ? " → " + optionText(p, p.options[q[1]]) : "");
+        });
+        hint = "Targets now: " + now.join(", ") + ". Click a highlighted card or player to change " + (now.length > 1 ? "one, or keep them all." : "it, or keep it.");
+        const places = p.current.length > 1 ? p.current.map((t, k) => btn("Change target " + (k + 1) + ": " + targetText(t),
+          () => { sel.armed = k; render(); }, sel.armed === k ? "picked" : "")) : [];
+        btns = [btn(sel.pairs.length ? "Confirm targets" : "Keep them all", () => answer([], sel.pairs), "primary")].concat(places, listButtons(p));
+        break;
+      }
+      ask = p.kind === "ChooseCopyTargetsRequest" ? "Choose new targets for " + copy : "Choose targets for " + what;
       if (p.sentence) ask = plain(p.sentence);   // §8 (1.3.0): the engine's sentence heads the prompt
       hint = (p.description && !p.sentence ? plain(p.description) + " " : "") + "Click the highlighted cards or players." + (p.kind === "ChooseCopyTargetsRequest" ? " Choose none to keep the old targets." : "");
       if (sel.picks.length) hint = "Picked: " + sel.picks.map(i => optionText(p, p.options[i])).join(", ") + ". Press “Confirm targets” to go on, or click a pick again to take it back.";
@@ -738,7 +771,7 @@ function promptBar(p) {
       break;
     }
     case "AbilityCostChoiceRequest":
-      ask = ({ sacrifice: "Choose what to sacrifice for ", discard: "Choose what to discard for ", tap: "Choose what to tap for ", exile: "Choose what to exile for " }[String(p.costKind).toLowerCase()]
+      ask = ({ sacrifice: "Choose what to sacrifice for ", discard: "Choose what to discard for ", tap: "Choose what to tap for ", exile: "Choose what to exile for ", return: "Return which attacker to its owner’s hand? Paying for " }[String(p.costKind).toLowerCase()]
         || "Choose how to pay the cost of ") + objName(p.source.oid);
       btns = p.options.map(o => btn(o.cards.map(c => c.def ? nameOf(c.def) : objName(c.oid)).join(", ") || "Nothing", () => answer([o.i]))); break;
     case "AbilityManaPaymentRequest":
