@@ -124,6 +124,7 @@ const KNOWN_FAULTS = [
   "Crucible of the Spirit Dragon and Haven of the Spirit Dragon: a Dragon that only their mana can pay for is not offered until that mana is made. Use the land first, then cast.",
   "The game log may not say that a search found nothing: when there was no card you could take, or when another player searched.",
   "If your browser unloads this tab for three minutes (to save memory), the program stops and the game is lost. Keep the tab open.",
+  "When you or a computer player casts Klauth's Will with a lot of mana (seen with about 13 lands and over 10 Treasures), the program can freeze while it works out how big X can be. The game is then lost.",
 ];
 
 // The cards of the four decks that don't work yet, read by the program from the deck files.
