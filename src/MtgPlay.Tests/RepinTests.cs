@@ -263,7 +263,7 @@ public static partial class Program
             Eq(doc.RootElement.GetProperty("p").GetProperty("sentence").GetString(), s, "sentence");
         using (var doc = JsonDocument.Parse(PromptJson(r with { Sentence = null }, v)))
             Assert(!doc.RootElement.GetProperty("p").TryGetProperty("sentence", out _), "read back: no sentence, the description stays");
-        Assert(AppJs().Contains("if (p.sentence) ask = p.sentence;"), "app.js: the sentence heads the target prompt");
+        Assert(AppJs().Contains("if (p.sentence) ask = plain(p.sentence);"), "app.js: the sentence heads the target prompt");
     }
 
     private static void CardTextOnce()
