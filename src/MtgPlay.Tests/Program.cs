@@ -21,12 +21,13 @@ public static partial class Program
     /// in exactly one part and a new test is in "rest", so none can be missed. `--slice k/n` cuts the "coverage" part's
     /// 100 games into n jobs. `--list` prints the names the other options select, without running them.</summary>
     private static string? _part;
-    private static readonly string[] Parts = { "rest", "bot", "menus", "coverage" };
+    private static readonly string[] Parts = { "rest", "games", "bot", "menus", "coverage" };
     private static int _slice, _slices = 1;
     private static bool _list;
 
     private static string PartOf(string name) =>
         name.StartsWith("ui: every request kind", StringComparison.Ordinal) ? "coverage"
+        : name.StartsWith("0.10.0 real games", StringComparison.Ordinal) ? "games"   // the slowest test, on its own job
         : name.StartsWith("§2.7 menus, live", StringComparison.Ordinal) ? "menus"
         : name.StartsWith("bot-v1", StringComparison.Ordinal) || name.StartsWith("finish line:", StringComparison.Ordinal) ? "bot"
         : "rest";   // HundredGames, the record schema and the goldens stay together: the later two read its records
