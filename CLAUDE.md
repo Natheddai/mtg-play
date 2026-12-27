@@ -1,14 +1,17 @@
-# MTG play — Start
+# MTG play (Start)
 
-C# / .NET headless game runner, bots, and a local browser interface for a human seat, that play Commander on a separate rules engine (`MtgEngine.dll`, a binary the reviewer relays to you; never source). This doc is **Start**: read every session, first, before anything else. It carries no state — no version numbers, no commit hashes, no open items — enforced by the `docs-lint` CI job (slice 1 builds it). If a line here would be wrong after the next slice, it belongs in `HANDOFF.md` (State). The full text of every hard rule below, with its tests, lives in `docs/INVARIANTS.md`.
+C# / .NET headless game runner, bots, and a local browser page for a human seat, playing Commander on a rules engine that
+arrives as a binary (`MtgEngine.dll`). No versions, commits or open items here (`docs-lint`): those are in `HANDOFF.md`.
 
-## Session start (and again after any resume)
-1. `add_repo` `Natheddai/mtg-play` (push) and `Natheddai/mtg-reviewer` (read) if not attached. Refused → tell the user which repo, and to check the Claude GitHub App row in claude.ai's GitHub settings. Never work around it.
-2. On your working branch run `tools/session-check.sh`. It checks State freshness, the push dry-run and CI, and prints one line. Put that line first in your first reply. Read further only if it fails: it names what failed. CI runs on pull requests and on pushes to `main`, not on branch pushes; "not run yet" is a valid result, a bare "ok" is not.
-3. Read `HANDOFF.md` (**State**: current version, ruling, open items `O-n`).
+## Session start (and after a resume)
+1. `add_repo` `Natheddai/mtg-play` (push) and `Natheddai/mtg-reviewer` (read). Refused → tell the user which repo, and
+   to check the Claude GitHub App row in claude.ai's GitHub settings. Never work around it.
+2. `tools/session-check.sh`; its one line opens your first reply. Read further only if it fails. CI runs on pull
+   requests and `main` pushes only, so "not run yet" is a valid result, a bare "ok" is not.
+3. Read `HANDOFF.md` and your ruling (`mtg-reviewer` `rulings/play/` on `main`).
 
 ## Hard rules
-Each line is the exact heading of its entry in `docs/INVARIANTS.md` (full text and the tests that pin it live there).
+Each line is the exact heading of its entry in `docs/INVARIANTS.md` (full text and tests are there).
 - P1 — The engine is a binary, never source.
 - P2 — An agent sees only what the engine gives its seat.
 - P3 — A game is reproducible from its inputs, on every operating system.
@@ -17,23 +20,34 @@ Each line is the exact heading of its entry in `docs/INVARIANTS.md` (full text a
 - P6 — Records are data: byte-stable, versioned, and free of timings.
 - P7 — No packages and no network without a ruling.
 
-## Commands
+## Hard limits
+- One slice per change set, then stop for external review: branch from `origin/main`, pull request against `main`.
+  Never push to `main`, merge your own pull request, force-push or rewrite pushed history.
+- Never edit `engine/` or `decks/` by hand. Never read the engine or compiler repos. Never write to `mtg-reviewer`.
+- **Written walkthrough, then wait for go-ahead,** before code for anything a ruling marks as design.
+- Engine and decks come only from `mtg-reviewer` `relay/`, when a ruling names a folder: copy byte-for-byte into
+  `engine/<version>/` or `decks/` with its `SHA256SUMS` and `SOURCE.txt`, and check the sums in a test. An engine gap
+  or bug goes in your report; the reviewer relays it.
+- A change to an agent's behaviour bumps its version, which goes into every record it plays.
+- The ruling names the builder model (Opus only for engine work: replacement, layers, copy, pause/resume, decision
+  types, DSL schema); say if yours differs.
+- Skills: only `superpowers:systematic-debugging` and `superpowers:verification-before-completion`, when they apply.
+
+## Working
 ```bash
 dotnet run --project src/MtgPlay.Tests -c Release -- --only "<text>"   # tests whose name contains the text
 dotnet run --project src/MtgPlay.Cli -c Release -- run --games 20 --seed 0 --out out/records.jsonl   # short random run
 dotnet run --project src/MtgPlay.Ui -c Release            # the human seat: serves a page on 127.0.0.1 only
-python3 tools/docs-lint.py                              # run it yourself before pushing a Start or Reference edit
+python3 tools/docs-lint.py                              # before pushing a change to this file or INVARIANTS
 ```
-Run the tests for what you changed and a short random run; CI is the full gate. Show only `tail -n 5` plus `grep -E "FAIL|SKIP|RESULT"` of any build or test run. Never paste a full log.
-
-## In every slice
-- **One slice per change set, then stop for external review.** Work on a branch from `origin/main`, push it, open a pull request against `main`. Never push to `main`, never merge your own pull request, never force-push or rewrite pushed history.
-- **Written walkthrough before code** for anything a ruling marks as design. Write it, stop, wait for go-ahead.
-- **Model:** every ruling names its builder model at the top. Opus only for engine work on replacement, layers, copy, pause/resume, decision types or the DSL schema; Sonnet for everything else. If your session runs on another model than the ruling names, say so in your first reply.
-- Never edit `engine/` or `decks/`. Never read or edit the engine or compiler repos. Never write to `mtg-reviewer`.
-- Run the code before claiming it works. Report bugs found in your own work; don't fold them in silently.
+- Run what you changed and the short random run; CI is the full gate. Show only the last lines and `FAIL|SKIP|RESULT`.
+- Commit messages: `play <version>: <change>`, the version from `HANDOFF.md`.
+- The last commit adds `reports/<date>-<head>.md` (opens with `git log -3 --oneline` and `git status --short`; result,
+  ruling link at its commit, deviations, findings, skips; evidence lines are never cut) and replaces `HANDOFF.md`. Then
+  tell the user: `PR <link>, CI green on Windows and Linux at <SHA>, report in reports/`. Ask the user only Magic or
+  direction questions. Review fixes go on the same branch; the review thread merges.
+- `HANDOFF.md` keeps its headings' byte budgets (CI `tools/state-budget/`); overflow moves whole to
+  `docs/archive/handoff-archive.md`, never deleted.
 
 ## Read when needed
-- `docs/WORKFLOW.md` — **read before your first commit**: pull request, report, `HANDOFF.md`, rulings, re-pins, versions, skills.
-- `docs/INVARIANTS.md` — full text of P1–P7 and their tests.
-- `rulings/`, `reports/`, `docs/archive/` — history; read only the one something names.
+`docs/INVARIANTS.md` (rule text and tests). Not `rulings/`, `reports/`, `docs/archive/` unless something names a part.

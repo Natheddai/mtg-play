@@ -1,82 +1,35 @@
-<!-- budget total=10000 preamble=400 -->
+<!-- budget total=5000 preamble=300 -->
 # HANDOFF (State)
 
-Replaced each slice. Read second, after `CLAUDE.md`. Older text: `docs/archive/handoff-archive.md` (history; read a block only when a line here points at it).
+Replaced each slice. Full text of older items: `docs/archive/handoff-archive.md`, block "2026-12-27 trim".
 
-## State <!-- budget 2000 -->
-- **Version:** play 0.10.0 (milestone 3's last slice).
-- **Current ruling:** `rulings/play/PLAY-2026-12-26-finish-303.md`.
-- **Windows build:** artifact `mtg-play-<version>-windows`, uploaded only when all three `verify-windows` jobs pass
-  (`.claude/skills/verify`); the app's heap stops at 4 GB.
-- **Engine pin:** 0.3.83 (`engine/0.3.83/PLAYER_API.md`).
-  **Decks pin:** compiler `af253b9`, 303 of 305 deck lines (Cathedral of Serra, Mountain Stronghold are basic lands).
-  `tests/fixtures/decks-0.6.0/` feeds one test.
-- **Agents:** random-1 and random-2 1.7.0, human (version = play version), **bot-v1 1.7.0** with `default@1.7.0`
-  (`docs/BOT_V1.md` §19); the page plays against bot-v1.
-- **Seeds:** practice 2000-2999 (free); 14000-14999 judged on 0.10.0's PR (also the CI default: name a fresh range
-  next time); 13000-13999, 12000-12999, 11000-11999, 10000-10999, 9000-9999, 8000-8999, 7000-7999, 6000-6999,
-  5000-5999 and 0-999 used. CI runs the finish line only on `workflow_dispatch` or a PR's `opened`.
-- **User decision (2026-12-05):** bot v1 mulligan keeps 7 with 2-6 lands and a spell while the decks are stand-in heavy.
-- **Record schema:** play-record/2, summary play-summary/4, join play-join/1 (`docs/RECORD.md`); goldens in `tests/golden/`.
-- **Last evidence:** the 0.10.0 report in `reports/`.
-- Interface, way of working, caps, workflows and toolchain notes: archive block "2026-12-17, from 5860fb9".
+## State <!-- budget 1100 -->
+- **Version:** play 0.10.0 (milestone 3 done).
+- **Pins:** engine 0.3.83 (`engine/0.3.83/PLAYER_API.md`); decks compiler `af253b9`, 303 of 305 lines (two banding
+  lands are basics).
+- **Agents:** random-1 and random-2 1.7.0; bot-v1 1.7.0, `default@1.7.0` (`docs/BOT_V1.md` §19), is what the page plays.
+  Mulligan keeps 7 with 2-6 lands and a spell while decks have many stand-ins (user, 2026-12-05).
+- **Seeds:** 2000-2999 practice; 0-999 and 5000-14999 used by judging; name a fresh range (15000 on) next time.
+- **Records:** play-record/2, play-summary/4, play-join/1 (`docs/RECORD.md`); goldens in `tests/golden/`.
+- **Windows build:** artifact `mtg-play-<version>-windows`, only when all `verify-windows` jobs pass
+  (`.claude/skills/verify`).
 
-## Open items <!-- budget 5500 -->
-- **O-14** (playtest 2026-12-10) The saved record line holds no decisions. A bug report (0.4.0) does (the human's
-  answers, which replay the game); a game without a report still can't be replayed.
-- **O-21** (0.8.0) An answered search that finds nothing is logged. A search with no card to take, or another player's, is
-  not: the engine gives no search event (O-12a, engine ask).
-- **O-1** Baselines (0.1.12, engine 0.3.40, decks 87975a7, 100 games, seed 0): random-1 ×4 96% won at 60 per player;
-  random-2 ×4 99%; random-2 vs three random-1, rotated, **all seats 88.25%**. bot-v1 0.9.0 (combat stand-in) seat 0 vs
-  three random-2: 41 of 100. **bot-v1 1.0.0 finish line** (0.2.1, engine 0.3.41, decks cfe9a2f, 1,000 games, rotated,
-  60 per player): 698 of 1000 = 69.8% (66.9-72.6%); vrondiss 46.0%. **bot-v1 1.1.0** (0.2.2), same setup: old seeds
-  0-999 774 (77.4%), practice 2000-2999 764 (76.4%, 1.0.0: 707), **judging 5000-5999 784 (78.4%, 75.7-80.8%): bar
-  met**; vrondiss 153 of 250 judged. No capped games.
-- **O-20** (UI-2) The log can't show who caused a change, the order inside one engine step, hidden reasons, prevented
-  damage, tapping, or an exiled card's owner (engine: exile `CardView` has no owner). Waits on O-12a and that owner
-  field. Log kinds not reached by the pinned decks: exiled from the battlefield, battlefield to command zone, exile
-  added/left, put into a hand other than by drawing, poison, left the game.
-- **O-6** The menace retry keys on the engine's message text; the engine has no structured rejection reason.
-- **O-8** The engine's mana-ability flag (PlayerApi 1.5.0) now drives the page's auto-pass and bot-v1's role table.
-  random-2 still takes an `ActivateAbility` only when it needs a plan, so it skips free non-mana activations (fetch
-  lands, Commander's Sphere's sacrifice): the next random-2 minor, when ruled.
-- **O-9** `TargetsRequired` (PlayerApi 1.5.0) is used by bot-v1's removal ward guard. random-1's ward guard still leaves
-  out every cast while ward is out; ChooseCopyTargets counts the copied spell's targets on the stack. Ruled (slice 3
-  review): random-1 stays 1.0.1 until a deck with ward or a target count arrives (the count has now arrived).
-- **O-12** Interface engine asks (from UI-1): (a) what the other players did between your decisions (seat-filtered
-  events, `PLAYER_API.md` §3); (c) a target count on target requests (O-9; the page lets you pick 1..all and the
-  engine judges); (e) per-id sentences for ordering arrived in PlayerApi 1.24.0 and are shown. (b) card ids in searches and (d)
-  ability sentences arrived in PlayerApi 1.3.0 and are used from 0.1.11.
-- **O-13** UI-1 has no "start over" while a game runs (restart the program, or concede first). Kinds never met in 100
-  random-2 games but given a form anyway: AbilityCostChoice, ChooseCopyTargets, ReplacementOrder, EntryChoiceRequest.
-  §2 forms the pinned decks never reach (tested on constructed requests): entry choices, mana combinations, ByRule or
-  HybridAs allocations, hybrid costs, tagged piles, chosen type or colour, back face up.
-- **O-22** (0.1.12) Cancelable prompts the pinned decks never reach with the page's bold seat (Back tested on
-  constructed requests only): a cast's `TargetSelectionRequest`, `AbilityCostChoiceRequest`,
-  `AbilityManaPaymentRequest`. Reached and tested live: `ManaPaymentRequest`, `ManaSourcesRequest`,
-  `AbilityTargetsRequest`. Engine O-50: a spell that a target could make cheaper may show dimmed although some target
-  pays; pressing it still starts the cast. In Known problems (no pinned deck card shows it).
-- **O-23** (0.2.0) Engine, seed 10 of the bot run: with all lands tapped, Tarrian's Soulcleaver's equip was offered as
-  payable again and again, and Dáin (the commander, untapped) was never among its targets. bot-v1 equips each
-  Equipment once a turn now; the engine side is for the user to relay.
-- **O-25** (0.2.1) Decks cfe9a2f add Path of Mettle // Metzali's back-face abilities; with no description of what an
-  activated ability does (O-10's ask 5, `docs/BOT_V1.md` §8), profile `default@1.0.1` sets both to never. Vrondiss's
-  low win rate was combat, not roles (`docs/BOT_V1.md` §12, bot v1.1): still the weakest seat (58.8% on practice).
-- **O-26** (0.2.1) BOT_V1 asks still open from O-10 (closed): 3b's other-seat attack previews are not used; ask 4 (no
-  "enters tapped" fact) and ask 5 (no ability description; bushido absent from `Keywords`).
-- **O-27** Reload after New game fixed (0.8.0). PR 19 review F3 (slow menu test) and F5 (engine-error path) still carried.
-- **O-29** 7349 and 7433 ran past 1 hour on 0.3.66; not re-run.
-- **O-31** Fixed (0.10.0): the Klauth's Will stall (seed 13079 ends).
-- **O-32** Fixed (0.10.0): a discarded tab keeps the game; `versions.mjs` really discards one.
-- **O-33** (0.10.0) bot-v1 can think long on a very large board (worst 58 s rigged, 16 s real decks). In Known problems.
-- **O-3, O-19, O-28:** settled or unchanged; text in the archive block "2026-12-25, from 97b5114".
-- **O-30** (0.7.0) Fixed: CI ends within 40 minutes (`ci.yml` parts; a new test lands in `rest` unless `PartOf`
-  names it). Call `SeatFacts`, not `PlayerSeat.CardFacts`: the engine builds the whole view per call (engine ask).
-- **O-11** Decks cfe9a2f play 68-78 lands of 99 (stand-ins included; 87975a7: 85-90). Mulligan dial `keep7MaxLands` 6
-  stays until the user rules on it.
-
-## Next <!-- budget 1200 -->
-- Fix what the user finds in the test build (bug-report files).
-- Milestone 3's two banding lands are the only deck lines left.
-- Engine asks: search events (O-21); graveyard order (CR 404.3).
-- Untried by any machine: SmartScreen, unzip by Explorer, a PC without Edge, the look on the user's screen.
+## Open items <!-- budget 2900 -->
+- Fix what the user finds in the test build (bug-report files) first.
+- **O-14** A saved game without a bug report can't be replayed (record holds no decisions).
+- **O-12** Engine asks: (a) what other players did between your decisions, (c) a target count on target requests.
+- **O-20** Log gaps (who caused a change, hidden reasons, exile owner) wait on engine asks.
+- **O-21** A search with nothing to take, or another player's, isn't logged (engine: no search event).
+- **O-6** Menace retry keys on the engine's message text (no structured reason).
+- **O-8** random-2 skips free non-mana activations (fetch lands): next random-2 minor, when ruled.
+- **O-9** random-1's ward guard drops every cast while ward is out; change when ruled.
+- **O-13** No "start over" mid-game; some request forms are tested only on constructed requests.
+- **O-22** Some cancelable prompts untested live; a spell may show dimmed though a target makes it payable.
+- **O-23** Engine: Soulcleaver equip offered forever (seed 10, commander never a target); to relay.
+- **O-25** Activated abilities have no description, so bot-v1 roles for them are set to never (`docs/BOT_V1.md` §8, §12).
+- **O-26** bot-v1 asks open: other-seat attack previews unused; no "enters tapped" fact, no ability description.
+- **O-27** PR 19 review F3 (slow menu test) and F5 (engine-error path) carried.
+- **O-29** Seeds 7349 and 7433 ran past 1 hour on engine 0.3.66; not re-run.
+- **O-33** bot-v1 can think long on a huge board (58 s rigged, 16 s real); in Known problems.
+- **O-11** Decks play many lands; mulligan dial `keep7MaxLands` 6 stays until the user rules.
+- Engine ask: graveyard order (CR 404.3). Untried by machine: SmartScreen, Explorer unzip, a PC without Edge.
