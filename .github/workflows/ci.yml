@@ -32,13 +32,13 @@ jobs:
           python3 tools/state-budget/state_budget.py --file HANDOFF.md --archive docs/archive/handoff-archive.md --ids 'O-[0-9]+[a-z]?' --base "$base"
 
   # The suite in side-by-side jobs, so the whole run ends within 40 minutes (O-30). "rest" is every test no other part
-  # names (and the 100-game run); "coverage-k" runs every 8th of the 100-game page-form test's games, from seed k.
+  # names; "games" is the slowest test and the 100-game run; "coverage-k" runs every 8th of the 100-game page-form test's games, from seed k.
   build-test-run:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        part: [rest, bot, menus, coverage-0, coverage-1, coverage-2, coverage-3, coverage-4, coverage-5, coverage-6, coverage-7]
+        part: [rest, games, bot, menus, coverage-0, coverage-1, coverage-2, coverage-3, coverage-4, coverage-5, coverage-6, coverage-7]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -61,7 +61,7 @@ jobs:
           dotnet run --project src/MtgPlay.Tests -c Release --no-build -- $args > suite.log 2>&1 || { cat suite.log; exit 1; }
           grep -E "FAIL|SKIP|TIME|RESULT" suite.log
       - name: run 100 games
-        if: always() && matrix.part == 'rest'
+        if: always() && matrix.part == 'games'
         run: |
           dotnet run --project src/MtgPlay.Cli -c Release --no-build -- run --games 100 --seed 0 --parallel 2 --agents bot-v1,random-2,random-2,random-2 --out out/records.jsonl --summary out/summary.json
           echo "records.jsonl sha256 ($RUNNER_OS): $(sha256sum out/records.jsonl | cut -d' ' -f1)"
@@ -70,12 +70,17 @@ jobs:
         with:
           name: run-${{ runner.os }}
           path: |
-            out/records.jsonl
-            out/summary.json
             out/golden-got.jsonl
             out/golden2-got.jsonl
             out/human-scripted.jsonl
             out/treasure-page.jsonl
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.part == 'games'
+        with:
+          name: run100-${{ runner.os }}
+          path: |
+            out/records.jsonl
+            out/summary.json
 
   cross-os:
     needs: build-test-run
@@ -86,8 +91,8 @@ jobs:
           path: runs
       - name: records.jsonl byte-identical on Windows and Linux (P3)
         run: |
-          sha256sum runs/run-Linux/records.jsonl runs/run-Windows/records.jsonl
-          cmp runs/run-Linux/records.jsonl runs/run-Windows/records.jsonl
+          sha256sum runs/run100-Linux/records.jsonl runs/run100-Windows/records.jsonl
+          cmp runs/run100-Linux/records.jsonl runs/run100-Windows/records.jsonl
           echo "identical"
       - name: human-scripted.jsonl byte-identical on Windows and Linux (P3, the page's scripted games)
         run: |
