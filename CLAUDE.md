@@ -31,6 +31,7 @@ Each line is the exact heading of its entry in `docs/INVARIANTS.md` (full text a
 - A change to an agent's behaviour bumps its version, which goes into every record it plays.
 - The ruling names the builder model (Opus only for engine work: replacement, layers, copy, pause/resume, decision
   types, DSL schema); say if yours differs.
+- The repo is public: no personal details.
 - Skills: only `superpowers:systematic-debugging` and `superpowers:verification-before-completion`, when they apply.
 
 ## Working
