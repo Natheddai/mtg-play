@@ -1,0 +1,178 @@
+// The screen check: a made-up four-player turn-40 board in the packaged page, at 1920x1080, with and without Large
+// text. Fails when cards overlap other than tucked, when one of your cards or the question is off screen, when a card
+// name is under 12px (16px Large), when text is under 4.5:1, or when a too-full opponent area does not scroll itself.
+//   node tools/verify/screen.mjs --app out/ui/MtgPlay.Ui.exe [--out out/verify] [--headed]
+import { spawn } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { launch, sleep } from "./browser.mjs";
+
+const arg = (name, fallback) => { const i = process.argv.indexOf("--" + name); return i < 0 ? fallback : process.argv[i + 1]; };
+const APP = resolve(arg("app", "out/ui/MtgPlay.Ui.exe")), OUT = resolve(arg("out", "out/verify"));
+const PORT = Number(arg("port", "5198")), URL_ = "http://127.0.0.1:" + PORT;
+mkdirSync(OUT, { recursive: true });
+const faults = [];
+const fault = (kind, detail) => { faults.push(kind + ": " + detail); console.log("FAULT " + kind + ": " + detail); };
+
+// Runs in the page: replaces the table of the game that is open with the made-up one.
+function madeUp() {
+  const v = S.view;
+  const kinds = [
+    // name, types, subtypes, colours, cost, keywords
+    ["Ancient Cinderwing Matriarch of the Deep", ["Creature"], ["Dragon"], ["Red"], "{4}{R}{R}", ["flying", "trample"]],
+    ["Grove Warden", ["Creature"], ["Elf"], ["Green"], "{G}", ["vigilance"]],
+    ["Tidecaller Adept", ["Creature"], ["Wizard"], ["Blue"], "{2}{U}", []],
+    ["Twin Oath Paladin", ["Creature"], ["Knight"], ["White", "Black"], "{W}{B}", ["lifelink"]],
+    ["Myriad Sky Sovereign", ["Creature"], ["Spirit"], ["White", "Blue", "Black"], "{1}{W}{U}{B}", ["flying"]],
+    ["Night Stalker", ["Creature"], ["Vampire"], ["Black"], "{1}{B}", ["menace"]],
+    ["Clockwork Servitor", ["Artifact", "Creature"], ["Construct"], [], "{3}", []],
+    ["Signet of the Long Road", ["Artifact"], [], [], "{2}", []],
+    ["Blade of Many Winters", ["Artifact"], ["Equipment"], [], "{2}", []],
+    ["Chains of Quiet Custody", ["Enchantment"], ["Aura"], ["White"], "{1}{W}", []],
+    ["Banner of the Verdant Host", ["Enchantment"], [], ["Green"], "{2}{G}", []],
+    ["Windswept Ridge of the Elder Kings", ["Land"], ["Mountain"], [], null, []],
+    ["Verdant Hollow", ["Land"], [], [], null, []],
+  ];
+  kinds.forEach((k, i) => v.cards["x" + i] = { name: k[0], types: k[1], subtypes: k[2], colors: k[3], cost: k[4], keywords: k[5],
+    power: k[1].includes("Creature") ? 3 : null, toughness: k[1].includes("Creature") ? 4 : null,
+    // The engine's shape: a line of name, cost and types, then the rules; "Grove Warden" has none.
+    text: k[0] + (k[4] ? " " + k[4] : "") + " — " + k[1].join(" ") + (k[2].length ? " — " + k[2].join(" ") : "") +
+      (i === 1 ? "" : "\nWhenever this becomes the target of a spell, draw a card, then discard a card.") });
+  let oid = 9000;
+  const bf = [];
+  const put = (seat, i, more) => {
+    const k = kinds[i], c = v.cards["x" + i];
+    const p = { oid: oid++, def: "x" + i, owner: seat, controller: seat, tapped: false, summoningSick: false, damage: 0,
+      isToken: false, plusOne: 0, counters: [], attachedTo: null, attachedHere: [], types: k[1], subtypes: k[2], colors: k[3],
+      power: c.power, toughness: c.toughness, keywords: k[5], chosen: null, transformed: false, ward: null,
+      isCommander: false, attacking: null, blocking: [], ...more };
+    bf.push(p);
+    return p;
+  };
+  const attach = (host, i, seat) => { const a = put(seat, i, { attachedTo: { oid: host.oid } }); host.attachedHere.push({ oid: a.oid }); };
+  for (const s of v.seats) {
+    const seat = s.seat, big = seat === v.seats[1].seat;
+    for (let n = 0; n < (big ? 40 : 13); n++) {
+      const p = put(seat, n % 7, { tapped: n % 4 === 1, plusOne: n % 5 === 2 ? 12000 : 0, summoningSick: n % 6 === 3,
+        damage: n % 7 === 4 ? 2 : 0, counters: n === 6 ? [{ name: "shield", count: 1 }] : [] });
+      if (n === 0 || n === 1) attach(p, 8, seat);
+      if (n === 0) attach(p, 9, seat);
+    }
+    for (let n = 0; n < 4; n++) put(seat, 7, { tapped: n === 0 });
+    for (let n = 0; n < 2; n++) put(seat, 10);
+    for (let n = 0; n < 9; n++) put(seat, 11 + n % 2, { tapped: n < 3 });
+    s.life = seat === v.you.seat ? 7 : 1234567;
+    s.commandZone = [];
+  }
+  bf[2].text = v.cards[bf[2].def].text + " (its own text)";   // a permanent's own text has the same shape
+  v.battlefield = bf;
+  v.turn = 40;
+  v.status = { ...v.status, isPreGame: false };
+  v.step = "Main1";
+  v.activePlayer = v.you.seat;
+  v.you.hand = Array.from({ length: 12 }, (_, i) => ({ oid: 8000 + i, def: "x" + (i % 13) }));
+  v.stack = Array.from({ length: 14 }, (_, i) => ({ sid: 700 + i, kind: i % 2 ? "TriggeredAbility" : "Spell", def: "x" + (i % 13),
+    controller: i % 4, source: null, targets: [], isCopy: false, asAdventure: false, description: "Draw a card, then discard a card." }));
+  v.prompt = { requestId: 999999, kind: "PriorityActionRequest", mode: "priority", nothingToDo: false, quiet: false,
+    options: [{ i: 0, action: "Pass" }, ...v.you.hand.filter((_, i) => i % 3 === 0).map((c, i) => ({ i: i + 1, action: "CastSpell", oid: c.oid, payable: i % 2 === 0, affordable: false }))] };
+  sel = fresh(999999);
+  render();
+}
+
+// Runs in the page: what is wrong with what is drawn.
+function inspect(minName) {
+  const bad = [];
+  const rect = e => e.getBoundingClientRect();
+  // The part of an element that can be seen: cut by the window and by every ancestor that clips.
+  const seen = e => {
+    let { left, top, right, bottom } = rect(e);
+    for (let a = e.parentElement; a; a = a.parentElement) {
+      if (getComputedStyle(a).overflow === "visible") continue;
+      const r = rect(a);
+      left = Math.max(left, r.left); top = Math.max(top, r.top); right = Math.min(right, r.right); bottom = Math.min(bottom, r.bottom);
+    }
+    return { left: Math.max(0, left), top: Math.max(0, top), right: Math.min(innerWidth, right), bottom: Math.min(innerHeight, bottom) };
+  };
+  const what = e => (e.getAttribute("aria-label") || e.textContent.trim().slice(0, 30)) + " [" + e.className + "]";
+  const cards = [...document.querySelectorAll(".card:not(.big)")].map(e => ({ e, r: seen(e) })).filter(c => c.r.right > c.r.left && c.r.bottom > c.r.top);
+  let overlaps = 0;
+  for (let i = 0; i < cards.length; i++) for (let j = i + 1; j < cards.length; j++) {
+    const a = cards[i], b = cards[j];
+    const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+    const slot = a.e.closest(".slot");
+    if (w > 1 && h > 1 && !(slot && slot === b.e.closest(".slot")) && overlaps++ < 5) bad.push("cards overlap: " + what(a.e) + " and " + what(b.e));
+  }
+  const whole = e => { const r = rect(e), s = seen(e); return s.left - r.left < 1 && s.top - r.top < 1 && r.right - s.right < 1 && r.bottom - s.bottom < 1; };
+  for (const [name, list] of [["your card off screen", ".mine .card, .hand .card"], ["question off screen", ".prompt, .prompt .ask, .prompt .btns button"]]) {
+    const off = [...document.querySelectorAll(list)].filter(e => !whole(e));
+    if (off.length) bad.push(name + ": " + off.length + ", first " + what(off[0]));
+  }
+  const d = document.documentElement;
+  if (d.scrollWidth > innerWidth || d.scrollHeight > innerHeight) bad.push("the page scrolls: " + d.scrollWidth + "x" + d.scrollHeight);
+  for (const e of document.querySelectorAll(".card .nm")) {
+    const size = parseFloat(getComputedStyle(e).fontSize);
+    if (size < minName) { bad.push("card name at " + size + "px: " + e.textContent); break; }
+  }
+  const headed = [...document.querySelectorAll(".card")].filter(c => {
+    const name = c.querySelector(".nm")?.textContent;
+    return [...c.querySelectorAll(".rules .kw")].some(t => t.textContent.startsWith(name + " "));
+  });
+  if (headed.length) bad.push("card text starts with its header line: " + headed.length + ", first " + what(headed[0]));
+  // Contrast (WCAG 2.x) of every piece of text against what is behind it.
+  const rgba = s => { const n = s.match(/[\d.]+/g).map(Number); return { c: n.slice(0, 3), a: n.length > 3 ? n[3] : 1 }; };
+  const lum = c => c.map(x => x / 255).map(x => x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4).reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0);
+  const over = (top, under) => top.c.map((x, i) => x * top.a + under[i] * (1 - top.a));
+  const behind = e => {
+    if (!e) return [[255, 255, 255]];
+    const cs = getComputedStyle(e), own = rgba(cs.backgroundColor);
+    const stops = cs.backgroundImage.includes("gradient") ? cs.backgroundImage.match(/rgba?\([^)]*\)/g) : null;
+    if (stops) return stops.map(x => rgba(x).c);
+    if (own.a === 1) return [own.c];
+    const below = behind(e.parentElement);
+    return own.a === 0 ? below : below.map(b => over(own, b));
+  };
+  const low = new Map();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walker.nextNode());) {
+    const e = n.parentElement;
+    if (!n.textContent.trim() || e.closest("[hidden], button[disabled], script, style") || !e.getClientRects().length) continue;
+    const ink = rgba(getComputedStyle(e).color);
+    for (const bg of behind(e)) {
+      const a = lum(over(ink, bg)), b = lum(bg), ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      if (ratio < 4.5) low.set(e.className || e.tagName, ratio.toFixed(2) + " \"" + n.textContent.trim().slice(0, 30) + "\" [" + (e.className || e.tagName) + "]");
+    }
+  }
+  for (const x of [...low.values()].slice(0, 8)) bad.push("text under 4.5:1: " + x);
+  const full = document.querySelector(".seat");   // the first opponent has far more cards than fit
+  if (!(full.scrollHeight > full.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(full).overflowY))) bad.push("the full opponent area does not scroll by itself: " + full.scrollHeight + " in " + full.clientHeight);
+  return { bad, cards: cards.length, width: getComputedStyle(document.querySelector(".table")).getPropertyValue("--cw") };
+}
+
+const dll = APP.endsWith(".dll");
+const app = spawn(dll ? "dotnet" : APP, [...(dll ? [APP] : []), "--port", String(PORT), "--no-browser"], { stdio: "ignore", cwd: dirname(APP) });
+let browser;
+try {
+  for (let i = 0; i < 300; i++) { try { if ((await fetch(URL_ + "/api/state")).ok) break; } catch { /* not yet */ } await sleep(100); }
+  browser = await launch({ headed: process.argv.includes("--headed"), width: 1920, height: 1080 });
+  const page = await browser.page(URL_, fault);
+  if (!await page.click(`[...document.querySelectorAll(".start button")].find(b => b.textContent.startsWith("Start the game"))`, "Start the game")) throw new Error("no start button");
+  for (let i = 0; i < 300 && !await page.eval("!!(S && S.view && S.view.prompt)"); i++) await sleep(100);
+  await page.eval("(" + madeUp + ")()");
+  for (const [name, large, min] of [["normal", false, 12], ["large", true, 16]]) {
+    await page.eval(`if (largeText !== ${large}) toggleLarge()`);
+    await sleep(200);
+    const r = await page.eval("(" + inspect + ")(" + min + ")");
+    console.log(name + ": " + r.cards + " cards in sight, card width " + r.width);
+    for (const b of r.bad) fault(name, b);
+    await page.screenshot(join(OUT, "screen-" + name + ".png"));
+  }
+  await page.eval("if (largeText) toggleLarge()");
+} catch (e) {
+  fault("check", e.message);
+} finally {
+  if (browser) await browser.close();
+  app.kill();
+}
+writeFileSync(join(OUT, "screen.md"), "# Screen check\n\n" + (faults.length ? faults.map(f => "- " + f).join("\n") : "No fault.") + "\n");
+console.log("RESULT " + faults.length + " fault(s)");
+process.exit(faults.length ? 1 : 0);

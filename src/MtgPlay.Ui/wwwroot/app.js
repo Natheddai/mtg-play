@@ -5,7 +5,6 @@
 "use strict";
 
 const app = document.getElementById("app");
-const detail = document.getElementById("detail");
 const menu = document.getElementById("menu");
 
 let S = null;               // the last /api/state body
@@ -17,6 +16,14 @@ let autoPass = localStorage.getItem("autoPass") !== "off";  // pass for the user
 let onlyHappening = localStorage.getItem("onlyHappening") === "on";  // pass unless something is happening (the server's quiet)
 let chosenDeck = null, chosenSeed = null, chosenOpponents = null;
 // A new game starts on a fresh seed; it is shown, and can be typed over to play the same deal again.
+let largeText = localStorage.getItem("largeText") === "on";
+document.documentElement.classList.toggle("large", largeText);
+function toggleLarge() {
+  largeText = !largeText;
+  localStorage.setItem("largeText", largeText ? "on" : "off");
+  document.documentElement.classList.toggle("large", largeText);
+  render();
+}
 const freshSeed = () => Math.floor(Math.random() * 1e9);
 const OPPONENT_TITLES = { "bot-v1": ["Normal", "they play to win"], "random-2": ["Easy", "they choose at random"] };
 
@@ -195,10 +202,15 @@ const attackTargets = o => o.players.length + (o.planeswalkers || []).length;
 const attackTarget = (o, k) => k < o.players.length ? seatName(o.players[k]) : objName(o.planeswalkers[k - o.players.length].oid);
 const objName = oid => { const o = findObj(oid); return o ? nameOf(o.def) : "a card"; };
 function colorClass(def, colors) {
-  const cs = colors || (facts(def) ? facts(def).colors : []);
-  if (!cs || cs.length === 0) return "cC";
-  if (cs.length > 1) return "cM";
-  return "c" + (COLOR_LETTER[cs[0]] || cs[0][0]);
+  const f = facts(def);
+  const cs = colors || (f ? f.colors : []);
+  if (!cs || cs.length === 0) {   // no colour: artifacts grey, lands tan
+    const types = f ? f.types : [];
+    return types.includes("Land") && !types.includes("Artifact") ? "cL" : types.includes("Artifact") ? "cA" : "cC";
+  }
+  if (cs.length > 2) return "cM";
+  const letters = cs.map(c => COLOR_LETTER[c] || c[0]);
+  return letters.length === 2 ? "c2 c" + letters[0] + "1 c" + letters[1] + "2" : "c" + letters[0];
 }
 function targetText(t) {
   if (t.type === "Player") return seatName(t.seat);
@@ -435,44 +447,77 @@ async function runPlan(a) {
 // ------------------------------------------------------------------ rendering
 let OFF = offers();
 
+// Which of the turn bar's six parts a step belongs to.
+const PHASES = [["Upkeep", ["Untap", "Upkeep"]], ["Draw", ["Draw"]], ["Main 1", ["Main1"]],
+  ["Combat", ["BeginningOfCombat", "DeclareAttackers", "DeclareBlockers", "FirstStrikeDamage", "CombatDamage", "EndOfCombat"]],
+  ["Main 2", ["Main2"]], ["End", ["End", "Cleanup"]]];
+
 function render() {
   hideMenu();
   if (!S) return;
-  if (!S.game) return renderStart();
+  if (!S.game) { document.documentElement.classList.remove("playing"); return renderStart(); }
+  document.documentElement.classList.add("playing");
   OFF = offers();
   const v = view();
   const me = v.you.seat;
   const opps = v.seats.filter(s => s.seat !== me);
   const p = prompt_();
   const prio = v.priorityPlayer >= 0 ? seatName(v.priorityPlayer) : "no one";
+  // Redrawing keeps each scrolled area where it was.
+  const scrolled = new Map([...app.querySelectorAll("[data-scroll]")].map(e => [e.dataset.scroll, e.scrollTop]));
+  const seatEls = opps.map(s => seatPanel(s));
+  seatEls.forEach((e, i) => e.dataset.scroll = "seat" + opps[i].seat);
   const kids = [
     el("header", { class: "turnbar" },
-      el("span", { class: "turn" }, v.status.isPreGame ? "Before the game" : "Turn " + v.turn),
-      el("span", { class: "who" }, v.status.isPreGame ? "mulligans" : [el("b", {}, v.activePlayer === me ? "Your" : seatName(v.activePlayer) + "’s"), " turn, ", STEP_NAMES[v.step] || v.step]),
+      el("span", { class: "who" }, v.status.isPreGame ? "Before the game: mulligans"
+        : [el("b", {}, "Turn " + shortText(v.turn) + ", " + (v.activePlayer === me ? "your" : seatName(v.activePlayer) + "’s") + " turn"), ", " + (STEP_NAMES[v.step] || v.step)]),
+      el("ol", { class: "phases", "aria-label": "phases" }, PHASES.map(([name, steps]) => {
+        const now = !v.status.isPreGame && steps.includes(v.step);
+        return el("li", { class: now ? "now" : null, "aria-current": now ? "step" : null }, name);
+      })),
       el("span", { class: "who" }, "Priority: ", el("b", {}, prio)),
       el("span", { class: "spacer" }),
       el("span", { class: "meta" }, "Game " + S.game.id + ", seed " + S.game.seed + " · " + buildText()),
-      el("button", { class: "btn", on: { click: reportBug } }, "Report a bug"),
-      el("button", { class: "btn quiet", on: { click: showMissing } }, "Known problems"),
-      el("button", { class: "btn warn", on: { click: concede } }, "Concede"),
-      el("button", { class: "btn quiet", on: { click: quit } }, "Quit")),
-    el("section", { class: "board" },
-      el("div", { class: "opps" }, opps.map(s => seatPanel(s))),
+      el("nav", { class: "menubar", "aria-label": "menu" },
+        el("button", { class: "btn", on: { click: reportBug } }, "Report a bug"),
+        el("button", { class: "btn quiet", on: { click: showMissing } }, "Known problems"),
+        el("button", { class: "btn quiet" + (largeText ? " picked" : ""), "aria-pressed": largeText ? "true" : "false", on: { click: toggleLarge } }, "Large text" + (largeText ? ": on" : "")),
+        el("button", { class: "btn warn", on: { click: concede } }, "Concede"),
+        el("button", { class: "btn quiet", on: { click: quit } }, "Quit"))),
+    el("div", { class: "main" },
+      el("div", { class: "opps" }, seatEls),
       el("div", { class: "mine" + (OFF.bySeat.has(me) ? " seat offer" : "") + (sel.picks.some(i => isSeatPick(i, me)) ? " seat picked" : "") + (v.battlefield.some(q => q.attacking === me) ? " attacked" : ""),
-        on: { click: e => { if (e.target === e.currentTarget) onSeatClick(me); } } },
-        permanents(me, false))),
+        "data-scroll": "mine", on: { click: e => { if (!e.target.closest(".card,.linkish")) onSeatClick(me); } } },
+        spots(me)),
+      Object.assign(promptBar(p), { id: "prompt" }),
+      youRow(v)),
     el("aside", { class: "side" },
-      combatPanel(),
-      el("div", { class: "panel" }, el("h3", {}, "The stack"), stackList()),
-      exilePanel(),
-      logPanel()),
-    el("div", { class: "dock" }, promptBar(p), youRow(v)),
+      el("div", { class: "sidelist", "data-scroll": "side" },
+        combatPanel(),
+        el("div", { class: "panel" }, el("h3", {}, "The stack"), stackList()),
+        exilePanel()),
+      logPanel(),
+      el("div", { class: "panel pointedpanel" }, el("h3", {}, "Card you point at"), el("div", { id: "detail" }))),
   ];
   app.replaceChildren(el("div", { class: "table" }, kids));
+  app.querySelector("#prompt").dataset.scroll = "prompt" + (p ? p.requestId : "");
+  drawPointed();
+  fitCards();
+  for (const e of app.querySelectorAll("[data-scroll]")) e.scrollTop = scrolled.get(e.dataset.scroll) || 0;
   const lg = app.querySelector(".log");
   if (lg) lg.scrollTop = lg.scrollHeight;   // newest at the bottom, in view
   if (S.game.end) app.append(endOverlay());
 }
+
+// One size for every card on the table: the largest at which all of your own cards are on screen.
+function fitCards() {
+  const table = app.querySelector(".table");
+  if (!table) return;
+  const widths = largeText ? [118, 108, 100, 92, 84, 76] : [96, 88, 80, 72];
+  const fits = () => [...table.querySelectorAll(".mine, .hand")].every(e => e.scrollHeight <= e.clientHeight + 1);
+  for (const w of widths) { table.style.setProperty("--cw", w + "px"); if (fits()) break; }
+}
+window.addEventListener("resize", fitCards);
 
 // ------------------------------------------------------------------ the game log (§2) and the combat panel (§3)
 const COMBAT_STEPS = new Set(["BeginningOfCombat", "DeclareAttackers", "DeclareBlockers", "FirstStrikeDamage", "CombatDamage", "EndOfCombat"]);
@@ -512,6 +557,7 @@ function combatPanel() {
 
 function isSeatPick(i, seat) { const p = prompt_(); const o = p && p.options[i]; return o && o.target && o.target.type === "Player" && o.target.seat === seat; }
 
+const MANA = ["W", "U", "B", "R", "G", "C"];
 function seatPanel(s) {
   const v = view();
   const out = s.hasLost || s.hasLeft;
@@ -527,30 +573,45 @@ function seatPanel(s) {
       "data-seat": s.seat, on: { click: e => { if (!e.target.closest(".card,.linkish")) onSeatClick(s.seat); } },
       "aria-label": deckOf(s.seat) },
     el("div", { class: "seathead" },
-      el("div", {}, el("h2", {}, deckOf(s.seat), v.monarch === s.seat ? el("span", { class: "monarch" }, "Monarch") : null), el("div", { class: "deckname" }, s.name + ", computer" + (out ? (s.hasLeft ? ", left the game" : ", lost") : ""))),
-      el("div", { class: "life" + (s.life <= 10 ? " low" : "") }, s.life)),
+      el("div", { class: "seatname" }, el("h2", {}, deckOf(s.seat)), v.monarch === s.seat ? el("span", { class: "monarch" }, "Monarch") : null,
+        v.activePlayer === s.seat ? el("span", { class: "tag turnmark" }, "their turn") : null,
+        attacked ? el("span", { class: "tag atk" }, "being attacked") : null,
+        el("span", { class: "deckname" }, s.name + ", computer" + (out ? (s.hasLeft ? ", left the game" : ", lost") : ""))),
+      el("div", { class: "life" + (s.life <= 10 ? " low" : ""), title: "life " + s.life }, short(s.life), s.life <= 10 ? el("small", {}, "low") : null)),
     el("div", { class: "facts" },
-      el("span", {}, "Hand ", el("b", {}, s.handSize)),
-      el("span", {}, "Library ", el("b", {}, s.librarySize)),
-      el("button", { class: "linkish", on: { click: () => showList(deckOf(s.seat) + "’s graveyard", s.graveyard, "Owner: " + deckOf(s.seat)) } }, "Graveyard " + s.graveyard.length),
+      el("span", {}, "Hand ", el("b", {}, short(s.handSize))),
+      el("button", { class: "linkish", on: { click: () => showList(deckOf(s.seat) + "’s graveyard", s.graveyard, "Owner: " + deckOf(s.seat)) } }, "Graveyard " + shortText(s.graveyard.length)),
+      el("span", {}, "Library ", el("b", {}, short(s.librarySize))),
+      s.poison ? el("span", {}, "Poison ", el("b", {}, short(s.poison))) : null,
       el("span", {}, "Commander ", el("b", {}, cmdr ? nameOf(cmdr) : "?"), inZone ? " (in command zone)" : ""),
-      el("span", {}, "Commander damage to you ", el("b", {}, dmgToMe)),
+      el("span", {}, "Commander damage to you ", el("b", {}, short(dmgToMe))),
       el("span", { class: "dealt" }, "Commander damage from you ", dmgFromMe.length
-        ? dmgFromMe.map((d, k) => [k ? ", " : "", el("b", {}, d.amount), " (" + nameOf(d.def) + ")"])
+        ? dmgFromMe.map((d, k) => [k ? ", " : "", el("b", {}, short(d.amount)), " (" + nameOf(d.def) + ")"])
         : el("b", {}, 0)),
-      attacked ? el("span", { class: "tag atk" }, "being attacked") : null,
       taxLines(s, "them")),
-    permanents(s.seat, true));
+    spots(s.seat));
 }
 
-function permanents(seat, small) {
-  const perms = view().battlefield.filter(p => p.controller === seat);
-  const lands = perms.filter(p => p.types.includes("Land") && !p.types.includes("Creature"));
-  const rest = perms.filter(p => !lands.includes(p));
-  return [
-    el("div", { class: "zone" + (rest.length ? "" : " empty"), "data-empty": "No creatures or other permanents" }, rest.map(p => permCard(p, small))),
-    el("div", { class: "zone lands" + (lands.length ? "" : " empty"), "data-empty": "No lands" }, lands.map(p => permCard(p, true))),
-  ];
+// Each player's own spots, by the card's types as the view gives them: a creature with creatures, a land with lands.
+const SPOTS = ["Creature", "Planeswalker", "Battle", "Artifact", "Enchantment", "Land"];
+const SPOT_NAMES = { Creature: "Creatures", Planeswalker: "Planeswalkers", Battle: "Battles", Artifact: "Artifacts", Enchantment: "Enchantments", Land: "Lands", Other: "Other" };
+const spotOf = p => ["Creature", "Land", "Planeswalker", "Battle", "Artifact", "Enchantment"].find(t => p.types.includes(t)) || "Other";
+function spots(seat) {
+  const all = view().battlefield;
+  const present = new Set(all.map(p => p.oid));
+  const on = new Map();   // host -> what is attached to it, whoever controls it
+  for (const p of all) if (p.attachedTo && present.has(p.attachedTo.oid)) {
+    if (!on.has(p.attachedTo.oid)) on.set(p.attachedTo.oid, []);
+    on.get(p.attachedTo.oid).push(p);
+  }
+  const mine = all.filter(p => p.controller === seat && !(p.attachedTo && present.has(p.attachedTo.oid)));
+  const zones = [...SPOTS, "Other"].map(kind => {
+    const list = mine.filter(p => spotOf(p) === kind);
+    if (!list.length) return null;
+    return el("div", { class: "zone " + kind.toLowerCase(), "aria-label": SPOT_NAMES[kind] },
+      el("h4", {}, SPOT_NAMES[kind]), el("div", { class: "cards" }, list.map(p => permSlot(p, on))));
+  });
+  return el("div", { class: "spots" }, zones.some(Boolean) ? zones : el("p", { class: "none" }, "Nothing on the battlefield"));
 }
 
 // The planeswalker a creature attacks, or else the player.
@@ -586,7 +647,63 @@ function taxLines(s, who) {
   return (s.attackTaxes || []).map(t => el("span", { class: "tag atk" }, "attacking " + who + " costs " + t.cost + " per creature until " +
     (t.untilTurnOf === view().you.seat ? "your" : seatName(t.untilTurnOf) + "’s") + " next turn"));
 }
-function cardBody(def, p) {
+// Numbers above 9,999 are shortened ("12.3K"); the exact number shows on hover.
+function shortText(n) {
+  const a = Math.abs(n);
+  if (!(a > 9999)) return String(n);
+  const [size, letter] = [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]].find(([s]) => a >= s);
+  return (n < 0 ? "-" : "") + Math.floor(a / size * 10) / 10 + letter;   // rounded down: never shows more than there is
+}
+const short = n => (Math.abs(n) > 9999 ? el("span", { title: n.toLocaleString("en-US") }, shortText(n)) : String(n));
+
+// Our own drawn symbols (20×20), no Wizards files or fonts. Each mana colour has its own shape, not only its own colour.
+const SYMBOLS = {
+  W: '<circle cx="10" cy="10" r="3.4"/><path d="M10 2v3M10 15v3M2 10h3M15 10h3M4.4 4.4l2.1 2.1M13.5 13.5l2.1 2.1M4.4 15.6l2.1-2.1M13.5 6.5l2.1-2.1" stroke="currentColor" stroke-width="1.8"/>',
+  U: '<path d="M10 2.5c3 4.2 5 6.7 5 9.6a5 5 0 0 1-10 0c0-2.9 2-5.4 5-9.6z"/>',
+  B: '<path d="M10 3a6.3 6.3 0 0 0-3.6 11.5V17h2v-2h1v2h1.2v-2h1v2h2v-2.5A6.3 6.3 0 0 0 10 3zM7.6 11.6a1.7 1.7 0 1 1 0-3.4 1.7 1.7 0 0 1 0 3.4zm4.8 0a1.7 1.7 0 1 1 0-3.4 1.7 1.7 0 0 1 0 3.4z" fill-rule="evenodd"/>',
+  R: '<path d="M10.8 2c.6 3.3 4.7 5 4.7 9.4A5.5 5.5 0 0 1 10 17a5.3 5.3 0 0 1-5.5-5.3c0-2 1-3.5 2.3-4.6 0 1.6.7 2.6 1.7 3C8 6.6 9 4 10.8 2z"/>',
+  G: '<path d="M10 2.5 5.5 8H7l-3 4h4.7v5h2.6v-5H16l-3-4h1.5z"/>',
+  C: '<path d="M10 2.5 16 10l-6 7.5L4 10z"/>',
+  Creature: '<ellipse cx="10" cy="13" rx="4.2" ry="3.6"/><ellipse cx="4.6" cy="8.6" rx="1.9" ry="2.4"/><ellipse cx="8" cy="5" rx="1.9" ry="2.5"/><ellipse cx="12.4" cy="5" rx="1.9" ry="2.5"/><ellipse cx="15.6" cy="8.6" rx="1.9" ry="2.4"/>',
+  Artifact: '<path d="M6 2.5h8v2h-1.5c0 1.6 3 3 3 6.3 0 2.8-2 4.7-3.8 5.2v1.5H8.3V16c-1.8-.5-3.8-2.4-3.8-5.2 0-3.3 3-4.7 3-6.3H6z"/>',
+  Enchantment: '<circle cx="10" cy="10" r="3.6"/><path d="M10 1.5l1.6 4.2h-3.2zM10 18.5l-1.6-4.2h3.2zM1.5 10l4.2-1.6v3.2zM18.5 10l-4.2 1.6V8.4zM4 4l4.1 1.9L5.9 8.1zM16 16l-4.1-1.9 2.2-2.2zM16 4l-1.9 4.1-2.2-2.2zM4 16l1.9-4.1 2.2 2.2z"/>',
+  Instant: '<path d="M11.5 1.5 4.5 11h4l-1 7.5 8-10.5h-4.3z"/>',
+  Sorcery: '<path d="M9 2c3 2.500 6.500 5 6.500 9.500A5.5 6 0 0 1 4.500 12c0-2 1-3 2-3.500 0 1.500.500 2.300 1.500 2.500C7 8 7.500 5 9 2z"/><path d="M3 18h14" stroke="currentColor" stroke-width="1.800"/>',
+  Land: '<path d="M1.5 16.5 7.5 6l3.3 5.5L13 8.5l5.500 8z"/>',
+  Planeswalker: '<path d="M10 1.5 12 9l5.500-3.500-2.800 7.500L12 12l-2 6.500L8 12l-2.700 1-2.800-7.500L8 9z"/>',
+  Battle: '<path d="M4 3h12v7c0 4-3.500 6.500-6 8-2.500-1.500-6-4-6-8z"/>',
+  Equipment: '<path d="M16.500 2 17 6l-7.800 7.800 1.500 1.500-1.400 1.400-2.200-2.200-2.800 3.200-1.500-1.500 3.100-2.800-2.200-2.200 1.400-1.400 1.500 1.500L14.400 4z"/>',
+};
+const MANA_NAMES = { W: "white mana", U: "blue mana", B: "black mana", R: "red mana", G: "green mana", C: "colourless mana" };
+// The strings above are the page's own: nothing from a game ever goes through innerHTML.
+function drawn(name, cls) {
+  const s = document.createElement("span");
+  s.className = cls;
+  s.innerHTML = '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">' + SYMBOLS[name] + "</svg>";
+  return s;
+}
+function manaSymbol(code) {
+  if (SYMBOLS[code] && code.length === 1) { const s = drawn(code, "mana " + code); s.title = MANA_NAMES[code]; return s; }
+  // A number, X, or a symbol with two halves: written out.
+  return el("span", { class: "mana N", title: "{" + code + "}" }, code.length > 3 ? code.slice(0, 3) : code);
+}
+function manaCost(cost) {
+  const codes = (cost.match(/\{[^}]+\}/g) || []).map(c => c.slice(1, -1));
+  return el("span", { class: "cost", role: "img", "aria-label": "cost " + cost }, codes.map(manaSymbol));
+}
+const TYPE_ORDER = ["Creature", "Planeswalker", "Battle", "Land", "Artifact", "Enchantment", "Instant", "Sorcery"];
+const mainType = types => TYPE_ORDER.find(t => types.includes(t)) || types[0] || "";
+
+// The engine's card text opens with a line of name, cost and types, which a card face already shows.
+function rulesText(def, p) {
+  const f = facts(def);
+  const text = (p && p.text) || (f && f.text) || "";
+  const [first, ...rest] = text.split("\n");
+  return f && first.startsWith(f.name + " ") && first.includes(" — ") ? rest.join("\n") : text;
+}
+
+// A card's face. full = the card pointed at: every label, every line, nothing cut.
+function cardBody(def, p, full) {
   const f = facts(def) || {};
   const types = p ? p.types : (f.types || []);
   const subs = p ? p.subtypes : (f.subtypes || []);
@@ -594,33 +711,45 @@ function cardBody(def, p) {
   const power = p ? p.power : f.power, tough = p ? p.toughness : f.toughness;
   const tags = [];
   if (p) {
-    if (p.loyalty !== undefined) tags.push(el("span", { class: "tag" }, "loyalty " + p.loyalty));
-    if (p.level !== undefined || subs.includes("Class")) tags.push(el("span", { class: "tag" }, "level " + (p.level || 1)));
-    if (p.goadedBy) tags.push(el("span", { class: "tag atk" }, "goaded by " + p.goadedBy.map(seatName).join(" and ")));
-    if (p.noCombatDamage) tags.push(el("span", { class: "tag" }, "deals no combat damage this turn"));
-    if (p.isCommander) tags.push(el("span", { class: "tag" }, "commander"));
-    if (p.isToken) tags.push(el("span", { class: "tag" }, "token"));
-    if (p.plusOne) tags.push(el("span", { class: "tag" }, "+1/+1 ×" + p.plusOne));
+    const tag = (text, kind) => tags.push(el("span", { class: "tag" + (kind ? " " + kind : "") }, text));
+    if (p.attacking !== null) tag("attacking " + attackedName(p), "atk");
+    if (p.blocking.length) tag("blocking " + p.blocking.map(b => objName(b.oid)).join(", "), "blk");
+    if (p.tapped && full) tag("tapped");
+    if (p.summoningSick && types.includes("Creature")) tag("summoning sick", "sick");
+    if (p.loyalty !== undefined) tag(["loyalty ", short(p.loyalty)]);
+    if (p.level !== undefined || subs.includes("Class")) tag("level " + (p.level || 1));
+    if (p.goadedBy) tag("goaded by " + p.goadedBy.map(seatName).join(" and "), "atk");
+    if (p.noCombatDamage) tag("deals no combat damage this turn");
+    if (p.isCommander) tag("commander");
+    if (p.isToken) tag("token");
+    if (p.plusOne) tag(["+1/+1 ×", short(p.plusOne)]);
     // A Saga's lore counters are its current chapter (714.2).
-    for (const c of p.counters) tags.push(el("span", { class: "tag" }, c.name === "lore" && subs.includes("Saga") ? "chapter " + roman(c.count) : keywordText(c.name) + " counter ×" + c.count));
-    if (p.prepared) tags.push(el("span", { class: "tag" }, "prepared: " + (preparedCopy(p.prepared.oid) ? "can cast " + nameOf(preparedCopy(p.prepared.oid).def) : "has a spell to cast")));
-    if (p.summoningSick && types.includes("Creature")) tags.push(el("span", { class: "tag sick" }, "summoning sick"));
-    if (p.attacking !== null) tags.push(el("span", { class: "tag atk" }, "attacking " + attackedName(p)));
-    if (p.blocking.length) tags.push(el("span", { class: "tag blk" }, "blocking " + p.blocking.map(b => objName(b.oid)).join(", ")));
-    if (p.attachedTo) tags.push(el("span", { class: "tag" }, "on " + objName(p.attachedTo.oid)));
-    if (p.attachedHere.length) tags.push(el("span", { class: "tag" }, "with " + p.attachedHere.map(a => objName(a.oid)).join(", ")));
-    if (p.ward) tags.push(el("span", { class: "tag" }, "ward " + p.ward));
-    if (p.chosen) tags.push(el("span", { class: "tag" }, "Chosen: " + p.chosen));
-    if (p.transformed) tags.push(el("span", { class: "tag" }, "back face up"));
+    for (const c of p.counters) tag(c.name === "lore" && subs.includes("Saga") ? "chapter " + roman(c.count) : [keywordText(c.name) + " counter ×", short(c.count)]);
+    if (p.prepared) tag("prepared: " + (preparedCopy(p.prepared.oid) ? "can cast " + nameOf(preparedCopy(p.prepared.oid).def) : "has a spell to cast"));
+    if (p.attachedTo) tag("on " + objName(p.attachedTo.oid));
+    if (p.attachedHere.length) tag("with " + p.attachedHere.map(a => objName(a.oid)).join(", "));
+    if (p.ward) tag("ward " + p.ward);
+    if (p.chosen) tag("Chosen: " + p.chosen);
+    if (p.transformed) tag("back face up");
+    if (p.damage && full) tag(["damage marked: ", short(p.damage)], "atk");
   }
-  return [
-    f.cost ? el("span", { class: "cost" }, f.cost) : null,
-    el("span", { class: "nm" }, nameOf(def)),
-    el("span", { class: "tl" }, types.join(" ") + (subs.length ? " — " + subs.join(" ") : "")),
+  const hasPt = power !== null && power !== undefined;
+  const typeLine = types.join(" ") + (subs.length ? " — " + subs.join(" ") : "");
+  const kind = subs.includes("Equipment") ? "Equipment" : subs.includes("Aura") ? "Aura" : mainType(types);
+  const symbol = SYMBOLS[kind] ? kind : mainType(types);
+  const rules = rulesText(def, p);
+  const text = [
     kws.length ? el("span", { class: "kw" }, kws.map(keywordText).join(", ")) : null,
-    p && p.text ? el("span", { class: "kw" }, p.text) : null,
-    tags.length ? el("span", { class: "tags" }, tags) : null,
-    power !== null && power !== undefined ? el("span", { class: "pt" + (p && p.damage ? " hurt" : "") }, power + "/" + tough + (p && p.damage ? " (" + p.damage + " dmg)" : "")) : null,
+    rules ? el("span", { class: "kw" }, rules) : null,
+  ];
+  const colors = (p ? p.colors : f.colors) || [];
+  const marks = f.cost ? manaCost(f.cost) : colors.length ? el("span", { class: "cost", role: "img", "aria-label": colors.join(" and ") }, colors.map(c => manaSymbol(COLOR_LETTER[c] || c[0]))) : null;
+  return [
+    el("span", { class: "namebar" }, el("span", { class: "nm" }, nameOf(def))),
+    el("span", { class: "art", title: typeLine }, marks, SYMBOLS[symbol] ? drawn(symbol, "typesym") : null, el("span", { class: "tl" }, full ? typeLine : kind)),
+    el("span", { class: "rules" }, tags.length ? el("span", { class: "tags" }, tags) : null, text),
+    hasPt ? el("span", { class: "pt" + (p && p.damage ? " hurt" : ""), title: power + "/" + tough + (p && p.damage ? ", " + p.damage + " damage" : "") },
+      shortText(power) + "/" + shortText(tough) + (p && p.damage ? " (" + shortText(p.damage) + " dmg)" : "")) : null,
   ];
 }
 
@@ -641,27 +770,56 @@ function cardClasses(oid, def, colors) {
   return c;
 }
 
-function permCard(p, small) {
+const cardEvents = (def, p, key) => ({ mouseenter: () => pointAt(def, p, key), focus: () => pointAt(def, p, key) });
+
+function permCard(p, extra) {
   const clickable = OFF.byOid.has(p.oid);
-  const tag = clickable ? "button" : "div";
-  return el(tag, {
-    class: cardClasses(p.oid, p.def, p.colors) + (p.tapped ? " tapped" : "") + (small ? " small" : "") + (p.attacking !== null ? " attacker" : "") + (p.blocking.length ? " blocker" : ""),
+  return el(clickable ? "button" : "div", {
+    class: cardClasses(p.oid, p.def, p.colors) + (p.tapped ? " tapped" : "") + (p.attacking !== null ? " attacker" : "") + (p.blocking.length ? " blocker" : "") + (extra || ""),
     tabindex: clickable ? null : "0",
     "aria-label": nameOf(p.def) + (p.tapped ? ", tapped" : ""), "data-oid": p.oid,
-    on: { click: e => { e.stopPropagation(); onCardClick(p.oid, e); }, mouseenter: () => showDetail(p.def, p), focus: () => showDetail(p.def, p), mouseleave: hideDetail, blur: hideDetail },
+    on: { click: e => { e.stopPropagation(); onCardClick(p.oid, e); }, ...cardEvents(p.def, p, p.oid) },
   }, cardBody(p.def, p));
 }
 
-function handCard(c, i, n) {
+// A card with what is on it: each Equipment or Aura sits behind, its name showing above the card (and above each other).
+function permSlot(p, on) {
+  const tucked = [];
+  const under = (host, seen) => { for (const a of on.get(host.oid) || []) if (!seen.has(a.oid)) { seen.add(a.oid); tucked.push(a); under(a, seen); } };
+  under(p, new Set([p.oid]));
+  const host = permCard(p);
+  if (!tucked.length) return el("div", { class: "slot" + (p.tapped ? " turned" : "") }, host);
+  return el("div", { class: "slot tuck" + (p.tapped ? " turned" : ""), style: "--n:" + tucked.length },
+    tucked.map((a, i) => {
+      const card = permCard(a, " tucked");
+      card.style.setProperty("--i", i);
+      if (a.controller !== p.controller) card.querySelector(".nm").prepend(seatName(a.controller) + ": ");
+      return card;
+    }),
+    host);
+}
+
+function handCard(c) {
   const clickable = OFF.byOid.has(c.oid);
-  const mid = (n - 1) / 2, fan = n > 1 ? (i - mid) * Math.min(4, 24 / n) : 0;
   return el(clickable ? "button" : "div", {
     class: cardClasses(c.oid, c.def),
-    style: `--fan:${fan.toFixed(2)}deg;--lift:${(Math.abs(i - mid) * 2).toFixed(1)}px`,
     tabindex: clickable ? null : "0",
     "aria-label": nameOf(c.def), "data-oid": c.oid,
-    on: { click: e => onCardClick(c.oid, e), mouseenter: () => showDetail(c.def), focus: () => showDetail(c.def), mouseleave: hideDetail, blur: hideDetail },
+    on: { click: e => onCardClick(c.oid, e), ...cardEvents(c.def, null, c.oid) },
   }, cardBody(c.def));
+}
+
+// The card pointed at, whole, in the right column. It stays until another card is pointed at.
+let pointed = null;
+function pointAt(def, p, key) { pointed = { def, p, key }; drawPointed(); }
+function drawPointed() {
+  const box = document.getElementById("detail");
+  if (!box) return;
+  const on = pointed && view().battlefield.find(q => q.oid === pointed.key);
+  const def = on ? on.def : pointed && pointed.def;
+  if (!def || !facts(def)) { box.replaceChildren(el("p", { class: "lognote" }, "Point at a card to read it.")); return; }
+  const p = on || null;
+  box.replaceChildren(el("div", { class: "card big " + colorClass(def, p ? p.colors : null) }, cardBody(def, p, true)));
 }
 
 function stackList() {
@@ -672,8 +830,7 @@ function stackList() {
     const picked = offered && OFF.bySid.get(s.sid).some(o => sel.picks.includes(o.i));
     const what = s.kind === "Spell" ? (s.isCopy ? "Copy of a spell" : s.asAdventure ? "Adventure" : "Spell") : s.kind === "TriggeredAbility" ? "Triggered ability" : "Activated ability";
     return el(offered ? "button" : "div", { class: "stackitem " + colorClass(s.def) + (picked ? " picked" : offered ? " offer" : ""),
-        style: "border-left-color: var(--" + colorClass(s.def).slice(1) + ")",
-        on: { click: () => onStackClick(s.sid), mouseenter: () => showDetail(s.def), mouseleave: hideDetail } },
+        on: { click: () => onStackClick(s.sid), mouseenter: () => pointAt(s.def, null, null) } },
       el("div", { class: "nm" }, nameOf(s.def)),
       el("div", { class: "sub" }, what + ", " + (s.controller === view().you.seat ? "yours" : seatName(s.controller) + "’s")),
       s.description ? el("div", { class: "sub" }, s.description) : null,
@@ -704,17 +861,22 @@ function youRow(v) {
   const loose = OFF.loose.filter(a => a.action);  // priority actions on cards not on the board (command zone, exile)
   return el("section", { class: "you" },
     el("div", { class: "stats" },
-      el("div", { class: "life" + (me.life <= 10 ? " low" : "") }, me.life),
-      el("div", { class: "facts" }, el("span", {}, "You (" + deckOf(v.you.seat) + ")" + (me.hasLeft ? ", left the game" : me.hasLost ? ", lost" : ""), v.monarch === v.you.seat ? el("span", { class: "monarch" }, "Monarch") : null), el("span", {}, "Library ", el("b", {}, v.you.librarySize)), taxLines(me, "you"),
-        v.you.libraryTop ? el("span", {}, "Top of your library: ", v.you.libraryTop.map(c => el("button", { class: "linkish cardref", on: { click: () => showCard(c.def) } }, nameOf(c.def)))) : null),
-      el("div", { class: "pool", "aria-label": "mana pool" }, ["W", "U", "B", "R", "G", "C"].map(k => el("span", { class: "pip " + k + (pool[k] ? "" : " zero") }, pool[k]))),
+      el("div", { class: "lifeline" },
+        el("div", { class: "life" + (me.life <= 10 ? " low" : ""), title: "your life " + me.life }, short(me.life), me.life <= 10 ? el("small", {}, "low") : null),
+        el("div", { class: "facts" }, el("span", {}, el("b", {}, "You (" + deckOf(v.you.seat) + ")"), me.hasLeft ? ", left the game" : me.hasLost ? ", lost" : "", v.monarch === v.you.seat ? el("span", { class: "monarch" }, "Monarch") : null),
+          el("button", { class: "linkish", on: { click: () => showList("Your graveyard", me.graveyard, "Owner: you") } }, "Graveyard " + shortText(me.graveyard.length)),
+          el("span", {}, "Library ", el("b", {}, short(v.you.librarySize))),
+          me.poison ? el("span", {}, "Poison ", el("b", {}, short(me.poison))) : null)),
+      el("div", { class: "pool", "aria-label": "mana pool" }, el("span", {}, "Mana in your pool"),
+        MANA.map(k => el("span", { class: "pip" + (pool[k] ? "" : " zero"), title: (pool[k] || 0) + " " + MANA_NAMES[k] }, manaSymbol(k), el("b", {}, shortText(pool[k]))))),
       (pool.piles || []).length ? el("div", { class: "facts piles", "aria-label": "tagged mana" }, pool.piles.map(pileText).map(t => el("span", {}, t))) : null,
       el("div", { class: "facts" },
-        el("button", { class: "linkish", on: { click: () => showList("Your graveyard", me.graveyard, "Owner: you") } }, "Graveyard " + me.graveyard.length),
-        el("span", {}, "Command zone: ", me.commandZone.length ? me.commandZone.map(c => nameOf(c.def)).join(", ") : "empty")),
-      me.commandZone.map(c => OFF.byOid.has(c.oid) ? el("button", { class: cardClasses(c.oid, c.def) + " small", "data-oid": c.oid, on: { click: e => onCardClick(c.oid, e), mouseenter: () => showDetail(c.def), mouseleave: hideDetail } }, cardBody(c.def)) : null),
+        el("span", {}, "Command zone: ", me.commandZone.length ? me.commandZone.map(c => nameOf(c.def)).join(", ") : "empty"), taxLines(me, "you"),
+        v.you.libraryTop ? el("span", {}, "Top of your library: ", v.you.libraryTop.map(c => el("button", { class: "linkish cardref", on: { click: () => showCard(c.def) } }, nameOf(c.def)))) : null),
       loose.length ? el("div", { class: "btns" }, loose.map(a => el("button", { class: "btn", on: { click: e => openActions([a], e.currentTarget) } }, actionLabel(a)))) : null),
-    el("div", { class: "hand", "aria-label": "your hand" }, v.you.hand.length ? v.you.hand.map((c, i) => handCard(c, i, v.you.hand.length)) : el("span", { class: "who" }, "Your hand is empty")));
+    me.commandZone.some(c => OFF.byOid.has(c.oid)) ? el("div", { class: "command", "aria-label": "command zone" },
+      me.commandZone.map(c => OFF.byOid.has(c.oid) ? el("button", { class: cardClasses(c.oid, c.def), "data-oid": c.oid, "aria-label": nameOf(c.def) + ", command zone", on: { click: e => onCardClick(c.oid, e), ...cardEvents(c.def, null, c.oid) } }, cardBody(c.def)) : null)) : null,
+    el("div", { class: "hand", "aria-label": "your hand" }, v.you.hand.length ? v.you.hand.map(handCard) : el("span", { class: "who" }, "Your hand is empty")));
 }
 
 // ------------------------------------------------------------------ the prompt line
@@ -1062,7 +1224,7 @@ function listButtons(p) {
 // A button for an option; one that names a card (§10: a searched card, §1: a revealed card) shows its text on hover or focus.
 function cardBtn(def, label, f, cls) {
   const on = { click: f };
-  if (def) Object.assign(on, { mouseenter: () => showDetail(def), focus: () => showDetail(def), mouseleave: hideDetail, blur: hideDetail });
+  if (def) Object.assign(on, cardEvents(def, null, null));
   return el("button", { class: "btn" + (cls ? " " + cls : ""), on }, label);
 }
 function orderButtons(p) {
@@ -1086,18 +1248,6 @@ function orderButtons(p) {
 }
 
 // ------------------------------------------------------------------ details, lists, end screen, start page
-function showDetail(def, p) {
-  const f = facts(def);
-  if (!f) { detail.hidden = true; return; }
-  detail.replaceChildren(
-    el("h4", {}, f.name + (f.cost ? "  " + f.cost : "")),
-    el("div", { class: "tl" }, (f.types || []).join(" ") + ((f.subtypes || []).length ? " — " + f.subtypes.join(" ") : "") + (f.power !== null ? "  " + f.power + "/" + f.toughness : "")),
-    el("p", {}, (p && p.text) || f.text || ""),
-    ...(p && p.damage ? [el("p", {}, "Damage marked: " + p.damage)] : []));
-  detail.hidden = false;
-}
-function hideDetail() { detail.hidden = true; }
-
 // A list of public cards (a graveyard); each name opens that card's text beside the list (§4).
 function showList(title, cards, owner) {
   const text = el("div", { class: "cardtext" }, el("p", { class: "lognote" }, cards.length ? "Click a card to read it." : ""));
@@ -1116,7 +1266,7 @@ function cardText(def) {
   if (!f) return [el("p", {}, nameOf(def))];
   return [el("h4", {}, f.name + (f.cost ? "  " + f.cost : "")),
     el("div", { class: "tl" }, (f.types || []).join(" ") + ((f.subtypes || []).length ? " — " + f.subtypes.join(" ") : "") + (f.power !== null && f.power !== undefined ? "  " + f.power + "/" + f.toughness : "")),
-    el("p", { class: "txt" }, f.text || "")];
+    el("p", { class: "txt" }, rulesText(def))];
 }
 // One card's text, from a name in the log, the combat panel or exile.
 function showCard(def, extra) {

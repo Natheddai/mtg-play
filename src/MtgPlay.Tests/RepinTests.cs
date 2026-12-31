@@ -278,7 +278,9 @@ public static partial class Program
         foreach (var c in cards.EnumerateObject())
             Assert(!c.Value.TryGetProperty("abilities", out _) && c.Value.TryGetProperty("text", out _), "facts carry text, not Abilities as well: " + c.Name);
         var js = AppJs();
-        Assert(!js.Contains("f.abilities") && !js.Contains(".abilities") && js.Contains("el(\"p\", {}, (p && p.text) || f.text || \"\")"), "app.js: the hover text is the card's text, once");
+        // The pointed card is a whole card face; its one rules line is the card's (or permanent's) text less the header.
+        Assert(!js.Contains("f.abilities") && !js.Contains(".abilities") && js.Contains("const text = (p && p.text) || (f && f.text) || \"\";")
+            && js.Split("el(\"span\", { class: \"kw\" }, rules)").Length == 2 && js.Contains("cardBody(def, p, true)"), "app.js: the hover text is the card's text, once");
     }
 
     // ---------------------------------------------------------------- §2.10
@@ -316,7 +318,7 @@ public static partial class Program
         using (var doc = JsonDocument.Parse(PromptJson(asg, v)))
             Eq(doc.RootElement.GetProperty("p").GetProperty("options")[0].GetProperty("def").GetString(), "gimli", "assign names its cards");
         var js = AppJs();
-        Assert(!js.Contains("the next engine update names them") && js.Contains("function cardBtn(def, label, f, cls)") && js.Contains("mouseenter: () => showDetail(def)"),
+        Assert(!js.Contains("the next engine update names them") && js.Contains("function cardBtn(def, label, f, cls)") && js.Contains("Object.assign(on, cardEvents(def, null, null))") && js.Contains("mouseenter: () => pointAt(def, p, key)"),
             "app.js: no numbered-cards hint; option buttons that name a card show its text");
     }
 }

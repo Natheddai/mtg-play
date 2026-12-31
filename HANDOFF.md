@@ -4,7 +4,8 @@
 Replaced each slice. Full text of older items: `docs/archive/handoff-archive.md`, block "2026-12-27 trim".
 
 ## State <!-- budget 1100 -->
-- **Version:** play 0.11.0 (milestone 5 fixes before friends; no friends zip yet).
+- **Version:** play 0.12.0 (screen A: new table and plain cards, `docs/SCREEN.md`; no friends zip until all planned
+  work is in).
 - **Pins:** engine 0.3.85 (`engine/0.3.85/PLAYER_API.md`); decks compiler `af253b9`, 303 of 305 lines (two banding
   lands are basics).
 - **Agents:** random-1 and random-2 1.7.0; bot-v1 1.8.0, `default@1.8.0` (`docs/BOT_V1.md` §20), is what the page plays.
@@ -17,6 +18,7 @@ Replaced each slice. Full text of older items: `docs/archive/handoff-archive.md`
 
 ## Open items <!-- budget 2900 -->
 - Fix what the user finds in the test build (bug-report files) first.
+- Screen: check a change with `tools/verify/screen.mjs`. Left for screen C: opponents' mana, "In effect now".
 - **O-14** A saved game without a bug report can't be replayed (record holds no decisions).
 - **O-12** Engine asks: (a) what other players did between your decisions, (c) a target count on target requests.
 - **O-20** Log gaps (who caused a change, hidden reasons, exile owner) wait on engine asks.

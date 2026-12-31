@@ -27,6 +27,7 @@ whose path has a space, hides the runner's .NET, starts the program from Explore
 ```bash
 dotnet publish src/MtgPlay.Ui -c Release -o out/local && cp -r decks out/local/decks
 node tools/verify/play.mjs --app out/local/MtgPlay.Ui.dll --games 4        # --only games | breaks | stops | rest, --seed N, --headed
+node tools/verify/screen.mjs --app out/local/MtgPlay.Ui.dll   # a made-up turn-40 table at 1920x1080: overlap, off screen, text size, contrast
 xvfb-run -a node tools/verify/versions.mjs --app out/local/MtgPlay.Ui.dll --old <a released build's MtgPlay.Ui.dll>
 ```
 A full game takes about 4 minutes, the break tries about 8.
