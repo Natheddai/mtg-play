@@ -360,14 +360,60 @@ public sealed class UiServer : IAsyncDisposable
             if (_o.ReportDir == null) return Error("this program has nowhere to save reports");
             try
             {
-                string text = BugReport.Write(new BugReport.Input(_game.GameSeed, _deck, SeatsFor(_deck), _game.SeatHandle(HumanSeat),
-                    _log!, _answers, _lastRejection, _problem, _result?.EndedBy, _opponents, _opponentVersion));
-                string name = BugReport.Save(_o.ReportDir, _game.GameSeed, text);
+                string name = BugReport.Save(_o.ReportDir, _game.GameSeed, ReportText());
                 return Write(w => { w.WriteBoolean("ok", true); w.WriteString("file", name); w.WriteString("folder", Path.GetFileName(_o.ReportDir)); });
             }
             catch (Exception e) { return Error("the report could not be saved: " + e.Message); }
         }
     }
+
+    private string ReportText() => BugReport.Write(new BugReport.Input(_game!.GameSeed, _deck, SeatsFor(_deck), _game.SeatHandle(HumanSeat),
+        _log!, _answers, _lastRejection, _problem, _result?.EndedBy, _opponents, _opponentVersion));
+
+    /// <summary>
+    /// Plays a bug report's game again: the same deck, seed, computer players and answers, through the same calls the
+    /// page makes. Returns the report as it reads at that point, or why it cannot be replayed. No port is opened.
+    /// </summary>
+    public (string? Report, string? Error) Replay(string report)
+    {
+        var lines = report.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+        // The last marker: an engine's error message above it cannot put one after the real one.
+        int at = lines.LastIndexOf(BugReport.ReplayMarker);
+        if (at < 0 || at + 1 >= lines.Count) return (null, "this is not a bug report: it has no replay data");
+        try
+        {
+            using var doc = JsonDocument.Parse(lines[at + 1]);
+            var data = doc.RootElement;
+            string play = data.GetProperty("play").GetString()!, engine = data.GetProperty("engine").GetString()!;
+            if (play != PlayVersion.Current || engine != EngineVersion.Current)
+                return (null, $"this report was saved by play {play} (engine {engine}); this copy is play {PlayVersion.Current} " +
+                    $"(engine {EngineVersion.Current}). Check out play {play} (git log --oneline --grep \"play {play}:\") and replay it there.");
+            lock (_lock)
+            {
+                var started = NewGame(Element(new { deck = data.GetProperty("deck").GetString(), seed = data.GetProperty("seed").GetUInt64(),
+                    opponents = data.GetProperty("opponents").GetString() }));
+                if (_game == null) return (null, "the game could not be started: " + started);
+                if (data.GetProperty("opponentVersion").GetString() != _opponentVersion)
+                    return (null, "the computer players are another version than in this report");
+                int n = 0;
+                foreach (var a in data.GetProperty("answers").EnumerateArray())
+                {
+                    int before = _answers.Count;
+                    string said = a.GetProperty("concede").GetBoolean() ? Concede() : AnswerReq(a);
+                    n++;
+                    // A refused answer or an engine error is part of the game; an answer that was not taken is not.
+                    if (_answers.Count != before + 1) return (null, $"the replay went a different way at answer {n}: {said}");
+                }
+                return (ReportText(), null);
+            }
+        }
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+        {
+            return (null, "the replay data could not be read: " + e.Message);
+        }
+    }
+
+    private static JsonElement Element<T>(T value) => JsonSerializer.SerializeToElement(value);
 
     private string Missing() => Write(w =>
     {

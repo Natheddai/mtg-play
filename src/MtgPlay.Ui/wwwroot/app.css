@@ -122,6 +122,8 @@ button { font: inherit; cursor: pointer; }
 .monarch { margin-left: 6px; padding: 0 6px; border-radius: 3px; background: #f3d36b; color: #3a2d00; font-size: var(--small); font-weight: 700; }
 .card.offer { box-shadow: 0 0 0 3px var(--offer), 0 0 10px rgba(255,201,74,.55); cursor: pointer; }
 .card.offer.dim { box-shadow: 0 0 0 2px rgba(255,201,74,.5); }
+.card.notarget { opacity: .65; cursor: pointer; }
+.tapmark { font-weight: 800; }
 .card.picked { box-shadow: 0 0 0 3px var(--picked), 0 0 10px rgba(95,214,224,.6); cursor: pointer; }
 .card.picked .art::before { content: "✓ picked"; position: absolute; left: 0; top: 0; padding: 0 3px; border-radius: 3px; background: #06373c; color: #fff; font-weight: 700; }
 .card.armed { box-shadow: 0 0 0 5px var(--picked); }
@@ -187,6 +189,7 @@ button.card { font-family: inherit; }
 .menu button { text-align: left; background: none; border: 0; color: var(--ink); padding: .45rem .6rem; border-radius: 5px; }
 .menu button:hover, .menu button:focus-visible { background: #3b5468; }
 .menu button.dim { color: var(--ink-dim); }
+.menu { max-width: 26rem; }
 .over { position: fixed; inset: 0; background: rgba(12,18,24,.72); display: grid; place-items: center; z-index: 50; }
 .over .box { background: var(--mat-3); border-radius: 14px; padding: 1.6rem 2rem; max-width: 520px; }
 .over h2 { font: 600 2rem/1.1 var(--sans); margin: 0 0 .6rem; }

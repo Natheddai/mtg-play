@@ -20,6 +20,7 @@ public static partial class Program
     private static void TriggerTargetTests()
     {
         Test("1.1.1 page: Wrathful Red Dragon's trigger offers players and other seats' creatures, no Dragon; the human picks an opponent, who takes the damage; replays", WrathfulOntoPlayer);
+        Test("0.13.0 page: a card with nothing legal to target is named with the engine's reason; a colour chosen on resolution is logged; a search with nothing to find asks with no options", NothingToTargetAndPublicChoice);
         Test("1.1.1 agents: random-1 and random-2 answer Wrathful Red Dragon's trigger (a player option among them); games replay", WrathfulAgents);
         Test("1.1.1 page (O-17): Arcane Encyclopedia's untargeted {3} activation, sent with an empty pool, is asked a ManaSourcesRequest (no rejection); Tap for me pays it and it draws; replays", EncyclopediaPaysWhileActivating);
     }
@@ -43,6 +44,55 @@ public static partial class Program
     }
 
     internal const int WrathfulSeed = 0;
+
+    /// <summary>Seat 0: Plains, Swords to Plowshares (no creature ever arrives) and Brave the Elements; the others only lands.</summary>
+    private static Runner.Setup EmptyTableBoard(Runner.Setup s)
+    {
+        string[] basics = { "plains", "island", "swamp", "mountain", "forest" };
+        var decks = s.SeatDecks.ToList();
+        decks[0] = WithLibrary(decks[0], Enumerable.Range(0, 99).Select(k => (k % 3) switch
+        { 0 => "plains", 1 => "swords_to_plowshares", _ => "brave_the_elements" }).ToList());
+        for (int i = 1; i < decks.Count; i++)
+        {
+            var lands = decks[i].Library.Where(basics.Contains).ToList();
+            decks[i] = WithLibrary(decks[i], Enumerable.Range(0, 99).Select(k => lands[k % lands.Count]).ToList());
+        }
+        return new Runner.Setup { SeatDecks = decks, Decks = s.Decks, Cards = s.Cards };
+    }
+
+    private static void NothingToTargetAndPublicChoice()
+    {
+        using var ui = new UiServerHandle(EmptyTableBoard);
+        ui.New("frodo", 2000);
+        bool told = false, cast = false, chosen = false;
+        for (int n = 0; n < 200 && !chosen; n++)
+        {
+            using var doc = JsonDocument.Parse(ui.State());
+            var view = doc.RootElement.GetProperty("view");
+            var prompt = view.GetProperty("prompt");
+            if (view.TryGetProperty("noTargets", out var none))
+                told |= none.EnumerateArray().Any(x => x.GetProperty("def").GetString() == "swords_to_plowshares" && x.GetProperty("reason").GetString()!.Length > 0);
+            chosen = doc.RootElement.GetProperty("log").ToString().Contains("chose white for");
+            if (chosen) break;
+            var opts = prompt.GetProperty("options").EnumerateArray().ToList();
+            var (pick, pairs) = Prompts.FirstOption(prompt);
+            if (prompt.GetProperty("kind").GetString() == nameof(PriorityActionRequest))
+            {
+                int Find(Func<JsonElement, bool> f) => opts.FindIndex(o => f(o));
+                int land = Find(o => o.GetProperty("action").GetString() == "PlayLand");
+                int brave = Find(o => o.GetProperty("action").GetString() == "CastSpell" && o.GetProperty("def").GetString() == "brave_the_elements"
+                    && o.GetProperty("affordable").GetBoolean());
+                if (land >= 0) pick = new[] { land };
+                else if (brave >= 0 && !cast) { pick = new[] { brave }; cast = true; }
+                else pick = new[] { Find(o => o.GetProperty("action").GetString() == "Pass") };
+            }
+            Assert(ui.Answer(prompt.GetProperty("requestId").GetInt32(), pick, pairs), "answer refused: " + prompt);
+        }
+        Assert(told, "Swords to Plowshares was never named as having nothing to target");
+        Assert(cast && chosen, "no colour choice in the log");
+        var js = File.ReadAllText(Path.Combine(Root, "src", "MtgPlay.Ui", "wwwroot", "app.js"));
+        Assert(js.Contains("There is nothing to find."), "app.js: a search with nothing to find says so");
+    }
 
     private static bool IsDragon(string? def) => def == Wrathful || def == VrondissId;
 

@@ -47,16 +47,11 @@ public sealed class BotProfile
     public IReadOnlyList<OptionalRule> Optional { get; init; } = Array.Empty<OptionalRule>();
     public bool OptionalDefault { get; init; } = true;
 
-    /// <summary>One "you may" row (§3e): the stack item's definition id and its sentence, "*" standing for the rule
-    /// number in brackets.</summary>
-    public sealed record OptionalRule(string Source, string Description, bool Answer)
+    /// <summary>One "you may" row (§3e): the definition id of the card whose stack item asks. The sentence is not
+    /// matched: it opens with what set the ability off (PlayerApi 1.37.0).</summary>
+    public sealed record OptionalRule(string Source, bool Answer)
     {
-        public bool Matches(string? source, string? description)
-        {
-            if (source != Source || description == null) return false;
-            var pattern = "^" + Regex.Escape(Description).Replace("\\(\\*\\)", "\\([^)]*\\)") + "$";
-            return Regex.IsMatch(description, pattern, RegexOptions.CultureInvariant);
-        }
+        public bool Matches(string? source) => source == Source;
     }
 
     /// <summary>The role of casting a card (its Adventure when adventure is true); null when the table has no key.</summary>
@@ -126,7 +121,7 @@ public sealed class BotProfile
             roles[p.Name] = w;
         }
         var optional = root.GetProperty("optional").EnumerateArray()
-            .Select(o => new OptionalRule(o.GetProperty("source").GetString()!, o.GetProperty("description").GetString()!, o.GetProperty("answer").GetBoolean()))
+            .Select(o => new OptionalRule(o.GetProperty("source").GetString()!, o.GetProperty("answer").GetBoolean()))
             .ToList();
 
         string Str(string k) => root.GetProperty(k).GetString() ?? throw new FormatException($"{source}: '{k}' is null");

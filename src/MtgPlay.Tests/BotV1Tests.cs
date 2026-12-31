@@ -15,10 +15,10 @@ namespace MtgPlay.Tests;
 /// </summary>
 public static partial class Program
 {
-    /// <summary>SHA-256 of profiles/default.json as committed for default@1.8.0 (1.8.0: the version only, for the commander damage rule; 1.7.0: summon_yojimbo trigger "removal"; 1.6.0: strionic_resonator copyTrigger, wyll_s_reversal never; 1.5.0: rows for the 0.8.0 decks; 1.4.1: Cori Mountain Monastery's ability "never", Winds of Abandon "removal"; 1.4.0: rows for Haven of the Spirit Dragon, Ossification, Return to Nature and Tyvar's Stand; 1.3.0: three protect, two removal rows) (test 22; 1.0.1 added the two Metzali rows,
+    /// <summary>SHA-256 of profiles/default.json as committed for default@1.9.0 (1.9.0: optional rows match by the source card only, the engine reworded trigger descriptions; 1.8.0: the version only, for the commander damage rule; 1.7.0: summon_yojimbo trigger "removal"; 1.6.0: strionic_resonator copyTrigger, wyll_s_reversal never; 1.5.0: rows for the 0.8.0 decks; 1.4.1: Cori Mountain Monastery's ability "never", Winds of Abandon "removal"; 1.4.0: rows for Haven of the Spirit Dragon, Ossification, Return to Nature and Tyvar's Stand; 1.3.0: three protect, two removal rows) (test 22; 1.0.1 added the two Metzali rows,
     /// decks cfe9a2f; 1.1.0 changed only the version, for bot v1.1's rules R1 and R2; 1.2.0 added rows for Cloudshift and
     /// Rile).</summary>
-    public const string DefaultProfileSha256 = "061de29235b3a5c394fcfe8c29d754255304c0588345de627e7828fe88a80b7f";
+    public const string DefaultProfileSha256 = "cabec92e4aebcf72d0903bca76a57dbf9188a52c140136d0265357809d4ca568";
     private const int BotGamesPerSeat = 6;
 
     private static void BotV1Tests()
@@ -370,7 +370,8 @@ public static partial class Program
         var v = b.Add("vrondiss_rage_of_ancients", 3, commander: true);
         b.Stack.Add(new StackItemView(60, StackItemKind.TriggeredAbility, "vrondiss_rage_of_ancients", 3, v.ObjectId, ImmutableArray<Target>.Empty, false, false, ""));
         Assert(Ask<OptionalEffectResponse>(NewBot(), b, new OptionalEffectRequest(1, 3, 60, 0, "Vrondiss, Rage of Ancients is dealt damage: you may (603.5).")).Use, "no to the Dragon Spirit");
-        Assert(Ask<OptionalEffectResponse>(NewBot(), b, new OptionalEffectRequest(1, 3, 60, 1, "Something new: you may (603.5).")).Use == BotProfile.Default.OptionalDefault, "the default not used");
+        b.Stack.Add(new StackItemView(61, StackItemKind.TriggeredAbility, "samurai_enforcers", 3, v.ObjectId, ImmutableArray<Target>.Empty, false, false, ""));
+        Assert(Ask<OptionalEffectResponse>(NewBot(), b, new OptionalEffectRequest(1, 3, 61, 0, "Something new: you may (603.5).")).Use == BotProfile.Default.OptionalDefault, "the default not used");
     }
 
     private static void BotSearch()
@@ -1091,7 +1092,7 @@ public static partial class Program
     {
         var path = Path.Combine(Root, BotProfile.DefaultPath);
         var p = BotProfile.Load(path);
-        Assert(p.Id == "default@1.8.0", p.Id);
+        Assert(p.Id == "default@1.9.0", p.Id);
         Assert(p.Sha256 == DefaultProfileSha256, $"profiles/default.json sha256 {p.Sha256}, pinned {DefaultProfileSha256}");
         var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
         foreach (var key in p.Roles.Keys)
@@ -1102,11 +1103,11 @@ public static partial class Program
             Assert(setup.Cards.TryGet(card, out _), $"role key {key} names no card of the pinned decks");
         }
         foreach (var row in p.Optional) Assert(setup.Cards.TryGet(row.Source, out _), $"optional row source {row.Source} not in the decks");
-        // The sentences as the pinned engine words them (seen in the in-game run): each row matches one.
+        // Each row's source card asked an optional effect in the in-game run.
         var seen = BotGames().Seen.Keys.Where(k => k.StartsWith("optional:", StringComparison.Ordinal))
             .Select(k => k["optional:".Length..].Split(" :: ", 2)).ToList();
         foreach (var row in p.Optional)
-            Assert(seen.Any(s => row.Matches(s[0], s[1])), $"optional row never matched the engine's sentence: {row.Source} \"{row.Description}\"");
+            Assert(seen.Any(s => row.Matches(s[0])), $"optional row never matched: {row.Source}");
         // A strict loader: an unknown key or role word is refused.
         var bad = File.ReadAllText(path).Replace("\"never\"", "\"sometimes\"");
         bool threw = false;

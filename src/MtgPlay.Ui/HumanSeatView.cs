@@ -135,6 +135,42 @@ public static class HumanSeatView
 
         WriteCards(w, "exile", v.Exile, defs);
 
+        // PlayerApi 1.37.0: why a spell or ability is not offered, and the effects that depend on a chosen word.
+        if (v.NoTargets is { IsDefaultOrEmpty: false } blocked)
+        {
+            w.WriteStartArray("noTargets");
+            foreach (var n in blocked)
+            {
+                defs.Add(n.DefinitionId);
+                w.WriteStartObject();
+                w.WriteNumber("oid", n.ObjectId);
+                w.WriteString("def", n.DefinitionId);
+                if (n.AbilityIndex is int ability) w.WriteNumber("ability", ability);
+                w.WriteString("reason", n.Reason);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+        }
+        if (v.ChosenEffects is { IsDefaultOrEmpty: false } effects)
+        {
+            w.WriteStartArray("chosenEffects");
+            foreach (var e in effects)
+            {
+                defs.Add(e.DefinitionId);
+                w.WriteStartObject();
+                w.WriteString("def", e.DefinitionId);
+                w.WriteNumber("controller", e.Controller);
+                w.WriteString("kind", e.Kind);
+                w.WriteString("chosen", e.Chosen);
+                w.WriteStartArray("affected");
+                foreach (var id in e.Affected) { w.WriteStartObject(); w.WriteNumber("oid", id); w.WriteEndObject(); }
+                w.WriteEndArray();
+                w.WriteString("until", e.Until);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+        }
+
         // The prompt before the card facts: it names definitions too.
         w.WritePropertyName("prompt");
         if (req == null) w.WriteNullValue();

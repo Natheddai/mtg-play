@@ -10,6 +10,7 @@ public static partial class Program
     private static void BugReportTests()
     {
         Test("report: the saved file has the build, seed and plain-words log, and its answers replay to the same file", ReportReplays);
+        Test("report: --replay gives a game with mulligans, a cancel and a concede back byte for byte, and refuses another version", ReportCommand);
         Test("report P2: the file is the same when seat 1's library order differs", ReportHidesOthers);
         Test("report: after an engine error the page is told, and the file holds the error without paths, names or addresses", ReportAfterError);
         Test("missing: every deck line that is not supported is listed, from the deck files", MissingCards);
@@ -70,6 +71,49 @@ public static partial class Program
 
         string conceded = ReportAfter(3, concede: true);
         Assert(conceded.Contains("\"concede\":true") && conceded.Contains("The game had ended: "), "a conceded game's report");
+    }
+
+    private static void ReportCommand()
+    {
+        string dir = TempDir();
+        using var ui = new Ui(UiOpts() with { ReportDir = dir });
+        ui.Post("/api/new", new { deck = "frodo", seed = 2000 });
+        int mulligans = 0, cancels = 0;
+        for (int n = 0; n < 400 && (cancels == 0 || n < 40); n++)
+        {
+            using var doc = JsonDocument.Parse(ui.State());
+            Assert(doc.RootElement.GetProperty("game").GetProperty("end").ValueKind == JsonValueKind.Null, "the game is still going");
+            var prompt = doc.RootElement.GetProperty("view").GetProperty("prompt");
+            string type = prompt.GetProperty("kind").GetString()!;
+            int rid = prompt.GetProperty("requestId").GetInt32();
+            var options = prompt.GetProperty("options").EnumerateArray().ToList();
+            object? body = null;
+            if (type == "MulliganRequest" && mulligans < 2) { mulligans++; body = new { requestId = rid, pick = new[] { 1 } }; }
+            else if (cancels == 0 && prompt.GetProperty("cancelable").GetBoolean()) { cancels++; body = new { requestId = rid, cancel = true }; }
+            else if (cancels == 0 && type == "PriorityActionRequest")
+            {
+                // Play a land or start a cast, so that something can be backed out of.
+                int i = options.FindIndex(o => o.GetProperty("action").GetString() != "Pass" && o.GetProperty("affordable").GetBoolean());
+                if (i >= 0) body = new { requestId = rid, pick = new[] { i } };
+            }
+            if (body == null) ClickFirst(ui, prompt);
+            else Assert(ui.Post("/api/answer", body).GetProperty("ok").GetBoolean(), "answer refused at " + type);
+        }
+        Eq(mulligans, 2, "mulligans");
+        Eq(cancels, 1, "cancels");
+        ui.Post("/api/concede", new { });
+        string text = SaveReport(ui, dir);
+        Assert(text.Contains("\"cancel\":true") && text.Contains("\"concede\":true"), "the report holds both");
+
+        string file = Path.Combine(dir, "in.txt"), again = Path.Combine(dir, "again.txt");
+        File.WriteAllText(file, text, new System.Text.UTF8Encoding(false));
+        Eq(MtgPlay.Ui.Program.Run(new[] { "--replay", file, "--write", again, "--decks", DecksDir }, _ => null).Result, 0, "exit code");
+        Assert(File.ReadAllBytes(again).SequenceEqual(File.ReadAllBytes(file)), "replayed byte for byte:\n" + File.ReadAllText(again));
+
+        var other = new UiServer(new UiOptions { DecksDir = DecksDir })
+            .Replay(text.Replace("\"play\":\"" + PlayVersion.Current + "\"", "\"play\":\"0.1.0\""));
+        Assert(other.Report == null && other.Error!.Contains("Check out play 0.1.0"), "another version: " + other.Error);
+        Assert(new UiServer(new UiOptions { DecksDir = DecksDir }).Replay("hello").Error!.Contains("no replay data"), "not a report");
     }
 
     private static void ReportHidesOthers()

@@ -17,3 +17,11 @@ program; if only the window is closed, it stops by itself a few minutes later. D
 opens the running game, and if a different version is running it offers to close that one first. Finished games are appended to
 `out/human-games.jsonl` (play-record/2, agent `human`). **Report a bug** saves the seed, the game log in plain words
 and your answers to the `bug-reports` folder beside the program.
+
+To play a bug report again, from a clone at the version the report names (another version is refused and told which):
+
+```bash
+dotnet run --project src/MtgPlay.Ui -c Release -- --replay <report.txt> [--write <file>]
+```
+
+It uses the report's seed, decks and answers, then shows (or writes) the report as it reads at that point.

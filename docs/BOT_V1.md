@@ -74,7 +74,7 @@ supported card of the four pinned decks (a test checks it, §7). The alternative
 | `ArrangeLibraryTopRequest` (10) | cards | Cheapest first on top (mana value low first), so the next draws are castable. | definition id, object id |
 | `AssignFoundCardsRequest` (9) | cards, `Slots` | Cultivate: the land making the colour the hand needs most goes to the first slot (battlefield); the rest in order. | §5 search order |
 | `CommanderZoneChoiceRequest` (274) | | Always yes (command zone; user's rule, CR 903.9a/b). | |
-| `OptionalEffectRequest` (339) | `SourceStackId` → the stack item's `DefinitionId` and `Description` | The profile's `optional` table (§3e); default for one not in it: yes. | |
+| `OptionalEffectRequest` (339) | `SourceStackId` → the stack item's `DefinitionId` | The profile's `optional` table (§3e); default for one not in it: yes. | |
 
 Any other request type fails the game with its name (`UnknownRequestKind`, as random-1). A menace-style rejection has
 no follow-up in bot v1: it never proposes a lone block on a creature with `menace` in its keywords (§5), so a rejection
@@ -111,9 +111,8 @@ The dials live in a file, not in code. Integers only (P6: byte-stable). Exact sh
     "the_autonomous_furnace": "tapLand", "the_hunter_maze": "tapLand"
   },
   "optional": [
-    { "source": "frodo_determined_hero", "description": "Frodo, Determined Hero attacks: you may (*).", "answer": true },
-    { "source": "frodo_determined_hero", "description": "Frodo, Determined Hero ETB: you may (*).", "answer": true },
-    { "source": "vrondiss_rage_of_ancients", "description": "Vrondiss, Rage of Ancients is dealt damage: you may (*).", "answer": true }
+    { "source": "frodo_determined_hero", "answer": true },
+    { "source": "vrondiss_rage_of_ancients", "answer": true }
   ],
   "optionalDefault": true
 }
@@ -526,3 +525,11 @@ by double strike), at most 21: nothing below 7, 4 at 14, 11 at 21.
 - **Removal.** Targets are ranked, and the removal patience judged, by value plus threat.
 - **Attacking.** A commander goes first for an opponent its next hit would take to 21. The attack must still pass the
   safety checks of §5; if it fails them there, the usual opponent is tried.
+
+## 21. 1.9.0 (play 0.13.0: engine 0.3.87)
+
+- **A creature type chosen as a permanent enters** (Herald's Horn, Door of Destinies) is the offered type that most of
+  the bot's own cards have, over its battlefield, hand, command zone and graveyard. Before, it was the first one listed.
+- **"You may" rows** match by the asking card alone: the engine's sentence opens with what set the ability off.
+- **Commander double strike** counts both hits in §20. It counted one (the keyword's name was matched wrongly).
+- Sums of the engine's numbers are held at ±1,000,000,000, as the engine holds each of them.
