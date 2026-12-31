@@ -51,4 +51,4 @@ python3 tools/docs-lint.py                              # before pushing a chang
   `docs/archive/handoff-archive.md`, never deleted.
 
 ## Read when needed
-`docs/INVARIANTS.md` (rule text and tests). Not `rulings/`, `reports/`, `docs/archive/` unless something names a part.
+`docs/SCREEN.md` before any UI work (design principles and the screen spec). `docs/INVARIANTS.md` (rule text and tests). Not `rulings/`, `reports/`, `docs/archive/` unless something names a part.
