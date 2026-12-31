@@ -78,6 +78,14 @@ jobs:
         run: |
           app="$(cygpath -u "$RUNNER_TEMP")/My Games/mtg-play-$VERSION/MtgPlay.Ui.exe"
           node tools/verify/play.mjs --app "$(cygpath -m "$app")" --games "$GAMES" --seed "$SEED" --only ${{ matrix.part }} --headed --out out/verify
+      - name: the screen check (a made-up turn-40 table at 1920x1080, normal and Large text)
+        if: matrix.part == 'games'
+        shell: bash
+        env:
+          DOTNET_ROOT: C:\nonexistent
+        run: |
+          app="$(cygpath -u "$RUNNER_TEMP")/My Games/mtg-play-$VERSION/MtgPlay.Ui.exe"
+          node tools/verify/screen.mjs --app "$(cygpath -m "$app")" --out out/verify
       - name: the report
         if: always()
         run: cat out/verify/report.md
