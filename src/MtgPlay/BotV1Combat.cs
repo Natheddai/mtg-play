@@ -160,6 +160,10 @@ public sealed partial class BotV1Core
             // The monarch first (one hit takes the crown, CR 726.2), the usual player when that attack is refused.
             var defenders = _view.Monarch is int m && m != usual && a.CanAttackPlayerIndices.Contains(m) ? new[] { m, usual } : new[] { usual };
             var me = Permanent(a.CreatureId);
+            // A commander goes first for the opponent its damage can finish (903.10a).
+            if (me?.CommanderKey != null && order.Where(d => a.CanAttackPlayerIndices.Contains(d)
+                    && CommanderTaken(d, me) + CombatHit(me) >= LethalCommanderDamage).Select(d => (int?)d).FirstOrDefault() is int finish)
+                defenders = defenders.Where(d => d != finish).Prepend(finish).ToArray();
             foreach (var def in defenders)
             {
                 var att = new AttackAssignment(a.CreatureId, def);
@@ -317,6 +321,10 @@ public sealed partial class BotV1Core
 
     // ---------------------------------------------------------------- blocking (§5)
 
+    /// <summary>The damage an attacker would deal to bot v1: from the preview, else its power.</summary>
+    private int Incoming(CombatPreview? p, int attackerId) =>
+        p != null && !Unknown(p) ? DamageToMe(p, attackerId) : Permanent(attackerId) is { } a ? CombatHit(a) : 0;
+
     private DeclareBlockersResponse Block(DeclareBlockersRequest r)
     {
         _previews = 0;
@@ -353,12 +361,16 @@ public sealed partial class BotV1Core
         {
             var last = pv;
             var next = atMe.Where(a => !blocked.Contains(a))
-                .Select(a => (Attacker: a, Dmg: last != null && !Unknown(last) ? DamageToMe(last, a) : Permanent(a)?.Power ?? 0))
-                .OrderByDescending(x => x.Dmg).ThenBy(x => x.Attacker)
-                .Select(x => (x.Attacker, Blocker: canBlock.Where(kv => !used.Contains(kv.Key) && kv.Value.Contains(x.Attacker)
-                        && !(Permanent(kv.Key) is { } bpv && IsOwnCommander(bpv)))
-                    .Select(kv => Permanent(kv.Key)).Where(p => p != null)
-                    .OrderBy(p => PermanentValue(p!)).ThenBy(p => p!.ObjectId).Select(p => (int?)p!.ObjectId).FirstOrDefault()))
+                .Select(a => (Attacker: a, Dmg: Incoming(last, a)))
+                // A commander that would reach 21 is stopped before the biggest damage (903.10a), with bot v1's own
+                // commander if nothing else can.
+                .Select(x => (x.Attacker, x.Dmg, Finishes: Permanent(x.Attacker) is { } ap && ap.CommanderKey != null
+                    && CommanderTaken(_seat, ap) + x.Dmg >= LethalCommanderDamage))
+                .OrderByDescending(x => x.Finishes).ThenByDescending(x => x.Dmg).ThenBy(x => x.Attacker)
+                .Select(x => (x.Attacker, Blocker: canBlock.Where(kv => !used.Contains(kv.Key) && kv.Value.Contains(x.Attacker))
+                    .Select(kv => Permanent(kv.Key)).Where(p => p != null && (x.Finishes || !IsOwnCommander(p)))
+                    .OrderBy(p => IsOwnCommander(p!)).ThenBy(p => PermanentValue(p!)).ThenBy(p => p!.ObjectId)
+                    .Select(p => (int?)p!.ObjectId).FirstOrDefault()))
                 .FirstOrDefault(x => x.Blocker != null);
             if (next.Blocker is not int chump) break;
             blocks.Add(new BlockAssignment(chump, next.Attacker));
@@ -369,7 +381,8 @@ public sealed partial class BotV1Core
             lose = Loses(pv);
         }
 
-        // 2. Value blocks: kills it and survives first, then trades where the attacker is worth more.
+        // 2. Value blocks: kills it and survives first, then trades where the attacker is worth more, then a blocker given
+        // up to keep a commander from nearing 21. A commander counts its threat (§20) on top of its value.
         while (true)
         {
             (int Cat, int Gain, int A, int B, bool AD, bool BD)? best = null;
@@ -386,9 +399,10 @@ public sealed partial class BotV1Core
                     bool ad = Gone(p, a), bd = Gone(p, b);
                     if (Permanent(b) is { } bv && IsOwnCommander(bv) && bd) continue;   // the commander blocks only when it survives
                     int va = Permanent(a) is { } x ? PermanentValue(x) : 0, vb = Permanent(b) is { } y ? PermanentValue(y) : 0;
-                    int cat = ad && !bd ? 2 : ad && bd && va > vb ? 1 : 0;
+                    int threat = Permanent(a) is { } ap && DamageToMe(p, a) < Incoming(pv, a) ? CommanderThreat(ap) : 0;
+                    int cat = ad && !bd ? 3 : ad && bd && va + threat > vb ? 2 : threat > vb ? 1 : 0;
                     if (cat == 0) continue;
-                    int g = Gain(p);
+                    int g = Gain(p) + threat;
                     if (best is not { } cur || cat > cur.Cat || (cat == cur.Cat && (g > cur.Gain || (g == cur.Gain && (a < cur.A || (a == cur.A && b < cur.B))))))
                         best = (cat, g, a, b, ad, bd);
                 }

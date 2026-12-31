@@ -151,6 +151,16 @@ public static partial class Program
         Expect("stack-put spell", a with { Stack = ImmutableArray.Create(spell) }, "Seat 2 cast lightning_bolt, targeting Seat 3");
         Expect("stack-put trigger", a with { Stack = ImmutableArray.Create(trig) }, "Soul_warden triggered: When a creature enters, gain 1 life");
         Expect("stack-put activated", a with { Stack = ImmutableArray.Create(act) }, "You activated basilisk_collar: Equip {2}");
+        // Modes, X and as-enters choices (public): as the engine's description and X give them.
+        var modal = spell with { DefinitionId = "klauths_will", Targets = ImmutableArray<Target>.Empty, Description = "Breathe Flame.\nX = 2.", X = 2 };
+        Expect("stack-put modes", a with { Stack = ImmutableArray.Create(modal) }, "Seat 2 cast klauths_will: Breathe Flame. X = 2.");
+        var xAbility = act with { X = 3 };
+        Expect("stack-put X", a with { Stack = ImmutableArray.Create(xAbility) }, "You activated basilisk_collar with X = 3: Equip {2}");
+        var horn = Perm(a, 9120, "heralds_horn", 1) with { Chosen = "Dragon" };
+        Expect("chosen", a with { Battlefield = a.Battlefield.Add(horn) },
+            "Heralds_horn entered the battlefield under Seat 2’s control\nHeralds_horn: Dragon was chosen");
+        var held = a with { Battlefield = a.Battlefield.Add(horn) };
+        Eq(LogText(held, held), "", "a choice is logged once");
         var withSpell = a with { Stack = ImmutableArray.Create(spell) };
         string got = LogText(withSpell, WithSeat(a, 1, s => s with { Graveyard = s.Graveyard.Add(new CardView(9101, "lightning_bolt")) }));
         Eq(got, "Lightning_bolt left the stack, to Seat 2’s graveyard", "stack-leave to graveyard");

@@ -174,7 +174,11 @@ public sealed class GameLog
                 case StackItemKind.TriggeredAbility: parts.AddRange(new[] { C(s.DefinitionId), T(" triggered") }); break;
                 default: parts.AddRange(new[] { P(s.Controller), T(" activated "), C(s.DefinitionId) }); break;
             }
-            if (s.Kind != StackItemKind.Spell && !string.IsNullOrEmpty(s.Description)) parts.Add(T(": " + (s.Targets.IsDefaultOrEmpty ? s.Description : s.Description.TrimEnd('.'))));
+            // Modes and X are public (700.2, 601.2b): the engine's description says the modes (and X) of a spell, the
+            // sentence of an ability; X is added where the description doesn't say it.
+            string said = (s.Description ?? "").Replace("\n", " ");
+            if (s.X is int x && !said.Contains("X = ", StringComparison.Ordinal)) parts.Add(T(" with X = " + N(x)));
+            if (said.Length > 0) parts.Add(T(": " + (s.Targets.IsDefaultOrEmpty ? said : said.TrimEnd('.'))));
             if (!s.Targets.IsDefault && s.Targets.Length > 0)
             {
                 parts.Add(T(", targeting "));
@@ -227,6 +231,10 @@ public sealed class GameLog
             var name = p.IsToken ? new[] { T("A "), C(p.DefinitionId), T(" token") } : new[] { C(p.DefinitionId) };
             E("bf-enter", name.Concat(new[] { T(" entered the battlefield under "), Ps(p.Controller), T(" control") }).ToImmutableArray());
         }
+
+        // The choice made as a permanent entered (614.12a), public on the view.
+        foreach (var p in b.Battlefield.Where(p => p.Chosen != null && !(oldBf.TryGetValue(p.ObjectId, out var q) && q.Chosen == p.Chosen)))
+            E("chosen", ImmutableArray.Create(C(p.DefinitionId), T(": " + p.Chosen + " was chosen")));
 
         // Public zones: what else arrived, and what left a graveyard or exile without a line above.
         foreach (var (seat, c) in newGrave) E("graveyard-add", ImmutableArray.Create(C(c.DefinitionId), T(" was put into "), Ps(seat), T(" graveyard")));

@@ -121,7 +121,7 @@ async function reportBug() {
 
 // "Known problems" (the one list of faults a player should know of; review it with every new build: the verify skill).
 const KNOWN_FAULTS = [
-  "Crucible of the Spirit Dragon and Haven of the Spirit Dragon: a Dragon that only their mana can pay for is not offered until that mana is made. Use the land first, then cast.",
+  "Crucible of the Spirit Dragon: a Dragon that only the mana from its storage counters can pay for is not offered until that mana is made. Use the land first, then cast.",
   "The game log may not say that a search found nothing: when there was no card you could take, or when another player searched.",
   "A spell that would cost less aimed at a certain target may show dimmed. Press it anyway: it casts if you can pay for it with that target.",
   "On a very large board the computer players can take many seconds to move, rarely longer. Wait: the game has not frozen.",
@@ -677,6 +677,7 @@ function stackList() {
       el("div", { class: "nm" }, nameOf(s.def)),
       el("div", { class: "sub" }, what + ", " + (s.controller === view().you.seat ? "yours" : seatName(s.controller) + "’s")),
       s.description ? el("div", { class: "sub" }, s.description) : null,
+      s.x !== undefined && !(s.description || "").includes("X = ") ? el("div", { class: "sub" }, "X = " + s.x) : null,
       s.targets.length ? el("div", { class: "sub" }, "Targets: " + s.targets.map(targetText).join(", ")) : null);
   }));
 }

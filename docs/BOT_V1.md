@@ -512,3 +512,17 @@ card without a row in it is played by the general rules.
   Relic) takes the one with the highest mana value.
 - **Summon: Yojimbo, chapter I** is removal: the biggest threat among the offered permanents.
 - **An attack tax** changes nothing in how attacks are chosen: an attack bot v1 would not make for free is not paid for.
+
+## 20. 1.8.0 (play 0.11.0: commander damage, CR 903.10a)
+
+Read from the seat's own view, one total per commander: two commanders' damage is never added together. A commander's
+**threat** is `t² / 40` (whole numbers), where `t` is what bot v1 has taken from it plus its next hit (power, doubled
+by double strike), at most 21: nothing below 7, 4 at 14, 11 at 21.
+
+- **Blocking.** A preview that says bot v1 loses still starts the chump blocks, and a commander that would reach 21 is
+  chumped before any bigger damage, with bot v1's own commander when nothing else can block it. A value block counts
+  the threat on top of the attacker's value when it stops some of that commander's damage: a trade where value plus
+  threat beats the blocker's value, and last, a blocker given up when the threat alone beats it.
+- **Removal.** Targets are ranked, and the removal patience judged, by value plus threat.
+- **Attacking.** A commander goes first for an opponent its next hit would take to 21. The attack must still pass the
+  safety checks of §5; if it fails them there, the usual opponent is tried.
