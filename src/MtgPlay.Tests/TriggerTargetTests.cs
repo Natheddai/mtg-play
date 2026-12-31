@@ -21,6 +21,7 @@ public static partial class Program
     {
         Test("1.1.1 page: Wrathful Red Dragon's trigger offers players and other seats' creatures, no Dragon; the human picks an opponent, who takes the damage; replays", WrathfulOntoPlayer);
         Test("0.13.0 page: a card with nothing legal to target is named with the engine's reason; a colour chosen on resolution is logged; a search with nothing to find asks with no options", NothingToTargetAndPublicChoice);
+        Test("0.13.0 page: an effect that rests on a chosen colour is in the view while it lasts", ChosenEffectOnScreen);
         Test("1.1.1 agents: random-1 and random-2 answer Wrathful Red Dragon's trigger (a player option among them); games replay", WrathfulAgents);
         Test("1.1.1 page (O-17): Arcane Encyclopedia's untargeted {3} activation, sent with an empty pool, is asked a ManaSourcesRequest (no rejection); Tap for me pays it and it draws; replays", EncyclopediaPaysWhileActivating);
     }
@@ -58,6 +59,51 @@ public static partial class Program
             decks[i] = WithLibrary(decks[i], Enumerable.Range(0, 99).Select(k => lands[k % lands.Count]).ToList());
         }
         return new Runner.Setup { SeatDecks = decks, Decks = s.Decks, Cards = s.Cards };
+    }
+
+    /// <summary>The same with a Devoted Retainer ({W}) in place of Swords, so that Brave the Elements covers a creature.</summary>
+    private static Runner.Setup CoveredCreatureBoard(Runner.Setup s)
+    {
+        var t = EmptyTableBoard(s);
+        var decks = t.SeatDecks.ToList();
+        decks[0] = WithLibrary(decks[0], decks[0].Library.Select(c => c == "swords_to_plowshares" ? "devoted_retainer" : c).ToList());
+        return new Runner.Setup { SeatDecks = decks, Decks = t.Decks, Cards = t.Cards };
+    }
+
+    private static void ChosenEffectOnScreen()
+    {
+        using var ui = new UiServerHandle(CoveredCreatureBoard);
+        ui.New("frodo", 2000);
+        bool creature = false, cast = false;
+        for (int n = 0; n < 200; n++)
+        {
+            using var doc = JsonDocument.Parse(ui.State());
+            var view = doc.RootElement.GetProperty("view");
+            var prompt = view.GetProperty("prompt");
+            if (view.TryGetProperty("chosenEffects", out var effects))
+            {
+                var e = effects[0];
+                Eq(e.GetProperty("def").GetString(), "brave_the_elements", "the effect's card");
+                Eq(e.GetProperty("chosen").GetString(), "W", "the chosen colour");
+                Assert(e.GetProperty("affected").GetArrayLength() > 0, "the creature it covers");
+                return;
+            }
+            var opts = prompt.GetProperty("options").EnumerateArray().ToList();
+            var (pick, pairs) = Prompts.FirstOption(prompt);
+            if (prompt.GetProperty("kind").GetString() == nameof(PriorityActionRequest))
+            {
+                int Find(string action, string? def = null) => opts.FindIndex(o => o.GetProperty("action").GetString() == action
+                    && (def == null || o.GetProperty("def").GetString() == def) && (action != "CastSpell" || o.GetProperty("affordable").GetBoolean()));
+                int land = Find("PlayLand"), retainer = Find("CastSpell", "devoted_retainer"), brave = Find("CastSpell", "brave_the_elements");
+                if (land >= 0) pick = new[] { land };
+                else if (retainer >= 0 && !creature) { pick = new[] { retainer }; creature = true; }
+                else if (brave >= 0 && creature && !cast && view.GetProperty("battlefield").EnumerateArray().Any(x => x.GetProperty("def").GetString() == "devoted_retainer"))
+                { pick = new[] { brave }; cast = true; }
+                else pick = new[] { Find("Pass") };
+            }
+            Assert(ui.Answer(prompt.GetProperty("requestId").GetInt32(), pick, pairs), "answer refused: " + prompt);
+        }
+        throw new Exception($"no effect in the view (creature cast {creature}, Brave cast {cast})");
     }
 
     private static void NothingToTargetAndPublicChoice()
