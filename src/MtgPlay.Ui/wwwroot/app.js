@@ -694,6 +694,14 @@ function manaCost(cost) {
 const TYPE_ORDER = ["Creature", "Planeswalker", "Battle", "Land", "Artifact", "Enchantment", "Instant", "Sorcery"];
 const mainType = types => TYPE_ORDER.find(t => types.includes(t)) || types[0] || "";
 
+// The engine's card text opens with a line of name, cost and types, which a card face already shows.
+function rulesText(def, p) {
+  const f = facts(def);
+  const text = (p && p.text) || (f && f.text) || "";
+  const [first, ...rest] = text.split("\n");
+  return f && first.startsWith(f.name + " ") && first.includes(" — ") ? rest.join("\n") : text;
+}
+
 // A card's face. full = the card pointed at: every label, every line, nothing cut.
 function cardBody(def, p, full) {
   const f = facts(def) || {};
@@ -729,9 +737,10 @@ function cardBody(def, p, full) {
   const typeLine = types.join(" ") + (subs.length ? " — " + subs.join(" ") : "");
   const kind = subs.includes("Equipment") ? "Equipment" : subs.includes("Aura") ? "Aura" : mainType(types);
   const symbol = SYMBOLS[kind] ? kind : mainType(types);
+  const rules = rulesText(def, p);
   const text = [
     kws.length ? el("span", { class: "kw" }, kws.map(keywordText).join(", ")) : null,
-    (p && p.text) || f.text ? el("span", { class: "kw" }, (p && p.text) || f.text || "") : null,
+    rules ? el("span", { class: "kw" }, rules) : null,
   ];
   const colors = (p ? p.colors : f.colors) || [];
   const marks = f.cost ? manaCost(f.cost) : colors.length ? el("span", { class: "cost", role: "img", "aria-label": colors.join(" and ") }, colors.map(c => manaSymbol(COLOR_LETTER[c] || c[0]))) : null;
@@ -1257,7 +1266,7 @@ function cardText(def) {
   if (!f) return [el("p", {}, nameOf(def))];
   return [el("h4", {}, f.name + (f.cost ? "  " + f.cost : "")),
     el("div", { class: "tl" }, (f.types || []).join(" ") + ((f.subtypes || []).length ? " — " + f.subtypes.join(" ") : "") + (f.power !== null && f.power !== undefined ? "  " + f.power + "/" + f.toughness : "")),
-    el("p", { class: "txt" }, f.text || "")];
+    el("p", { class: "txt" }, rulesText(def))];
 }
 // One card's text, from a name in the log, the combat panel or exile.
 function showCard(def, extra) {

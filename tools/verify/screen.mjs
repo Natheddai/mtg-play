@@ -35,7 +35,9 @@ function madeUp() {
   ];
   kinds.forEach((k, i) => v.cards["x" + i] = { name: k[0], types: k[1], subtypes: k[2], colors: k[3], cost: k[4], keywords: k[5],
     power: k[1].includes("Creature") ? 3 : null, toughness: k[1].includes("Creature") ? 4 : null,
-    text: "Whenever this becomes the target of a spell, draw a card, then discard a card." });
+    // The engine's shape: a line of name, cost and types, then the rules; "Grove Warden" has none.
+    text: k[0] + (k[4] ? " " + k[4] : "") + " — " + k[1].join(" ") + (k[2].length ? " — " + k[2].join(" ") : "") +
+      (i === 1 ? "" : "\nWhenever this becomes the target of a spell, draw a card, then discard a card.") });
   let oid = 9000;
   const bf = [];
   const put = (seat, i, more) => {
@@ -62,6 +64,7 @@ function madeUp() {
     s.life = seat === v.you.seat ? 7 : 1234567;
     s.commandZone = [];
   }
+  bf[2].text = v.cards[bf[2].def].text + " (its own text)";   // a permanent's own text has the same shape
   v.battlefield = bf;
   v.turn = 40;
   v.status = { ...v.status, isPreGame: false };
@@ -110,6 +113,11 @@ function inspect(minName) {
     const size = parseFloat(getComputedStyle(e).fontSize);
     if (size < minName) { bad.push("card name at " + size + "px: " + e.textContent); break; }
   }
+  const headed = [...document.querySelectorAll(".card")].filter(c => {
+    const name = c.querySelector(".nm")?.textContent;
+    return [...c.querySelectorAll(".rules .kw")].some(t => t.textContent.startsWith(name + " "));
+  });
+  if (headed.length) bad.push("card text starts with its header line: " + headed.length + ", first " + what(headed[0]));
   // Contrast (WCAG 2.x) of every piece of text against what is behind it.
   const rgba = s => { const n = s.match(/[\d.]+/g).map(Number); return { c: n.slice(0, 3), a: n.length > 3 ? n[3] : 1 }; };
   const lum = c => c.map(x => x / 255).map(x => x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4).reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0);
