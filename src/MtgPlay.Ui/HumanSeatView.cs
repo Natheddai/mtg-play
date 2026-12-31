@@ -128,6 +128,7 @@ public static class HumanSeatView
             w.WriteBoolean("isCopy", s.IsCopy);
             w.WriteBoolean("asAdventure", s.AsAdventure);
             w.WriteString("description", s.Description);
+            if (s.X is int x) w.WriteNumber("x", x);
             w.WriteEndObject();
         }
         w.WriteEndArray();

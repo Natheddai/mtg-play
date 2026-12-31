@@ -4,12 +4,12 @@
 Replaced each slice. Full text of older items: `docs/archive/handoff-archive.md`, block "2026-12-27 trim".
 
 ## State <!-- budget 1100 -->
-- **Version:** play 0.10.0 (milestone 3 done).
-- **Pins:** engine 0.3.83 (`engine/0.3.83/PLAYER_API.md`); decks compiler `af253b9`, 303 of 305 lines (two banding
+- **Version:** play 0.11.0 (milestone 5 fixes before friends; no friends zip yet).
+- **Pins:** engine 0.3.85 (`engine/0.3.85/PLAYER_API.md`); decks compiler `af253b9`, 303 of 305 lines (two banding
   lands are basics).
-- **Agents:** random-1 and random-2 1.7.0; bot-v1 1.7.0, `default@1.7.0` (`docs/BOT_V1.md` §19), is what the page plays.
+- **Agents:** random-1 and random-2 1.7.0; bot-v1 1.8.0, `default@1.8.0` (`docs/BOT_V1.md` §20), is what the page plays.
   Mulligan keeps 7 with 2-6 lands and a spell while decks have many stand-ins (user, 2026-12-05).
-- **Seeds:** 2000-2999 practice; 0-999 and 5000-14999 used by judging; name a fresh range (15000 on) next time.
+- **Seeds:** 2000-2999 practice; 0-999 and 5000-15999 used by judging; name a fresh range (16000 on) next time.
 - **CI parts:** `rest`, `games` (slow real games and the 100-game run), `bot`, `menus`, `coverage`.
 - **Records:** play-record/2, play-summary/4, play-join/1 (`docs/RECORD.md`); goldens in `tests/golden/`.
 - **Windows build:** artifact `mtg-play-<version>-windows`, only when all `verify-windows` jobs pass
@@ -32,5 +32,7 @@ Replaced each slice. Full text of older items: `docs/archive/handoff-archive.md`
 - **O-27** PR 19 review F3 (slow menu test) and F5 (engine-error path) carried.
 - **O-29** Seeds 7349 and 7433 ran past 1 hour on engine 0.3.66; not re-run.
 - **O-33** bot-v1 can think long on a huge board (58 s rigged, 16 s real); in Known problems.
+- Auto-pass complaint (2026-12-31) not reproduced as a fault; stopping for plain sacrifice-draws is a user question.
+- Bots always name "Advisor" for as-enters creature types (Herald's Horn and similar).
 - **O-11** Decks play many lands; mulligan dial `keep7MaxLands` 6 stays until the user rules.
 - Engine ask: graveyard order (CR 404.3). Untried by machine: SmartScreen, Explorer unzip, a PC without Edge.

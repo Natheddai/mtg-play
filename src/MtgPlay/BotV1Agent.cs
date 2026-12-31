@@ -10,13 +10,14 @@ namespace MtgPlay;
 /// 0.9.0 (step 2a): everything but combat. 1.0.0 (ruling PLAY-2026-12-17-bot-v1-step2b): attacks and blocks by §5
 /// through the engine's combat preview (PlayerApi 1.5.0), asked of its own seat. 1.1.0 (ruling
 /// PLAY-2026-12-17-bot-v1-vrondiss): keep-home only when it saves bot v1 (R1); a one-shot attacker is spent either way (R2).
+/// 1.8.0 (ruling PLAY-2026-12-31-fixes-before-friends): commander damage in blocks, removal and attacks (§20).
 /// 1.7.0 (ruling PLAY-2026-12-26-finish-303): the finished decks, a prepared copy's card target, Summon: Yojimbo's first
 /// chapter. 1.6.0 (ruling PLAY-2026-12-26-crown-stack-copies): sneak, the monarch, copies of abilities (docs/BOT_V1.md §18).
 /// </summary>
 public sealed class BotV1Agent : IAgent, ICoverageReporter
 {
     public const string AgentName = "bot-v1";
-    public const string AgentVersion = "1.7.0";
+    public const string AgentVersion = "1.8.0";
     public string Name => AgentName;
     public string Version => AgentVersion;
     public string? Profile => _core.Profile.Id;
@@ -505,7 +506,7 @@ public sealed partial class BotV1Core
                     {
                         // The ward guard (§5) matters only when the spell targets: PlayerApi 1.5.0 says how many it asks for.
                         var t = a.TargetsRequired == 0 ? Threats().FirstOrDefault() : Threats().FirstOrDefault(x => x.WardCost == null);
-                        return t != null && PermanentValue(t) >= Profile.RemovalPatience ? 1_000 + PermanentValue(t) : 0;
+                        return t != null && ThreatValue(t) >= Profile.RemovalPatience ? 1_000 + ThreatValue(t) : 0;
                     }
                     default: return 0;   // protect: never in bot v1 (§4); fetchLand/draw/pump/never are not cast roles
                 }
@@ -538,14 +539,14 @@ public sealed partial class BotV1Core
                         if (!main) return 0;
                         var t = _view.Battlefield.Where(x => x.Controller != _seat && x.WardCost == null
                                 && (IsCreature(x) || Has(x.Types, "Artifact") || Has(x.Types, "Planeswalker")))
-                            .Select(PermanentValue).DefaultIfEmpty(0).Max();
+                            .Select(ThreatValue).DefaultIfEmpty(0).Max();
                         return t >= Profile.RemovalPatience ? 800 + t : 0;
                     }
                     case "removalTapped":
                     {
                         if (!main) return 0;
                         var t = _view.Battlefield.Where(x => x.Controller != _seat && x.WardCost == null && x.Tapped && IsCreature(x))
-                            .Select(PermanentValue).DefaultIfEmpty(0).Max();
+                            .Select(ThreatValue).DefaultIfEmpty(0).Max();
                         return t >= Profile.RemovalPatience ? 800 + t : 0;
                     }
                     case "loyalty":
@@ -585,7 +586,7 @@ public sealed partial class BotV1Core
     /// object id; one it can finish (damage ≥ toughness − damage marked) is not judged here (no damage card in the decks).</summary>
     private IEnumerable<PermanentView> Threats() => _view.Battlefield
         .Where(x => x.Controller != _seat && IsCreature(x))
-        .OrderByDescending(PermanentValue).ThenByDescending(x => x.CommanderKey != null).ThenByDescending(x => x.Power ?? 0).ThenBy(x => x.ObjectId);
+        .OrderByDescending(ThreatValue).ThenByDescending(x => x.CommanderKey != null).ThenByDescending(x => x.Power ?? 0).ThenBy(x => x.ObjectId);
 
     /// <summary>
     /// §4a: a land with role tapLand when the mana isn't needed this turn (no nonland card in hand with mana value ≤

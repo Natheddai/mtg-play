@@ -15,10 +15,10 @@ namespace MtgPlay.Tests;
 /// </summary>
 public static partial class Program
 {
-    /// <summary>SHA-256 of profiles/default.json as committed for default@1.7.0 (1.7.0: summon_yojimbo trigger "removal"; 1.6.0: strionic_resonator copyTrigger, wyll_s_reversal never; 1.5.0: rows for the 0.8.0 decks; 1.4.1: Cori Mountain Monastery's ability "never", Winds of Abandon "removal"; 1.4.0: rows for Haven of the Spirit Dragon, Ossification, Return to Nature and Tyvar's Stand; 1.3.0: three protect, two removal rows) (test 22; 1.0.1 added the two Metzali rows,
+    /// <summary>SHA-256 of profiles/default.json as committed for default@1.8.0 (1.8.0: the version only, for the commander damage rule; 1.7.0: summon_yojimbo trigger "removal"; 1.6.0: strionic_resonator copyTrigger, wyll_s_reversal never; 1.5.0: rows for the 0.8.0 decks; 1.4.1: Cori Mountain Monastery's ability "never", Winds of Abandon "removal"; 1.4.0: rows for Haven of the Spirit Dragon, Ossification, Return to Nature and Tyvar's Stand; 1.3.0: three protect, two removal rows) (test 22; 1.0.1 added the two Metzali rows,
     /// decks cfe9a2f; 1.1.0 changed only the version, for bot v1.1's rules R1 and R2; 1.2.0 added rows for Cloudshift and
     /// Rile).</summary>
-    public const string DefaultProfileSha256 = "b637d13d4f4b9b2e52319484acc8cd19f56783f7ddad42c4101679bbbfddd0d5";
+    public const string DefaultProfileSha256 = "061de29235b3a5c394fcfe8c29d754255304c0588345de627e7828fe88a80b7f";
     private const int BotGamesPerSeat = 6;
 
     private static void BotV1Tests()
@@ -44,6 +44,7 @@ public static partial class Program
         Test("bot-v1 v1.1 R1 keep-home only when it saves: at 6 life facing three 7/7s with two creatures, staying home can't save it, so both attack; R3: facing two 7/7s the two block different ones, so both stay home", BotKeepHomeHopeless);
         Test("bot-v1 v1.1 R2 one-shot attacker: a 5/4 token sacrificed when it deals damage attacks into a 2/2 (spent either way); a plain 2/2 into a 4/4 still stays home", BotOneShot);
         Test("bot-v1 §9.13 chump only to survive: facing lethal the biggest attacker gets the smallest blocker; facing non-lethal with no good block, no block", BotChump);
+        BotCommanderDamageTests();
         Test("bot-v1 §9.14 good blocks: a 3/3 blocks an attacking 2/2; the commander blocks only when the preview says it survives", BotGoodBlocks);
         Test("bot-v1 §9.15 no lone block on menace (CR 702.111b)", BotMenace);
         Test("bot-v1 equip loop guard: an Equipment whose chosen creature is not offered is equipped once that turn (game seed 10)", BotEquipOnce);
@@ -88,6 +89,8 @@ public static partial class Program
         public List<PermanentView> Field = new();
         public int[] Life = { 40, 40, 40, 40 };
         public List<CardView>[] Command = { new(), new(), new(), new() };
+        /// <summary>Commander damage taken so far, by seat and commander (903.10a).</summary>
+        public Dictionary<(int Seat, int Commander), int> Taken = new();
         public List<StackItemView> Stack = new();
         private int _next = 100;
 
@@ -95,12 +98,12 @@ public static partial class Program
 
         public PermanentView Add(string def, int controller, int? power = null, int? toughness = null, bool commander = false,
             ManaCost? ward = null, bool tapped = false, int? attachedTo = null, int? attacking = null, string[]? keywords = null,
-            bool token = false)
+            bool token = false, int? key = null)
         {
             var f = BotFacts()(def) ?? throw new Exception($"no facts for {def}");
             var p = new PermanentView(_next++, def, controller, controller, tapped, false, 0, false, 0, attachedTo, null,
                 ImmutableArray<int>.Empty, f.Types, f.Subtypes, f.Colors, power ?? f.Power, toughness ?? f.Toughness,
-                f.Keywords.IsDefault ? ImmutableArray<string>.Empty : f.Keywords, ward!, commander ? controller + 1 : null, null,
+                f.Keywords.IsDefault ? ImmutableArray<string>.Empty : f.Keywords, ward!, key ?? (commander ? controller + 1 : null), null,
                 ImmutableArray<int>.Empty, null!, false);
             if (keywords != null) p = p with { Keywords = keywords.ToImmutableArray() };
             if (token) p = p with { IsToken = true };
@@ -120,7 +123,8 @@ public static partial class Program
             new GameStatusView(Turn, Active, Step, false, false, null, null!),
             new SelfView(Hand.ToImmutableArray(), new ManaPool(0, 0, 0, 0, 0, 0, ImmutableArray<ManaPile>.Empty), 60, 0, true),
             Enumerable.Range(0, 4).Select(i => new SeatView(i, $"p{i}", Life[i], 7, 60, false, false, 0, i == Seat ? Yard.ToImmutableArray() : ImmutableArray<CardView>.Empty,
-                Command[i].ToImmutableArray(), ImmutableArray<CommanderDamageView>.Empty, ImmutableArray<CommanderCastView>.Empty)).ToImmutableArray(),
+                Command[i].ToImmutableArray(), Taken.Where(t => t.Key.Seat == i).Select(t => new CommanderDamageView(t.Key.Commander, "", t.Value)).ToImmutableArray(),
+                ImmutableArray<CommanderCastView>.Empty)).ToImmutableArray(),
             Field.ToImmutableArray(), Stack.ToImmutableArray(), ImmutableArray<CardView>.Empty) { Monarch = Monarch };
     }
 
@@ -466,8 +470,12 @@ public static partial class Program
                 dealt.TryGetValue(id, out var l) ? l.ToImmutableArray() : ImmutableArray<DamageLine>.Empty, ImmutableArray<DamageLine>.Empty,
                 ((taken.TryGetValue(id, out var t) ? t : 0) >= Tough(id) && !Kw(P(id), "indestructible"))
                     || (SpentOnDamage.Contains(id) && dealt.ContainsKey(id)), null!, false, false)).ToImmutableArray();
+            // 903.10a, as the engine's preview answers it: 21 from one commander loses the game.
+            bool CommanderLost(int s) => dealt.Any(d => P(d.Key).CommanderKey is int k
+                && (_b.Taken.TryGetValue((s, k), out var had) ? had : 0) + d.Value.Where(l => l.Recipient.Type == TargetType.Player && l.Recipient.Id == s).Sum(l => l.Amount) >= 21);
             var players = Enumerable.Range(0, 4).Select(s => new PlayerOutcome(s, _b.Life[s], _b.Life[s] - toPlayer[s], toPlayer[s], 0,
-                ImmutableArray<CommanderDamageView>.Empty, 0, _b.Life[s] - toPlayer[s] <= 0, _b.Life[s] - toPlayer[s] <= 0 ? "704.5a" : null!, false)).ToImmutableArray();
+                ImmutableArray<CommanderDamageView>.Empty, 0, _b.Life[s] - toPlayer[s] <= 0 || CommanderLost(s),
+                _b.Life[s] - toPlayer[s] <= 0 ? "704.5a" : null!, false)).ToImmutableArray();
             return new CombatPreview(true, null, 0, creatures, players, none, ImmutableArray<PreviewFlag>.Empty, true);
         }
     }
@@ -857,7 +865,8 @@ public static partial class Program
                         Count("9.10 attacker at a defender");
                         var opt = dr.LegalAttackers.First(o => o.CreatureId == x.AttackerId);
                         if (order.FirstOrDefault(opt.CanAttackPlayerIndices.Contains, -1) is int want && want >= 0 && x.DefenderPlayerIndex != want
-                                && x.DefenderPlayerIndex != v.Monarch)   // one hit takes the crown (§18)
+                                && x.DefenderPlayerIndex != v.Monarch   // one hit takes the crown (§18)
+                                && !CommanderFinishes(v, x))   // or a commander finishes that player (§20)
                             Fail($"9.10: attacked {x.DefenderPlayerIndex}, the leader it can attack is {want}");
                         if (opt.MustAttack is { IsDefaultOrEmpty: false }) continue;   // must attack (508.1d): forced, never judged
                         Count("9.11 attacker judged safe");
@@ -1082,7 +1091,7 @@ public static partial class Program
     {
         var path = Path.Combine(Root, BotProfile.DefaultPath);
         var p = BotProfile.Load(path);
-        Assert(p.Id == "default@1.7.0", p.Id);
+        Assert(p.Id == "default@1.8.0", p.Id);
         Assert(p.Sha256 == DefaultProfileSha256, $"profiles/default.json sha256 {p.Sha256}, pinned {DefaultProfileSha256}");
         var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
         foreach (var key in p.Roles.Keys)
