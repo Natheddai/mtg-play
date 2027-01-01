@@ -103,7 +103,8 @@ Timings live only in `summary.json`, which is not a record. A schema change bump
 Tests: `P6 records: schema, key order, integers only, no timings` · `P6 records: golden seeds 0-2 byte-for-byte`.
 
 ## P7 — No packages and no network without a ruling.
-No NuGet package (no `PackageReference` anywhere) and no network at build, test or run time. `nuget.config` clears
+No NuGet package (no `PackageReference` anywhere) and no network at build, test or run time, with the one exception
+below for card pictures. `nuget.config` clears
 every package source, so a restore that would need one fails. Only the .NET SDK and the vendored engine binary.
 Adding a package needs a ruling.
 
@@ -116,6 +117,16 @@ shared framework `Microsoft.AspNetCore.App`, both part of the .NET SDK (not pack
 only (`IPAddress.Loopback`), never on other interfaces. Its page (`wwwroot/`, hand-written HTML, CSS and JavaScript,
 served from the assembly) loads nothing from outside the machine.
 
-Tests: `P1/P7 source: no reflection, no packages, no package sources` · `P7 ui: the server listens on 127.0.0.1 only` ·
+Allowed by the user's approval in the screen spec, ruling PLAY-2027-01-01-card-art: the program downloads card
+pictures, only after the user confirms it in a box that names the source, the number of files and the rough size, only
+from `api.scryfall.com` and `cards.scryfall.io` (`src/MtgPlay.Ui/CardArt.cs`, no redirects followed), only for the
+cards and tokens of the four decks, into the user's local app data. The page still loads only from `127.0.0.1`; no
+picture goes into the repo, a build, a bug report or a record. Without pictures the game works as before, offline.
+
+Tests: `P7 art: only CardArt.cs knows an outside address, and it is Scryfall's two hosts` ·
+`art: nothing is asked before the confirmation, and without pictures the page is as before` ·
+`art: a stopped download resumes, asking only for the decks' cards and tokens that are missing` ·
+`art: a card Scryfall lacks stays plain, and a picture on another host is never asked` ·
+`P1/P7 source: no reflection, no packages, no package sources` · `P7 ui: the server listens on 127.0.0.1 only` ·
 `P7 ui: the page loads nothing from outside the machine (no http(s) address but 127.0.0.1 in wwwroot)`. CI builds with the cleared sources on both
 operating systems.

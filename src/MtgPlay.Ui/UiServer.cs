@@ -32,6 +32,8 @@ public sealed record UiOptions
     public Func<Runner.Session, string?>? DebugLogLine { get; init; }
     /// <summary>Test only: switches one request check off (the ablations of the cross-site tests). Never set by the program.</summary>
     public RequestCheck SkipCheck { get; init; } = RequestCheck.None;
+    /// <summary>The optional card pictures. Null: no pictures and no download.</summary>
+    public ArtOptions? Art { get; init; }
     /// <summary>Stop the program this many seconds after the last window closed (<see cref="Presence"/>). 0 = never.</summary>
     public int StopAfterSeconds { get; init; }
     /// <summary>The same, during a game, after a window went without a goodbye: a tab the browser unloaded.</summary>
@@ -77,7 +79,14 @@ public sealed class UiServer : IAsyncDisposable
     private readonly List<HumanAnswer> _answers = new();
     private string? _problem;
 
-    public UiServer(UiOptions o) { _o = o; }
+    public UiServer(UiOptions o)
+    {
+        _o = o;
+        if (o.Art != null) Art = new CardArt(o.Art, o.DecksDir, DeckOrder);
+    }
+
+    /// <summary>The card pictures and their download; null when the program has no folder for them.</summary>
+    public CardArt? Art { get; }
 
     /// <summary>The address it listens on, e.g. http://127.0.0.1:5170.</summary>
     public IReadOnlyList<string> Addresses { get; private set; } = Array.Empty<string>();
@@ -121,6 +130,17 @@ public sealed class UiServer : IAsyncDisposable
         app.MapPost("/api/concede", () => Json(Concede()));
         app.MapPost("/api/report", () => Json(Report()));
         app.MapGet("/api/missing", () => Json(Missing()));
+        // Card pictures: reading the status asks nothing of the network; only "start", sent by the confirmation's
+        // Download button, does (P7). The POSTs pass the same checks as every other (this page only).
+        app.MapGet("/api/art", () => Json(ArtStatus()));
+        app.MapPost("/api/art/start", () => { Art?.Start(); return Json(ArtStatus()); });
+        app.MapPost("/api/art/stop", () => { Art?.Stop(); return Json(ArtStatus()); });
+        app.MapGet("/art/{file}", (string file, HttpContext ctx) =>
+        {
+            if (Art?.PathOf(file) is not { } path) return Results.NotFound();
+            ctx.Response.Headers.CacheControl = "max-age=86400";
+            return Results.Bytes(File.ReadAllBytes(path), "image/jpeg");
+        });
         // Held open by each window for as long as it shows the page.
         app.MapGet("/api/presence", (HttpContext ctx) => Hold(ctx, app.Lifetime.ApplicationStopping));
         app.MapPost("/api/goodbye", async (HttpRequest rq) => Json(Goodbye(await ReadBody(rq))));
@@ -219,6 +239,7 @@ public sealed class UiServer : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        Art?.Dispose();
         if (_app != null) { await _app.StopAsync(); await _app.DisposeAsync(); }
     }
 
@@ -318,7 +339,7 @@ public sealed class UiServer : IAsyncDisposable
             }
             // Kept before the engine sees it, so a report after an error holds the answer that caused it.
             _answers.Add(new HumanAnswer(requestId, pick, pairs, Cancel: back));
-            _moves.Begin(Watching(body));
+            _moves.Begin(Watching(body), _game.SeatHandle(HumanSeat));
             string? rejected = null;
             var done = Guard(() =>
             {
@@ -463,6 +484,12 @@ public sealed class UiServer : IAsyncDisposable
 
     private static JsonElement Element<T>(T value) => JsonSerializer.SerializeToElement(value);
 
+    private string ArtStatus() => Write(w =>
+    {
+        w.WriteBoolean("ok", Art != null);
+        Art?.WriteStatus(w);
+    });
+
     private string Missing() => Write(w =>
     {
         w.WriteStartArray("decks");
@@ -526,6 +553,8 @@ public sealed class UiServer : IAsyncDisposable
     /// <summary>The game log (tests).</summary>
     public GameLog? Log { get { lock (_lock) return _log; } }
     private readonly Moves _moves = new();
+    /// <summary>How often the moves read the seat's view (tests).</summary>
+    public int MoveReads => _moves.Reads;
     /// <summary>The running game (tests, runner side).</summary>
     public Runner.Session? Game { get { lock (_lock) return _game; } }
 
@@ -541,6 +570,7 @@ public sealed class UiServer : IAsyncDisposable
                 foreach (var d in DeckOrder) w.WriteStringValue(d);
                 w.WriteEndArray();
                 w.WriteString("defaultDeck", DefaultDeck);
+                Art?.WritePictures(w, _log?.Facts ?? Enumerable.Empty<KeyValuePair<string, CardFactsView>>());
                 w.WriteStartArray("opponentChoices");
                 foreach (var a in OpponentChoices) w.WriteStringValue(a);
                 w.WriteEndArray();

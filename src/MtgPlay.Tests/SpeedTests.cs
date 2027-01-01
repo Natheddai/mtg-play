@@ -14,6 +14,8 @@ public static partial class Program
         Test("speed: passes and step changes add no move", SpeedPassesAddNothing);
         Test("speed: identical triggers and identical tokens count as one move", SpeedIdenticalCountOnce);
         Test("speed: paying for a commander names the card", SpeedCommanderNamed);
+        Test("speed: identical triggers with other targets are two moves with two keys", SpeedOtherTargets);
+        Test("speed ui: not watching reads no view for the moves; switching back shows the next ones", SpeedInstantReadsNothing);
     }
 
     private sealed class Watched
@@ -118,6 +120,39 @@ public static partial class Program
         Eq(string.Join(",", moves.List.Select(m => m.Kind)), "trigger,attack", "one move for the triggers, one for the attack");
         Eq(moves.List[0].Items.Single().N, 3, "three identical triggers");
         Eq(moves.List[1].Items.Single().N, 3, "three identical tokens");
+    }
+
+    private static void SpeedOtherTargets()
+    {
+        var b = SpeedBoard();
+        void Trigger(int sid, int player) => b.Stack.Add(new StackItemView(sid, StackItemKind.TriggeredAbility, "samurai_enforcers", 1, null,
+            ImmutableArray.Create(new Target(TargetType.Player, player)), false, false, "same words"));
+        Trigger(50, 0); Trigger(51, 2);
+        var before = b.View();
+        b.Stack.Clear();
+        var moves = new Moves();
+        moves.Add(before, b.View());
+        Eq(moves.List.Count, 2, "two targets, two moves");
+        Assert(moves.List[0].Key != moves.List[1].Key, "and the page does not take one for the other");
+    }
+
+    private static void SpeedInstantReadsNothing()
+    {
+        using var ui = new Ui(UiOpts());
+        ui.Post("/api/new", new { deck = "dain", seed = 3, watch = false });
+        var prompt = JsonDocument.Parse(ui.State()).RootElement.GetProperty("view").GetProperty("prompt");
+        ClickFirst(ui, prompt);
+        Eq(ui.Server.MoveReads, 0, "no view read for the moves at Instant");
+        int moves = 0;
+        for (int n = 0; n < 200 && moves == 0; n++)
+        {
+            var state = JsonDocument.Parse(ui.State()).RootElement;
+            if (!state.GetProperty("view").TryGetProperty("prompt", out var p) || p.ValueKind != JsonValueKind.Object) break;
+            var (pick, pairs) = Prompts.FirstOption(p);
+            ui.Post("/api/answer", new { requestId = p.GetProperty("requestId").GetInt32(), pick, pairs, watch = true });
+            moves = JsonDocument.Parse(ui.State()).RootElement.GetProperty("moves").GetArrayLength();
+        }
+        Assert(moves > 0 && ui.Server.MoveReads > 0, "watching again queues the moves");
     }
 
     private static void SpeedCommanderNamed()

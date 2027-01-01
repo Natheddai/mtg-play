@@ -64,6 +64,9 @@ public static class Program
             DecksDir = decks ?? Path.Combine(home, "decks"),
             RecordsPath = outPath ?? Path.Combine(home, "out", "human-games.jsonl"),
             ReportDir = Path.Combine(home, "bug-reports"),
+            // Outside the program's own folder, so that a new build finds the pictures already downloaded.
+            Art = new ArtOptions { Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
+                Environment.SpecialFolderOption.DoNotVerify), "MtgPlay", "art") },
         };
         o = o with { StopAfterSeconds = stopAfter };
         var server = new UiServer(o);

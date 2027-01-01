@@ -35,8 +35,11 @@ public sealed class Moves
         public readonly List<Item> Items = new();
         public int LogTotal;
         public byte[]? View;
-        /// <summary>Equal for identical triggers of one turn, so that the page need not stop at the next one again.</summary>
-        public string? Key => Kind == "trigger" ? string.Join("|", Turn, Seat, Items[0].Def, Description) : null;
+        /// <summary>Equal for identical triggers of one turn, targets included, so that the page need not stop at the
+        /// next one again.</summary>
+        public string? Key => Kind == "trigger"
+            ? string.Join("|", Turn, Seat, Items[0].Def, Description, string.Join(",", Items[0].Targets.Select(t => t.Type + ":" + t.Id)))
+            : null;
     }
 
     private readonly List<Move> _moves = new();
@@ -48,19 +51,30 @@ public sealed class Moves
     public bool Watch { get; private set; }
     public IReadOnlyList<Move> List => _moves;
     public long LastSeq => _seq;
+    /// <summary>How often the seat's view was read for the moves (tests: never while they are not watched).</summary>
+    public int Reads { get; private set; }
 
-    /// <summary>The human is about to answer (or a game starts): the moves of before are done with.</summary>
-    public void Begin(bool watch) { Watch = watch; _moves.Clear(); _views = 0; }
+    /// <summary>The human is about to answer (or a game starts): the moves of before are done with. When the moves were
+    /// not watched until now, the table as it is before the answer is read once, to compare with.</summary>
+    public void Begin(bool watch, PlayerSeat? seat = null)
+    {
+        Watch = watch; _moves.Clear(); _views = 0;
+        if (!watch) _prev = null;
+        else if (_prev == null && seat != null) _prev = Read(seat);
+    }
+
+    private PlayerView Read(PlayerSeat seat) { Reads++; return seat.View(); }
 
     /// <summary>A new game: nothing to compare with.</summary>
     public void NewGame(bool watch) { _prev = null; Begin(watch); }
 
     public void Observe(PlayerSeat seat, int logTotal)
     {
-        var v = seat.View();
+        if (!Watch) return;
+        var v = Read(seat);
         var before = _prev;
         _prev = v;
-        if (!Watch || before == null || v.Status.IsPreGame) return;
+        if (before == null || v.Status.IsPreGame) return;
         var changed = Add(before, v);
         if (changed.Count == 0) return;
         byte[]? picture = null;
@@ -124,11 +138,10 @@ public sealed class Moves
         {
             var last = _moves.Count > 0 ? _moves[^1] : null;
             if (last != null && last.Kind == "trigger" && last.Seat == s.Controller && last.Turn == b.TurnNumber
-                && last.Items[0].Def == s.DefinitionId && last.Description == s.Description)
+                && last.Items[0].Def == s.DefinitionId && last.Description == s.Description && last.Items[0].Targets.SequenceEqual(Aims(s)))
             {
-                // Identical triggers are one move.
+                // Identical triggers, with the same targets, are one move.
                 last.Items[0].N++;
-                last.Items[0].Targets.AddRange(Aims(s).Where(t => !last.Items[0].Targets.Contains(t)).ToList());
                 last.Seq = ++_seq;
                 changed.Add(last);
                 continue;

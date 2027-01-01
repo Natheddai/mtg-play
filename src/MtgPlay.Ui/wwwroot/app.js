@@ -52,6 +52,7 @@ async function load(onlyIfChanged) {
   shown = text;
   const before = S && S.play;
   S = JSON.parse(text);
+  nameSeats(S);
   // Another version took over the address while this window stayed open: load its page.
   if (before && S.play !== before) return location.reload();
   stopPlaying();
@@ -67,6 +68,26 @@ async function load(onlyIfChanged) {
   if (moves.length) return startPlaying(moves);
   render();
   maybeAutoPass();
+}
+// The engine's words call the players "P0" to "P3" (the seat): the page says the deck's name, or "you". Only what is shown
+// changes; the game and its records keep the engine's words.
+const SEAT_WORDS = new Set(["description", "sentence", "t"]);
+function nameSeats(state) {
+  if (!state.game || !state.view) return;
+  const me = state.view.you.seat;
+  const title = i => DECK_TITLES[state.game.seatDecks[i]] || state.game.seatDecks[i] || "Player " + (i + 1);
+  const say = text => text.replace(/\bP([0-3])\b(['’]s)?/g, (all, n, owns, at) => {
+    const seat = Number(n);   // the engine's "P0" is the first seat
+    const word = seat === me ? (owns ? "your" : "you") : title(seat) + (owns ? "’s" : "");
+    return at === 0 ? cap(word) : word;
+  });
+  const walk = x => {
+    if (Array.isArray(x)) x.forEach(walk);
+    else if (x && typeof x === "object") for (const [k, v] of Object.entries(x)) {
+      if (typeof v === "string") { if (SEAT_WORDS.has(k)) x[k] = say(v); } else walk(v);
+    }
+  };
+  walk(state);
 }
 // Auto-pass: when the engine offers only Pass, mana abilities, or things it marks unpayable (the server's nothingToDo);
 // with "Only stop when something is happening" also when the server calls the moment quiet. It only ever passes.
@@ -116,13 +137,27 @@ let paused = false;      // holds the moves and the passing made for you, at any
 let playing = null;      // { moves, i, view, timer } while moves are being shown
 let seenMove = null;     // the last move already taken up; null until the page has loaded once
 let lastMoveKey = null;  // identical triggers count as one move, also across your passes
+let moveGame = null;     // the game that lastMoveKey belongs to
 
 const watching = () => speed !== "instant" && skipFrom === null;
 function takeMoves() {
   const moves = S.moves || [];
   const unseen = seenMove === null ? [] : moves.filter(m => m.seq > seenMove);
   seenMove = S.moveSeq || 0;
-  return S.game && watching() ? unseen : [];
+  const game = S.game ? S.game.id : null;
+  if (game !== moveGame) { moveGame = game; lastMoveKey = null; }
+  return S.game && watching() ? oneOfEach(unseen) : [];
+}
+// Identical triggers that follow one another are shown once, with their count.
+function oneOfEach(moves) {
+  const out = [];
+  for (const m of moves) {
+    const last = out[out.length - 1];
+    if (!last || !m.key || last.key !== m.key) { out.push(m); continue; }
+    const items = [{ ...last.items[0], n: last.items[0].n + m.items[0].n }, ...last.items.slice(1)];
+    out[out.length - 1] = { ...last, items, view: m.view || last.view, logTotal: m.logTotal };
+  }
+  return out;
 }
 function stopPlaying() { if (playing) { clearTimeout(playing.timer); playing = null; } }
 function startPlaying(moves) {
@@ -317,6 +352,54 @@ async function showMissing() {
       el("p", {}, el("button", { class: "btn", on: { click: () => over.remove() } }, "Close"))));
   document.body.append(over);
   over.querySelector(".btn").focus();
+}
+
+// Card art: the one thing the program ever downloads, and only after "Download" in this box.
+async function showArt() {
+  if (document.querySelector(".over.artbox")) return;
+  const body = el("div", {});
+  let timer = null, open = true;
+  const close = () => { open = false; clearTimeout(timer); over.remove(); };
+  const over = el("div", { class: "over artbox", on: { click: e => { if (e.target === over) close(); } } },
+    el("div", { class: "box" }, el("h2", {}, "Card art"), body));
+  const button = (text, act, kind) => el("button", { class: "btn" + (kind || ""), on: { click: act } }, text);
+  const pictures = n => count(n, "picture");
+  const ask = async path => (await fetch(path, path === "/api/art" ? { cache: "no-store" }
+    : { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).json();
+  let wasRunning = false;
+  const draw = a => {
+    if (!a.ok) { body.replaceChildren(el("p", {}, "This copy of the program has no place to keep pictures."), el("p", {}, button("Close", close))); return; }
+    const plain = a.plain.length ? el("div", { class: "listbox" }, el("p", {}, "These keep their plain look:"),
+      el("ul", { class: "list" }, a.plain.map(c => el("li", {}, el("b", {}, c.name), ": " + c.why)))) : null;
+    const focused = over.contains(document.activeElement) ? document.activeElement.textContent : null;
+    body.replaceChildren(...(a.running ? [
+      el("p", { role: "status" }, "Downloading: " + a.done + " of about " + pictures(a.total) + "."),
+      el("progress", { max: String(Math.max(a.total, 1)), value: String(a.done), "aria-label": "download progress" }),
+      el("p", {}, "You can close this and keep playing."),
+      el("p", { class: "btns" }, button("Stop", async () => draw(await ask("/api/art/stop"))), button("Close", close)),
+    ] : a.missing ? [
+      el("p", {}, "Show the real card pictures for the cards and tokens in your four decks. They are downloaded from ",
+        el("b", {}, "Scryfall"), " (scryfall.com): ", el("b", {}, "about " + pictures(a.missing)), ", ",
+        el("b", {}, "about " + a.megabytes + " MB"), ". Nothing is downloaded until you press Download."),
+      a.have ? el("p", {}, "You already have " + pictures(a.have) + ". Only the missing ones are fetched.") : null,
+      a.error ? el("p", { class: "err", role: "alert" }, "The download stopped: " + a.error + ". Press Download to carry on.") : null,
+      plain,
+      el("p", { class: "btns" }, button("Download", async () => { draw(await ask("/api/art/start")); }, " primary"), button("Cancel", close)),
+    ] : [
+      el("p", {}, "You have the pictures: " + pictures(a.have) + " (" + a.haveMegabytes + " MB). The game uses them without the internet."),
+      plain,
+      el("p", {}, button("Close", close)),
+    ]).filter(Boolean));
+    const again = [...body.querySelectorAll("button")];
+    (again.find(b => b.textContent === focused) || again[again.length - 1]).focus();
+    // New pictures show on the table as soon as the download ends or is stopped.
+    if (wasRunning && !a.running && !busy && !playing) load();
+    wasRunning = a.running;
+    clearTimeout(timer);
+    if (a.running) timer = setTimeout(async () => { const next = await ask("/api/art"); if (open) draw(next); }, 500);
+  };
+  document.body.append(over);
+  draw(await ask("/api/art"));
 }
 
 // 0.1.12 (PlayerApi 1.4.0, CR 734.1): Back on a prompt the engine marks cancelable drops the staged cast or activation;
@@ -685,6 +768,7 @@ function render() {
         speedControl(),
         el("button", { class: "btn", on: { click: reportBug } }, "Report a bug"),
         el("button", { class: "btn quiet", on: { click: showMissing } }, "Known problems"),
+        el("button", { class: "btn quiet cardart", on: { click: showArt } }, "Card art"),
         el("button", { class: "btn quiet" + (largeText ? " picked" : ""), "aria-pressed": largeText ? "true" : "false", on: { click: toggleLarge } }, "Large text" + (largeText ? ": on" : "")),
         el("button", { class: "btn warn", on: { click: concede } }, "Concede"),
         el("button", { class: "btn quiet", on: { click: quit } }, "Quit"))),
@@ -695,14 +779,14 @@ function render() {
         spots(me)),
       Object.assign(playing ? playBar() : promptBar(p), { id: "prompt" }),
       youRow(v)),
-    playing ? el("aside", { class: "side" }, movePanel()) : el("aside", { class: "side" },
+    playing ? el("aside", { class: "side" }, movePanel(), pointedPanel()) : el("aside", { class: "side" },
       el("div", { class: "sidelist", "data-scroll": "side" },
         combatPanel(),
         el("div", { class: "panel" }, el("h3", {}, "The stack"), stackList()),
         effectsPanel(),
         exilePanel()),
       logPanel(),
-      el("div", { class: "panel pointedpanel" }, el("h3", {}, "Card you point at"), el("div", { id: "detail" }))),
+      pointedPanel()),
   ];
   const typing = document.activeElement && document.activeElement.classList.contains("search") ? document.activeElement.selectionStart : null;
   app.replaceChildren(el("div", { class: "table" }, kids));
@@ -723,6 +807,8 @@ function render() {
   if (playing) { markMove(); app.querySelector(".prompt .next").focus(); }
   if (S.game.end && !playing) app.append(endOverlay());
 }
+
+const pointedPanel = () => el("div", { class: "panel pointedpanel" }, el("h3", {}, "Card you point at"), el("div", { id: "detail" }));
 
 // One size for every card on the table: the largest at which all of your own cards are on screen.
 function fitCards() {
@@ -987,11 +1073,13 @@ function pileSlot(g) {
       q.plusOne ? "+1/+1 ×" + shortText(q.plusOne) : null, ...q.counters.map(c => keywordText(c.name) + " ×" + shortText(c.count)),
       q.damage ? "damaged" : null, card.classList.contains("picked") ? "✓ picked" : null].filter(Boolean);
     const colors = (q.colors || []).map(c => manaSymbol(COLOR_LETTER[c] || c[0]));
-    card.replaceChildren(
-      el("span", { class: "pilemarks" }, colors), el("b", { class: "pilecount" }, count),
-      el("span", { class: "namebar" }, el("span", { class: "nm" }, nameOf(q.def))),
-      q.power !== null && q.power !== undefined ? el("span", { class: "each" }, shortText(q.power) + "/" + shortText(q.toughness) + " each") : null,
-      el("span", { class: "tags" }, marks.map(t => el("span", { class: "tag" }, t))));
+    const symbols = el("span", { class: "pilemarks" }, colors), number = el("b", { class: "pilecount" }, count);
+    const name = el("span", { class: "namebar" }, el("span", { class: "nm" }, nameOf(q.def)));
+    const each = q.power !== null && q.power !== undefined ? el("span", { class: "each" }, shortText(q.power) + "/" + shortText(q.toughness) + " each") : null;
+    const labels = el("span", { class: "tags" }, marks.map(t => el("span", { class: "tag" }, t)));
+    const face = card.querySelector("img.face");
+    if (face) card.replaceChildren(name, face, el("span", { class: "over-info" }, number, each, labels));
+    else card.replaceChildren(symbols, number, name, each, labels);
   } else card.append(el("span", { class: "count" }, "×" + count));
   return el("div", { class: "slot pile" + (huge ? " huge" : "") + (q.tapped ? " turned" : "") }, card);
 }
@@ -1189,6 +1277,18 @@ function rulesText(def, p) {
   return f && first.startsWith(f.name + " ") && first.includes(" — ") ? rest.join("\n") : text;
 }
 
+// The downloaded pictures of a card, front then back: the server names them by definition. An adventure or prepared
+// spell is on its card's front; "::back" is the other side. Without one the plain face stays.
+function artOf(def) {
+  const art = (S && S.art) || {};
+  if (art[def]) return art[def];
+  const [base, part] = def.split("::");
+  if (part === "adventure" || part === "prepare") return art[base] || null;
+  if (part === "back") return art[base] && art[base][1] ? [art[base][1]] : null;
+  return null;
+}
+const picture = src => el("img", { class: "face", src, alt: "", draggable: "false" });
+
 // A card's face. full = the card pointed at: every label, every line, nothing cut.
 function cardBody(def, p, full) {
   const f = facts(def) || {};
@@ -1238,14 +1338,39 @@ function cardBody(def, p, full) {
   const makes = landMana(def, p);
   const landSymbols = makes && makes.length ? el("span", { class: "landmana" + (makes.length > 2 ? " many" : ""), role: "img", "aria-label": "makes " + makes.map(c => MANA_NAMES[c]).join(", "), title: "Makes " + makes.map(c => MANA_NAMES[c]).join(", ") },
     makes.map(c => drawn(c, "mana " + c))) : null;
+  const name = el("span", { class: "namebar" }, p && p.tapped && (p.attachedTo || p.types.includes("Land")) ? el("span", { class: "tapmark", title: "tapped" }, "⟳ ") : null,
+    el("span", { class: "nm" }, nameOf(def)));
+  const pt = hasPt ? el("span", { class: "pt" + (p && p.damage ? " hurt" : ""), title: power + "/" + tough + (p && p.damage ? ", " + p.damage + " damage" : "") },
+    shortText(power) + "/" + shortText(tough) + (p && p.damage ? " (" + shortText(p.damage) + " dmg)" : "")) : null;
+  const art = artOf(def);
+  if (art) return artBody(def, p, full, f, art, name, tags, pt);
   return [
-    el("span", { class: "namebar" }, p && p.tapped && (p.attachedTo || p.types.includes("Land")) ? el("span", { class: "tapmark", title: "tapped" }, "⟳ ") : null,
-      el("span", { class: "nm" }, nameOf(def))),
+    name,
     el("span", { class: "art", title: typeLine }, marks, landSymbols || (SYMBOLS[symbol] ? drawn(symbol, "typesym") : null), el("span", { class: "tl" }, full ? typeLine : kind), colorWords),
     el("span", { class: "rules" }, tags.length ? el("span", { class: "tags" }, tags) : null, text),
-    hasPt ? el("span", { class: "pt" + (p && p.damage ? " hurt" : ""), title: power + "/" + tough + (p && p.damage ? ", " + p.damage + " damage" : "") },
-      shortText(power) + "/" + shortText(tough) + (p && p.damage ? " (" + shortText(p.damage) + " dmg)" : "")) : null,
+    pt,
   ];
+}
+// A card with its picture: the name strip, the picture whole (never cropped), and over it only what the picture can't
+// know: what the card has gained or changed, and its size now. The printed card says the rest.
+function artBody(def, p, full, f, art, name, tags, pt) {
+  const note = text => tags.push(el("span", { class: "tag" }, text));
+  if (p) {
+    const more = (p.keywords || []).filter(k => !(f.keywords || []).includes(k));
+    if (more.length) note("has " + more.map(keywordText).join(", "));
+    const other = (a, b) => b && [...(a || [])].sort().join() !== [...b].sort().join();
+    if (other(p.types, f.types)) note("now " + p.types.join(" "));
+    if (other(p.colors, f.colors)) note("now " + (p.colors.map(c => COLOR_WORDS[COLOR_LETTER[c] || c] || c).join(" ") || "colorless"));
+    if (p.text && p.text !== f.text) note(full ? "text now:" : "text changed");
+  }
+  // The plain size is on the picture already.
+  const size = p && pt && (full || p.power !== f.power || p.toughness !== f.toughness || p.damage) ? pt : null;
+  const over = el("span", { class: "over-info" }, tags.length ? el("span", { class: "tags" }, tags) : null,
+    p && p.text && p.text !== f.text && full ? el("span", { class: "kw" }, p.text) : null, size);
+  if (!full) return [name, picture(art[p && p.transformed ? 1 : 0] || art[0]), over];
+  // The card pointed at: both sides of a two-sided card that isn't on the table.
+  const shown = p ? [art[p.transformed ? 1 : 0] || art[0]] : art;
+  return [name, ...shown.map(picture), over];
 }
 
 function cardClasses(oid, def, colors, p) {
@@ -1372,6 +1497,7 @@ function drawPointed() {
   const p = on || null;
   box.replaceChildren(el("div", { class: "card big " + colorClass(def, p ? p.colors : null, p) }, cardBody(def, p, true)),
     ...blockedReasons(pointed.key).map(t => el("p", { class: "lognote" }, t)));
+  box.parentElement.scrollTop = 0;   // a scroll left from the card before would cut this one
 }
 
 function stackList() {
@@ -2202,7 +2328,8 @@ function renderStart() {
       el("button", { class: "btn quiet", on: { click: () => { chosenSeed = freshSeed(); renderStart(); } } }, "New seed")),
     el("button", { class: "btn primary", on: { click: start } }, "Start the game"),
     el("button", { class: "btn quiet", on: { click: quit } }, "Quit"),
-    el("div", { class: "problems" }, el("button", { class: "btn quiet", on: { click: showMissing } }, "Known problems"),
+    el("div", { class: "problems" }, el("button", { class: "btn quiet cardart", on: { click: showArt } }, "Card art"),
+      el("button", { class: "btn quiet", on: { click: showMissing } }, "Known problems"),
       el("span", { class: "meta" }, missing ? problemsLine() : "")),
     el("p", { class: "meta build" }, buildText())));
 }
