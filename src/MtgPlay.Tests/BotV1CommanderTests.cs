@@ -9,9 +9,20 @@ public static partial class Program
 {
     private static void BotCommanderDamageTests()
     {
+        Test("bot-v1 §21: asked for a creature type as a permanent enters, it names one it has", OwnCreatureType);
         Test("bot-v1 §20 commander damage: two commanders are counted apart: 10 and 10 taken is no lethal, no chump; 18 from the smaller one is chumped before the bigger attacker (903.10a)", CommanderChump);
         Test("bot-v1 §20 commander damage: a blocker is given up to a commander that nears 21, not to one that has dealt nothing", CommanderGiveUp);
         Test("bot-v1 §20 commander damage: removal takes the commander near 21 over a dearer creature; its own commander attacks the player it can finish", CommanderRemovalAndFinish);
+    }
+
+    private static void OwnCreatureType()
+    {
+        var b = new Board { Seat = 3, Active = 3 };
+        b.Add("wrathful_red_dragon", 3);
+        b.AddHand("wrathful_red_dragon");
+        var r = Ask<EntryChoiceResponse>(NewBot(), b, new EntryChoiceRequest(1, 3, 7003, "heralds_horn", "creatureType",
+            ImmutableArray.Create("Advisor", "Dragon", "Dwarf"), false, "Choose a creature type."));
+        Assert(r.Choice == "Dragon", "named " + r.Choice);
     }
 
     private static void CommanderChump()
@@ -86,7 +97,7 @@ public static partial class Program
     {
         var p = v.Battlefield.First(b => b.ObjectId == x.AttackerId);
         if (p.CommanderKey is not int key) return false;
-        int hit = Math.Max(0, p.Power ?? 0) * (p.Keywords.Contains("double strike") ? 2 : 1);
+        int hit = Math.Max(0, p.Power ?? 0) * (p.Keywords.Contains("double_strike") ? 2 : 1);
         return v.Seats[x.DefenderPlayerIndex].CommanderDamageTaken.Where(d => d.CommanderKey == key).Sum(d => d.Amount) + hit >= 21;
     }
 }

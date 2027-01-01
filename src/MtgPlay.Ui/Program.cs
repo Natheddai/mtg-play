@@ -17,6 +17,7 @@ public static class Program
 {
     private const string Usage =
         "usage: MtgPlay.Ui [--port 5170] [--no-browser] [--decks DIR] [--out out/human-games.jsonl] [--replace] [--stop-after 180]\n" +
+        "       MtgPlay.Ui --replay BUG-REPORT.txt [--write FILE] [--decks DIR]   replays a report and shows it again\n" +
         "--replace closes a different version that is running, without asking. --stop-after 0 never stops by itself.\n" +
         "Serves the page on http://127.0.0.1:<port> only (never other machines) and opens your browser.";
 
@@ -37,7 +38,7 @@ public static class Program
         int port = 5170;
         bool browser = true, replace = false;
         int stopAfter = 180;   // seconds with no window open
-        string? decks = null, outPath = null;
+        string? decks = null, outPath = null, replay = null, write = null;
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -49,11 +50,14 @@ public static class Program
                 case "--port" when i + 1 < args.Length: port = int.Parse(args[++i], CultureInfo.InvariantCulture); break;
                 case "--decks" when i + 1 < args.Length: decks = args[++i]; break;
                 case "--out" when i + 1 < args.Length: outPath = args[++i]; break;
+                case "--replay" when i + 1 < args.Length: replay = args[++i]; break;
+                case "--write" when i + 1 < args.Length: write = args[++i]; break;
                 default: Console.Error.WriteLine($"bad argument '{args[i]}'\n{Usage}"); return 2;
             }
         }
 
         string home = Home();
+        if (replay != null) return Replay(replay, write, decks ?? Path.Combine(home, "decks"));
         var o = new UiOptions
         {
             Port = port,
@@ -105,6 +109,17 @@ public static class Program
         if (browser && HasDesktop()) Open(server.Url);
 
         await server.WaitForShutdownAsync();   // the Quit button, the last window closed, or Ctrl+C
+        return 0;
+    }
+
+    /// <summary>A bug report played again, then written to <paramref name="write"/> or shown. Records nothing.</summary>
+    private static int Replay(string file, string? write, string decks)
+    {
+        var (report, error) = new UiServer(new UiOptions { DecksDir = decks }).Replay(File.ReadAllText(file));
+        if (report == null) { Console.Error.WriteLine(error); return 1; }
+        var bytes = new System.Text.UTF8Encoding(false).GetBytes(report);
+        if (write != null) File.WriteAllBytes(write, bytes);
+        else { using var stdout = Console.OpenStandardOutput(); stdout.Write(bytes); }
         return 0;
     }
 

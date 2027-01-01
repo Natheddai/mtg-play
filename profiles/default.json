@@ -1,6 +1,6 @@
 {
   "name": "default",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "mulligan": {
     "keep7MinLands": 2, "keep7MaxLands": 6, "keep7MinSpells": 1,
     "keep6MinLands": 2, "keep6MaxLands": 5,
@@ -136,10 +136,9 @@
     "wrench#granted": "never"
   },
   "optional": [
-    { "source": "frodo_determined_hero", "description": "Frodo, Determined Hero attacks: you may (*).", "answer": true },
-    { "source": "frodo_determined_hero", "description": "Frodo, Determined Hero ETB: you may (*).", "answer": true },
-    { "source": "indebted_samurai", "description": "Indebted Samurai dies (watcher): you may (*).", "answer": true },
-    { "source": "vrondiss_rage_of_ancients", "description": "Vrondiss, Rage of Ancients is dealt damage: you may (*).", "answer": true }
+    { "source": "frodo_determined_hero", "answer": true },
+    { "source": "indebted_samurai", "answer": true },
+    { "source": "vrondiss_rage_of_ancients", "answer": true }
   ],
   "optionalDefault": true
 }

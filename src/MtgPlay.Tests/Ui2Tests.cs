@@ -158,7 +158,7 @@ public static partial class Program
         Expect("stack-put X", a with { Stack = ImmutableArray.Create(xAbility) }, "You activated basilisk_collar with X = 3: Equip {2}");
         var horn = Perm(a, 9120, "heralds_horn", 1) with { Chosen = "Dragon" };
         Expect("chosen", a with { Battlefield = a.Battlefield.Add(horn) },
-            "Heralds_horn entered the battlefield under Seat 2’s control\nHeralds_horn: Dragon was chosen");
+            "Heralds_horn entered the battlefield under Seat 2’s control");   // the choice comes from PublicChoices
         var held = a with { Battlefield = a.Battlefield.Add(horn) };
         Eq(LogText(held, held), "", "a choice is logged once");
         var withSpell = a with { Stack = ImmutableArray.Create(spell) };

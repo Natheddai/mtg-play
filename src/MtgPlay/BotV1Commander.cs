@@ -10,9 +10,14 @@ public sealed partial class BotV1Core
 
     /// <summary>What <paramref name="seat"/> has taken from this commander so far; 0 for anything that is no commander.</summary>
     private int CommanderTaken(int seat, PermanentView p) => p.CommanderKey is int k && !_view.Seats[seat].CommanderDamageTaken.IsDefaultOrEmpty
-        ? _view.Seats[seat].CommanderDamageTaken.Where(d => d.CommanderKey == k).Sum(d => d.Amount) : 0;
+        ? _view.Seats[seat].CommanderDamageTaken.Where(d => d.CommanderKey == k).Select(d => d.Amount).Aggregate(0, (a, b) => Total(new[] { a, b })) : 0;
 
-    private static int CombatHit(PermanentView p) => Math.Max(0, p.Power ?? 0) * (Has(p.Keywords, "double strike") ? 2 : 1);
+    private static int CombatHit(PermanentView p) => Math.Max(0, Hit(p.Power, p.Keywords));
+
+    /// <summary>The engine holds each of its numbers at ±1,000,000,000 (D120); sums of them are held there too.</summary>
+    private const int Cap = 1_000_000_000;
+
+    private static int Total(IEnumerable<int> values) => (int)Math.Clamp(values.Sum(x => (long)x), -Cap, Cap);
 
     /// <summary>What another player's commander is worth on top of its value: the square of the total it would reach
     /// against bot v1 with its next hit (at most 21), over 40. Under 7 that is nothing; 14 is 4, 21 is 11.</summary>

@@ -129,7 +129,8 @@ async function reportBug() {
 // "Known problems" (the one list of faults a player should know of; review it with every new build: the verify skill).
 const KNOWN_FAULTS = [
   "Crucible of the Spirit Dragon: a Dragon that only the mana from its storage counters can pay for is not offered until that mana is made. Use the land first, then cast.",
-  "The game log may not say that a search found nothing: when there was no card you could take, or when another player searched.",
+  "The game log does not say when another player’s search found nothing.",
+  "The screen is made for 1920x1080. On a smaller screen, or with Windows display scaling such as 150%, some of your cards can be cut off.",
   "A spell that would cost less aimed at a certain target may show dimmed. Press it anyway: it casts if you can pay for it with that target.",
   "On a very large board the computer players can take many seconds to move, rarely longer. Wait: the game has not frozen.",
 ];
@@ -244,6 +245,8 @@ function offers() {
       const copy = a.action === "CastSpell" && preparedCopy(a.oid);
       if (copy && onScreen(copy.preparedBy.oid)) add(o.byOid, copy.preparedBy.oid, a);
     }
+    // No legal target: the card is dimmed, and pressing it says why.
+    for (const n of view().noTargets || []) if (onScreen(n.oid)) add(o.byOid, n.oid, { noTarget: n });
   } else if (picking(p)) {
     for (const opt of p.options) {
       if (opt.target) {
@@ -388,10 +391,13 @@ function actionName(a) {
     default: return a.action + " " + n;
   }
 }
+const blockedText = n => (n.ability === undefined ? "Cast " + nameOf(n.def) : "Activate " + nameOf(n.def)) + ": " + n.reason;
+const blockedReasons = oid => (view().noTargets || []).filter(n => n.oid === oid).map(blockedText);
 function openActions(list, anchor) {
   const items = [];
   for (const a of list) {
-    if (a.payable) items.push({ label: actionLabel(a), run: () => answer([a.i]) });
+    if (a.noTarget) items.push({ label: blockedText(a.noTarget), dim: true, off: true });
+    else if (a.payable) items.push({ label: actionLabel(a), run: () => answer([a.i]) });
     else {
       if (a.affordable && a.plan.length) items.push({ label: actionLabel(a) + ": tap mana for me", run: () => runPlan(a) });
       items.push({ label: actionLabel(a) + (a.affordable ? " with mana already in your pool" : " (you may not have enough mana)"), dim: true,
@@ -402,7 +408,8 @@ function openActions(list, anchor) {
   showMenu(items, anchor);
 }
 function showMenu(items, anchor) {
-  menu.replaceChildren(...items.map(it => el("button", { class: it.dim ? "dim" : null, on: { click: () => { hideMenu(); it.run(); } } }, it.label)));
+  menu.replaceChildren(...items.map(it => el("button", { class: it.off ? "dim off" : it.dim ? "dim" : null, "aria-disabled": it.off ? "true" : null,
+    on: { click: () => { hideMenu(); if (!it.off) it.run(); } } }, it.label)));
   const r = anchor.getBoundingClientRect();
   menu.hidden = false;
   const top = Math.max(8, Math.min(window.innerHeight - menu.offsetHeight - 8, r.top - menu.offsetHeight - 6));
@@ -495,6 +502,7 @@ function render() {
       el("div", { class: "sidelist", "data-scroll": "side" },
         combatPanel(),
         el("div", { class: "panel" }, el("h3", {}, "The stack"), stackList()),
+        effectsPanel(),
         exilePanel()),
       logPanel(),
       el("div", { class: "panel pointedpanel" }, el("h3", {}, "Card you point at"), el("div", { id: "detail" }))),
@@ -745,7 +753,8 @@ function cardBody(def, p, full) {
   const colors = (p ? p.colors : f.colors) || [];
   const marks = f.cost ? manaCost(f.cost) : colors.length ? el("span", { class: "cost", role: "img", "aria-label": colors.join(" and ") }, colors.map(c => manaSymbol(COLOR_LETTER[c] || c[0]))) : null;
   return [
-    el("span", { class: "namebar" }, el("span", { class: "nm" }, nameOf(def))),
+    el("span", { class: "namebar" }, p && p.tapped && p.attachedTo ? el("span", { class: "tapmark", title: "tapped" }, "⟳ ") : null,
+      el("span", { class: "nm" }, nameOf(def))),
     el("span", { class: "art", title: typeLine }, marks, SYMBOLS[symbol] ? drawn(symbol, "typesym") : null, el("span", { class: "tl" }, full ? typeLine : kind)),
     el("span", { class: "rules" }, tags.length ? el("span", { class: "tags" }, tags) : null, text),
     hasPt ? el("span", { class: "pt" + (p && p.damage ? " hurt" : ""), title: power + "/" + tough + (p && p.damage ? ", " + p.damage + " damage" : "") },
@@ -761,6 +770,7 @@ function cardClasses(oid, def, colors) {
     const pickedHere = p && (picking(p) || p.mode === "sources" ? list.some(x => sel.picks.includes(x.i))
       : (p.mode === "attack" || p.mode === "block") ? list.some(x => x.i !== undefined && sel.pairs.some(q => q[0] === x.i)) : false);
     if (pickedHere) c += " picked";
+    else if (list.every(x => x.noTarget)) c += " notarget";
     else {
       c += " offer";
       if (p.kind === "PriorityActionRequest" && !list.some(a => a.payable || a.affordable)) c += " dim";
@@ -777,7 +787,7 @@ function permCard(p, extra) {
   return el(clickable ? "button" : "div", {
     class: cardClasses(p.oid, p.def, p.colors) + (p.tapped ? " tapped" : "") + (p.attacking !== null ? " attacker" : "") + (p.blocking.length ? " blocker" : "") + (extra || ""),
     tabindex: clickable ? null : "0",
-    "aria-label": nameOf(p.def) + (p.tapped ? ", tapped" : ""), "data-oid": p.oid,
+    "aria-label": nameOf(p.def) + (p.tapped ? ", tapped" : ""), "data-oid": p.oid, title: blockedReasons(p.oid).join("\n") || null,
     on: { click: e => { e.stopPropagation(); onCardClick(p.oid, e); }, ...cardEvents(p.def, p, p.oid) },
   }, cardBody(p.def, p));
 }
@@ -804,7 +814,7 @@ function handCard(c) {
   return el(clickable ? "button" : "div", {
     class: cardClasses(c.oid, c.def),
     tabindex: clickable ? null : "0",
-    "aria-label": nameOf(c.def), "data-oid": c.oid,
+    "aria-label": nameOf(c.def), "data-oid": c.oid, title: blockedReasons(c.oid).join("\n") || null,
     on: { click: e => onCardClick(c.oid, e), ...cardEvents(c.def, null, c.oid) },
   }, cardBody(c.def));
 }
@@ -819,7 +829,8 @@ function drawPointed() {
   const def = on ? on.def : pointed && pointed.def;
   if (!def || !facts(def)) { box.replaceChildren(el("p", { class: "lognote" }, "Point at a card to read it.")); return; }
   const p = on || null;
-  box.replaceChildren(el("div", { class: "card big " + colorClass(def, p ? p.colors : null) }, cardBody(def, p, true)));
+  box.replaceChildren(el("div", { class: "card big " + colorClass(def, p ? p.colors : null) }, cardBody(def, p, true)),
+    ...blockedReasons(pointed.key).map(t => el("p", { class: "lognote" }, t)));
 }
 
 function stackList() {
@@ -837,6 +848,18 @@ function stackList() {
       s.x !== undefined && !(s.description || "").includes("X = ") ? el("div", { class: "sub" }, "X = " + s.x) : null,
       s.targets.length ? el("div", { class: "sub" }, "Targets: " + s.targets.map(targetText).join(", ")) : null);
   }));
+}
+
+// The effects still going on that depend on a colour or creature type chosen as they were made.
+function effectsPanel() {
+  const list = view().chosenEffects;
+  if (!list) return null;
+  return el("div", { class: "panel" }, el("h3", {}, "In effect now"),
+    el("ul", { class: "list" }, list.map(e => el("li", {},
+      el("button", { class: "linkish cardref", on: { click: () => showCard(e.def) } }, nameOf(e.def)),
+      ": " + (e.kind === "color" ? (MANA_NAMES[e.chosen] || e.chosen).replace(" mana", "") : e.chosen) + " chosen by " + (e.controller === view().you.seat ? "you" : seatName(e.controller)),
+      e.affected.length ? ", on " + e.affected.map(a => objName(a.oid)).join(", ") : "",
+      e.until ? ", " + e.until.replace(/([A-Z])/g, " $1").toLowerCase() : ""))));
 }
 
 function exilePanel() {
@@ -1061,7 +1084,7 @@ function promptBar(p) {
       btns = [btn("Yes, command zone", () => answer([0]), "primary"), btn("No", () => answer([1]))]; break;
     case "SearchLibraryRequest":
       ask = p.heading;
-      hint = p.purpose ? cap(p.purpose) + "." : "";
+      hint = (p.purpose ? cap(p.purpose) + ". " : "") + (p.options.length ? "" : "There is nothing to find.");
       btns = [searchBtn(p)].concat(listButtons(p)); break;
     case "ScryRequest":
       ask = plain(p.sentence) || "Scry: choose what stays on top";
@@ -1153,6 +1176,7 @@ function confirmBtn(p, label) {
 }
 // §4b: with nothing picked and none required, the button takes none, after one question.
 function searchBtn(p) {
+  if (!p.options.length) return el("button", { class: "btn primary", on: { click: () => answer([]) } }, "Done");
   if (!(p.mayTakeNone && sel.picks.length === 0)) {
     const b = confirmBtn(p, "Take these");
     b.textContent = "Take these (" + sel.picks.length + ")";

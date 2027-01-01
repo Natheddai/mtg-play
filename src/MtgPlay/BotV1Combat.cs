@@ -113,7 +113,7 @@ public sealed partial class BotV1Core
         {
             if (!(c.Dies || c.LeftBattlefieldTo != null)) continue;
             int v = Permanent(c.ObjectId) is { } pv ? PermanentValue(pv) : 0;
-            g += c.Controller == _seat ? -v : v;
+            g = Total(new[] { g, c.Controller == _seat ? -v : v });
         }
         return g;
     }
@@ -122,7 +122,7 @@ public sealed partial class BotV1Core
 
     private int DamageToMe(CombatPreview p, int attackerId) =>
         p.Creatures.FirstOrDefault(c => c.ObjectId == attackerId) is { } c && !c.Dealt.IsDefaultOrEmpty
-            ? c.Dealt.Where(d => d.Recipient.Type == TargetType.Player && d.Recipient.Id == _seat).Sum(d => d.Amount) : 0;
+            ? c.Dealt.Where(d => d.Recipient.Type == TargetType.Player && d.Recipient.Id == _seat).Aggregate(0, (t, d) => Total(new[] { t, d.Amount })) : 0;
 
     /// <summary>§5 step 1 (attackTarget mostThreatening): opponents still in the game, most total power on the
     /// battlefield first (commander included), then highest life, then next seat in turn order.</summary>
@@ -131,7 +131,7 @@ public sealed partial class BotV1Core
         int n = _view.Seats.Length;
         return _view.Seats
             .Where(s => s.Seat != _seat && !s.HasLost && !s.HasLeft)
-            .OrderByDescending(s => _view.Battlefield.Where(x => x.Controller == s.Seat && IsCreature(x)).Sum(x => x.Power ?? 0))
+            .OrderByDescending(s => _view.Battlefield.Where(x => x.Controller == s.Seat && IsCreature(x)).Sum(x => (long)(x.Power ?? 0)))
             .ThenByDescending(s => s.Life)
             .ThenBy(s => (s.Seat - _seat + n) % n)
             .Select(s => s.Seat).ToList();
@@ -192,8 +192,8 @@ public sealed partial class BotV1Core
                     if (b != null && !pv.Legal && pv.Complete) continue;   // that single block can't be made: no outcome to fear
                     if (Unknown(pv)) { known = false; break; }
                     if (b == null && me != null && Gone(pv, a.CreatureId)) { oneShot = true; if (!_trace.OneShot.Contains(a.CreatureId)) _trace.OneShot.Add(a.CreatureId); }
-                    int gain = Gain(pv) + (b == null ? DamageTo(pv, def) : 0)
-                        + (oneShot && me != null && Gone(pv, a.CreatureId) ? PermanentValue(me) : 0);
+                    int gain = Total(new[] { Gain(pv), b == null ? DamageTo(pv, def) : 0,
+                        oneShot && me != null && Gone(pv, a.CreatureId) ? PermanentValue(me) : 0 });
                     worst = worst is int w ? Math.Min(w, gain) : gain;
                     if (me != null && IsOwnCommander(me) && Gone(pv, a.CreatureId)) commanderSafe = false;
                 }

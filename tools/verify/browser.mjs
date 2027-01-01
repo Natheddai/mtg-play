@@ -100,7 +100,7 @@ class Page {
   constructor(send, faults) {
     this.send = send;
     this.faults = faults;          // (kind, detail) => void
-    this.pending = new Set();      // requests in flight
+    this.pending = new Map();      // requests in flight: id -> method and path
     this.started = new Map();      // request id -> when an answer or a new game was asked for
     this.dialogs = [];             // text of every alert/confirm, newest last
     this.acceptDialogs = true;
@@ -113,7 +113,7 @@ class Page {
       this.faults("console error", p.args.map(a => a.value ?? a.description).join(" "));
     // The presence stream is open for as long as the page is; it is not something to wait for.
     else if (method === "Network.requestWillBeSent") {
-      if (!p.request.url.includes("/api/presence")) this.pending.add(p.requestId);
+      if (!p.request.url.includes("/api/presence")) this.pending.set(p.requestId, p.request.method + " " + new URL(p.request.url).pathname);
       if (/\/api\/(answer|new)$/.test(p.request.url)) this.started.set(p.requestId, p.timestamp);
     } else if (method === "Network.loadingFinished" || method === "Network.loadingFailed") {
       this.pending.delete(p.requestId);
@@ -145,7 +145,7 @@ class Page {
       if (this.pending.size) calm = Date.now();
       else if (Date.now() - calm >= quiet) return true;
     }
-    this.faults("no answer", "a request was still running after " + timeout / 1000 + " s");
+    this.faults("no answer", "still running after " + timeout / 1000 + " s: " + ([...this.pending.values()].join(", ") || "requests kept starting"));
     this.pending.clear();
     return false;
   }

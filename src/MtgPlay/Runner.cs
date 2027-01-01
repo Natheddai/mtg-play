@@ -387,7 +387,7 @@ public sealed class LogStats
                     break;
                 case AttackersDeclaredEvent a: s.AttackersDeclared[a.AttackingPlayer] += a.Assignments.Length; break;
                 case DamageDealtEvent d when d.IsCombat && d.RecipientPlayerIndex != null:
-                    s.CombatDamageToPlayers[d.SourceController] += d.Amount; break;
+                    s.CombatDamageToPlayers[d.SourceController] = (int)Math.Min(1_000_000_000L, (long)s.CombatDamageToPlayers[d.SourceController] + d.Amount); break;
                 case ObjectMovedZoneEvent m when m.FromZone == Zone.Battlefield && m.NewObject.Zone == Zone.Graveyard:
                 {
                     var o = m.NewObject;

@@ -1,1 +1,0 @@
-engine dist/engine-player-0.3.85/ at 4b4405ede7cfe0973ee5cd666d2fb5ca6bead86e (engine 0.3.85, Card DSL 0.49, PlayerApi 1.36.0; new since 0.3.84: restricted mana counts when a cast or activation is offered), copied byte-for-byte; reviewer checked SHA256SUMS (every file)

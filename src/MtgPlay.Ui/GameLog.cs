@@ -46,6 +46,7 @@ public sealed class GameLog
     private PlayerView? _prev;
     private string? _pendingStep;
     private string? _lastRaw;
+    private int _choiceSeq = -1;
 
     public IReadOnlyList<Line> Lines => _lines;
     /// <summary>Card facts of every definition a line names, as the seat could read them when it saw the card.</summary>
@@ -57,7 +58,16 @@ public sealed class GameLog
         var v = seat.View();
         foreach (var d in DefsIn(v))
             if (!_facts.ContainsKey(d) && seat.CardFacts(d) is CardFactsView f) _facts[d] = f;
-        if (_prev != null) Add(Diff(_prev, v, ref _pendingStep));
+        var chosen = new List<(string, ImmutableArray<Part>)>();
+        foreach (var c in seat.PublicChoices(_choiceSeq))
+        {
+            _choiceSeq = c.Seq;
+            if (!_facts.ContainsKey(c.DefinitionId) && seat.CardFacts(c.DefinitionId) is CardFactsView f) _facts[c.DefinitionId] = f;
+            // A mode is already on the line that puts its spell or ability on the stack; the colour of mana made is
+            // chosen at nearly every payment and would bury the rest.
+            if (c.Kind is not ("mode" or "mana")) chosen.Add(("chosen", Choice(c, v)));
+        }
+        if (_prev != null) Add(Diff(_prev, v, ref _pendingStep, chosen));
         _prev = v;
     }
 
@@ -112,7 +122,8 @@ public sealed class GameLog
     /// The lines for what changed from <paramref name="a"/> to <paramref name="b"/>, both views of the same seat.
     /// <paramref name="pendingStep"/> carries a step's name until something happens in it (quiet steps get no line).
     /// </summary>
-    public static List<Line> Diff(PlayerView a, PlayerView b, ref string? pendingStep)
+    public static List<Line> Diff(PlayerView a, PlayerView b, ref string? pendingStep,
+        IReadOnlyList<(string Tag, ImmutableArray<Part> Parts)>? chosen = null)
     {
         var events = new List<(string Tag, ImmutableArray<Part> Parts)>();
         void E(string tag, ImmutableArray<Part> parts) => events.Add((tag, parts));
@@ -233,8 +244,6 @@ public sealed class GameLog
         }
 
         // The choice made as a permanent entered (614.12a), public on the view.
-        foreach (var p in b.Battlefield.Where(p => p.Chosen != null && !(oldBf.TryGetValue(p.ObjectId, out var q) && q.Chosen == p.Chosen)))
-            E("chosen", ImmutableArray.Create(C(p.DefinitionId), T(": " + p.Chosen + " was chosen")));
 
         // Public zones: what else arrived, and what left a graveyard or exile without a line above.
         foreach (var (seat, c) in newGrave) E("graveyard-add", ImmutableArray.Create(C(c.DefinitionId), T(" was put into "), Ps(seat), T(" graveyard")));
@@ -320,6 +329,8 @@ public sealed class GameLog
             if (sb.HasLeft && !sa.HasLeft) E("left", ImmutableArray.Create(P(sb.Seat), T(" left the game")));
             else if (sb.HasLost && !sa.HasLost) E("lost", ImmutableArray.Create(P(sb.Seat), T(" lost the game")));
         }
+        // What was chosen in public since the last look (PlayerApi 1.37.0).
+        if (chosen != null) events.AddRange(chosen);
         if (b.Status.IsGameOver && !a.Status.IsGameOver)
             E("game-over", b.Status.Winner is int w ? ImmutableArray.Create(T("The game is over: "), P(w), T(" won")) : ImmutableArray.Create(T("The game is over: a draw")));
 
@@ -331,6 +342,24 @@ public sealed class GameLog
         foreach (var (tag, e) in events) outLines.Add(new Line(b.TurnNumber, "event", e, tag));
         return outLines;
     }
+
+    private static ImmutableArray<Part> Choice(PublicChoice c, PlayerView v)
+    {
+        var card = C(c.DefinitionId);
+        if (c.Kind == "player" && v.Seats.FirstOrDefault(s => s.Name == c.Chosen) is { } other)
+            return ImmutableArray.Create(P(c.Player), T(" chose "), P(other.Seat), T(" for "), card);
+        string what = c.Kind == "color" ? ColorWords.GetValueOrDefault(c.Chosen, c.Chosen) : c.Chosen;
+        return c.Kind switch
+        {
+            "dice" => ImmutableArray.Create(P(c.Player), T(" rolled " + what + " for "), card),
+            _ => ImmutableArray.Create(P(c.Player), T(" chose " + what + " for "), card),
+        };
+    }
+
+    private static readonly IReadOnlyDictionary<string, string> ColorWords = new Dictionary<string, string>
+    {
+        ["W"] = "white", ["U"] = "blue", ["B"] = "black", ["R"] = "red", ["G"] = "green",
+    };
 
     // ------------------------------------------------------------------ JSON for the page
 

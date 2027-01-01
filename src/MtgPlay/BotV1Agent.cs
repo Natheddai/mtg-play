@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.RegularExpressions;
 using MtgEngine;
 
 namespace MtgPlay;
@@ -10,6 +11,8 @@ namespace MtgPlay;
 /// 0.9.0 (step 2a): everything but combat. 1.0.0 (ruling PLAY-2026-12-17-bot-v1-step2b): attacks and blocks by §5
 /// through the engine's combat preview (PlayerApi 1.5.0), asked of its own seat. 1.1.0 (ruling
 /// PLAY-2026-12-17-bot-v1-vrondiss): keep-home only when it saves bot v1 (R1); a one-shot attacker is spent either way (R2).
+/// 1.9.0 (ruling PLAY-2026-12-31-fixes-engine-and-replay): names a creature type its own deck has; "you may" rows match
+/// by card; a commander with double strike counts both hits (it counted one).
 /// 1.8.0 (ruling PLAY-2026-12-31-fixes-before-friends): commander damage in blocks, removal and attacks (§20).
 /// 1.7.0 (ruling PLAY-2026-12-26-finish-303): the finished decks, a prepared copy's card target, Summon: Yojimbo's first
 /// chapter. 1.6.0 (ruling PLAY-2026-12-26-crown-stack-copies): sneak, the monarch, copies of abilities (docs/BOT_V1.md §18).
@@ -17,7 +20,7 @@ namespace MtgPlay;
 public sealed class BotV1Agent : IAgent, ICoverageReporter
 {
     public const string AgentName = "bot-v1";
-    public const string AgentVersion = "1.8.0";
+    public const string AgentVersion = "1.9.0";
     public string Name => AgentName;
     public string Version => AgentVersion;
     public string? Profile => _core.Profile.Id;
@@ -215,6 +218,7 @@ public sealed partial class BotV1Core
                 // An Aura that enters without being cast (§4o) goes on a permanent of the bot's own when it can.
                 var mine = r.EntryKind == "enchant" && !r.Options.IsDefaultOrEmpty
                     ? r.Options.FirstOrDefault(o => int.TryParse(o, out var oid) && Permanent(oid)?.Controller == seat) : null;
+                if (r.EntryKind == "creatureType" && !r.Options.IsDefaultOrEmpty) mine = OwnType(r.Options);
                 return new EntryChoiceResponse(id, p, mine ?? (r.Options.IsDefaultOrEmpty ? RandomTable.NoneChoice : r.Options[0]));
             case TriggerOrderRequest r:
                 return new TriggerOrderResponse(id, p, r.TriggerIds);
@@ -557,7 +561,7 @@ public sealed partial class BotV1Core
                         return step == TurnStep.Main2 ? 300 : 0;   // after the spells: with the mana left over
                     case "hideawayLand":
                         return main && _view.Exile.Any(c => c.ExiledWith == a.CardObjectId)
-                            && _view.Battlefield.Where(x => x.Controller == _seat && IsCreature(x)).Sum(x => x.Power ?? 0) >= 10 ? 700 : 0;
+                            && _view.Battlefield.Where(x => x.Controller == _seat && IsCreature(x)).Aggregate(0, (t, x) => Total(new[] { t, x.Power ?? 0 })) >= 10 ? 700 : 0;
                     case "forge":
                     {
                         // Exile a top card that is neither castable now nor a land the hand is short of.
@@ -580,7 +584,7 @@ public sealed partial class BotV1Core
     /// <summary>§4 Easy Pickings: the total value of opposing creatures with toughness − damage ≤ 1, not indestructible.</summary>
     private int SweepValue() => _view.Battlefield
         .Where(x => x.Controller != _seat && IsCreature(x) && (x.Toughness ?? 0) - x.Damage <= 1 && !Has(x.Keywords, "indestructible"))
-        .Sum(PermanentValue);
+        .Aggregate(0, (t, x) => Total(new[] { t, PermanentValue(x) }));
 
     /// <summary>§5 removal order: opposing creatures, highest value, the commander first on a tie, then highest power, then
     /// object id; one it can finish (damage ≥ toughness − damage marked) is not judged here (no damage card in the decks).</summary>
@@ -761,7 +765,7 @@ public sealed partial class BotV1Core
                 // No opposing creature to hit: an opponent (the one §5 step 1 would attack: most power, then life, then
                 // turn order), then an opposing permanent; never the seat itself or its own permanents.
                 var foe = pool.Where(o => o.Type == TargetType.Player && o.Id != _seat)
-                    .OrderByDescending(o => _view.Battlefield.Where(x => x.Controller == o.Id).Sum(x => x.Power ?? 0))
+                    .OrderByDescending(o => _view.Battlefield.Where(x => x.Controller == o.Id).Sum(x => (long)(x.Power ?? 0)))
                     .ThenByDescending(o => _view.Seats[o.Id].Life).ThenBy(o => (o.Id - _seat + _view.Seats.Length) % _view.Seats.Length)
                     .FirstOrDefault();
                 if (foe != null) return new Target(TargetType.Player, foe.Id);
@@ -834,7 +838,7 @@ public sealed partial class BotV1Core
         .FirstOrDefault(c => c.ObjectId == objectId)?.DefinitionId ?? "";
 
     /// <summary>The combat damage a creature of this power and these keywords deals: double strike deals it twice.</summary>
-    private static int Hit(int? power, ImmutableArray<string> keywords) => (power ?? 0) * (Has(keywords, "double_strike") ? 2 : 1);
+    private static int Hit(int? power, ImmutableArray<string> keywords) => Total(Enumerable.Repeat(power ?? 0, Has(keywords, "double_strike") ? 2 : 1));
 
     /// <summary>A creature may leave combat for the sneak creature when it hits less hard, or as hard and has an ability
     /// on entering (cast again). Never the own commander.</summary>
@@ -867,7 +871,14 @@ public sealed partial class BotV1Core
         .Where(s => s.Kind == StackItemKind.TriggeredAbility && s.Controller == _seat && !Harms(s.Description));
 
     private static bool Harms(string? description) => description != null
-        && new[] { "sacrifice", "lose", "discard", "damage to you" }.Any(w => description.Contains(w, StringComparison.OrdinalIgnoreCase));
+        && new[] { "sacrifice", "lose", "discard", "damage to you" }.Any(w => CardSentence(description).Contains(w, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>A triggered ability's line without what set it off (PlayerApi 1.37.0: "Ox died. Whenever ...").</summary>
+    private static string CardSentence(string line)
+    {
+        var m = Regex.Match(line, "\\b(When|Whenever|At the)\\b", RegexOptions.CultureInvariant);
+        return m.Success ? line[m.Index..] : line;
+    }
 
     /// <summary>New targets for a copy, or for a spell or ability (PlayerApi 1.33.0): keep them all, except that a removal
     /// aimed at the bot or its own permanent is moved to the first opposing option.</summary>
@@ -978,13 +989,27 @@ public sealed partial class BotV1Core
         return r.Options.Select((o, i) => (o, i)).OrderByDescending(x => count.GetValueOrDefault(x.o)).ThenBy(x => x.i).First().o;
     }
 
+    /// <summary>The offered creature type most of the bot's own cards have, counted over every one of them it may see
+    /// (battlefield, hand, command zone, graveyard); the first option on a tie or when none has any.</summary>
+    private string OwnType(ImmutableArray<string> options)
+    {
+        var mine = _view.Battlefield.Where(b => b.Controller == _seat && !b.IsToken).Select(b => b.DefinitionId)
+            .Concat(_view.Self.Hand.Select(c => c.DefinitionId))
+            .Concat(_view.Seats[_seat].CommandZone.Select(c => c.DefinitionId))
+            .Concat(_view.Seats[_seat].Graveyard.Select(c => c.DefinitionId));
+        var count = mine.Select(Facts).Where(f => f != null && Has(f.Types, "Creature") && !f.Subtypes.IsDefault)
+            .SelectMany(f => f!.Subtypes).GroupBy(x => x, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(x => x.Key, x => x.Count(), StringComparer.OrdinalIgnoreCase);
+        return options.Select((o, i) => (o, i)).OrderByDescending(x => count.GetValueOrDefault(x.o)).ThenBy(x => x.i).First().o;
+    }
+
     private bool OptionalAnswer(OptionalEffectRequest r)
     {
         // 118.12a: "unless you pay" is asked only when the seat can pay; paying keeps its spell or ability.
         if (r.Cost != null) return true;
         var source = _view.Stack.FirstOrDefault(s => s.StackId == r.SourceStackId)?.DefinitionId;
         foreach (var row in Profile.Optional)
-            if (row.Matches(source, r.Description)) return row.Answer;
+            if (row.Matches(source)) return row.Answer;
         return Profile.OptionalDefault;
     }
 }
