@@ -401,6 +401,9 @@ public abstract class RandomTable : IAgent
         if (request is TargetSelectionRequest or AbilityTargetsRequest
             && rejected is TargetSelectionResponse or AbilityTargetsResponse)
             return TargetFollowUp(request, rejected, attempt, ctx.Rng);
+        // Refused new targets of a copy (e.g. one for each opponent): keep the old ones, which is an empty answer.
+        if (request is ChooseCopyTargetsRequest c && rejected is ChooseCopyTargetsResponse { Targets.IsDefaultOrEmpty: false } && attempt == 1)
+            return new ChooseCopyTargetsResponse(c.RequestId, c.PlayerIndex, ImmutableArray<Target>.Empty);
         // R-13 (engine 0.3.88): an attack group's count is of free attackers only, so a declaration that pays to attack
         // can be refused; the engine's Suggested is legal. Only where the request has such a group (else P5).
         if (request is DeclareAttackersRequest { MustAttackTogether: not null, Suggested: { } legal } a && rejected is DeclareAttackersResponse && attempt == 1)
@@ -436,7 +439,7 @@ public sealed class RandomAgent : RandomTable
 {
     public const string AgentName = "random-1";
     public override string Name => AgentName;
-    public override string Version => "1.8.0";
+    public override string Version => "1.9.0";
 
     protected override DecisionResponse Priority(PriorityActionRequest r, AgentContext ctx)
     {

@@ -16,6 +16,7 @@ public static partial class Program
         Test("screen B: Skip stops when you or yours is targeted, and at an opponent's untargeted stack item; nothing else", SkipStopReasons);
         Test("screen B: no card name or text the page shows holds '@' (0.3.88)", NoAtInCardText);
         Test("screen B: a refused attack with a must-attack-together group: the bots send the engine's Suggested (R-13)", SuggestedAfterRefusal);
+        Test("screen B: refused new targets of a copy: the bots keep the old ones, once", KeepCopyTargets);
         Test("screen B: 1,000 tokens through the engine: all attack in one answer; time to declare and to act again", ThousandTokens);
     }
 
@@ -84,6 +85,21 @@ public static partial class Program
             Assert(agent.FollowUp(req, refused, "refused", 2, ctx) is null, agent.GetType().Name + " sends it once");
             Assert(agent.FollowUp(req with { MustAttackTogether = null }, refused, "refused", 1, ctx) is null,
                 agent.GetType().Name + " leaves other refusals recorded");
+        }
+    }
+
+    private static void KeepCopyTargets()
+    {
+        var req = new ChooseCopyTargetsRequest(7, 0, 3, "plains", ImmutableArray<TargetOption>.Empty);
+        var picked = new ChooseCopyTargetsResponse(7, 0, ImmutableArray.Create(new Target(TargetType.Player, 1)));
+        var kept = new ChooseCopyTargetsResponse(7, 0, ImmutableArray<Target>.Empty);
+        foreach (var agent in new IAgent[] { new RandomAgent(), new Random2Agent(), new BotV1Agent(BotProfile.Default) })
+        {
+            var ctx = NewProbe(3).Ctx;
+            var next = agent.FollowUp(req, picked, "refused", 1, ctx) as ChooseCopyTargetsResponse;
+            Assert(next is { Targets.IsEmpty: true }, agent.GetType().Name + " keeps the old targets");
+            Assert(agent.FollowUp(req, kept, "refused", 1, ctx) is null, agent.GetType().Name + " leaves a refused keep recorded");
+            Assert(agent.FollowUp(req, picked, "refused", 2, ctx) is null, agent.GetType().Name + " sends it once");
         }
     }
 

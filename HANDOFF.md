@@ -8,9 +8,9 @@ Replaced each slice. Full text of older items: `docs/archive/handoff-archive.md`
   until all planned work is in).
 - **Pins:** engine 0.3.88 (`engine/0.3.88/PLAYER_API.md`); decks compiler `af253b9`, 303 of 305 lines (two banding
   lands are basics).
-- **Agents:** random-1 and random-2 1.8.0; bot-v1 1.10.0, `default@1.10.0` (`docs/BOT_V1.md` §22), is what the page
+- **Agents:** random-1 and random-2 1.9.0; bot-v1 1.11.0, `default@1.11.0` (`docs/BOT_V1.md` §23), is what the page
   plays. Mulligan keeps 7 with 2-6 lands and a spell while decks have many stand-ins (user, 2026-12-05).
-- **Seeds:** 2000-2999 practice; 0-999 and 5000-16999 used by judging; name a fresh range (17000 on) next time.
+- **Seeds:** 2000-2999 practice; 0-999 and 5000-17999 used by judging; `ci.yml` starts the next run at 18000.
 - **CI parts:** `rest`, `games` (slow real games and the 100-game run), `bot`, `menus`, `coverage`.
 - **Records:** play-record/2, play-summary/4, play-join/1 (`docs/RECORD.md`); goldens in `tests/golden/`.
 - **Windows build:** artifact `mtg-play-<version>-windows`, only when all `verify-windows` jobs pass

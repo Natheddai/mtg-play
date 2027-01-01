@@ -539,3 +539,9 @@ by double strike), at most 21: nothing below 7, 4 at 14, 11 at 21.
 - **A refused attack** is answered with the engine's `Suggested` attack, only where the request has an attack group: the
   group counts free attackers only (R-13), so a declaration that pays to attack can be refused. `random-1` and
   `random-2` do the same (1.8.0).
+
+## 23. 1.11.0 (play 0.14.0)
+
+- **Refused new targets of a copy** (`ChooseCopyTargets`, e.g. "only one target for each opponent") are answered once
+  with an empty list, which keeps the old targets. `random-1` and `random-2` do the same (1.9.0). Counted with the
+  refused targets that were retried.
