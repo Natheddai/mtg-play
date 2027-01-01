@@ -102,6 +102,7 @@ class Page {
     this.faults = faults;          // (kind, detail) => void
     this.pending = new Map();      // requests in flight: id -> method and path
     this.started = new Map();      // request id -> when an answer or a new game was asked for
+    this.loaders = new Map();      // request id -> the document that asked
     this.dialogs = [];             // text of every alert/confirm, newest last
     this.acceptDialogs = true;
   }
@@ -113,11 +114,19 @@ class Page {
       this.faults("console error", p.args.map(a => a.value ?? a.description).join(" "));
     // The presence stream is open for as long as the page is; it is not something to wait for.
     else if (method === "Network.requestWillBeSent") {
-      if (!p.request.url.includes("/api/presence")) this.pending.set(p.requestId, p.request.method + " " + new URL(p.request.url).pathname);
+      if (!p.request.url.includes("/api/presence")) {
+        this.pending.set(p.requestId, p.request.method + " " + new URL(p.request.url).pathname);
+        this.loaders.set(p.requestId, p.loaderId);
+      }
       if (/\/api\/(answer|new)$/.test(p.request.url)) this.started.set(p.requestId, p.timestamp);
     } else if (method === "Network.loadingFinished" || method === "Network.loadingFailed") {
       this.pending.delete(p.requestId);
       if (this.started.has(p.requestId)) { waits.longest = Math.max(waits.longest, Math.round(1000 * (p.timestamp - this.started.get(p.requestId)))); this.started.delete(p.requestId); }
+    }
+    // A page that is navigated away from says nothing more about its requests, not even that they failed.
+    else if (method === "Page.frameNavigated" && !p.frame.parentId) {
+      for (const id of [...this.pending.keys()])
+        if (this.loaders.get(id) !== p.frame.loaderId) { this.pending.delete(id); this.started.delete(id); }
     }
     else if (method === "Network.responseReceived" && p.response.status >= 400 && !p.response.url.endsWith("favicon.ico"))
       this.faults("server error", p.response.status + " " + new URL(p.response.url).pathname);
