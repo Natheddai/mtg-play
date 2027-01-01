@@ -308,7 +308,7 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
             others += standing;
             strongest = Math.Max(strongest, standing);
         }
-        return 3 * Standing(game, v, self) - others - strongest;
+        return 3 * Standing(game, v, self) - others - 3 * strongest;
     }
 
     private static long Standing(ImaginedGame game, PlayerView v, SeatView s)
