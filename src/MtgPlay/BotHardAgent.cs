@@ -22,7 +22,7 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
     public const string AgentName = "bot-hard";
     public const string AgentVersion = "1.0.0";
     /// <summary>Lines played ahead for one decision.</summary>
-    public const int Tries = 24;
+    public const int Tries = 60;
     /// <summary>Past this many permanents a try costs more, so there are fewer of them: a count, never a clock.</summary>
     private const int BigBoard = 30;
     /// <summary>Past this many permanents nothing is searched: a try is too slow, and bot v1's answer stands.</summary>
@@ -31,8 +31,8 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
     /// on, and the most worlds a finalist gets. A try costs more the more there is on the board.</summary>
     private static (int Candidates, int First, int MaxWorlds) Room(PlayerView v) => v.Battlefield.Length switch
     {
-        <= 30 => (8, 2, 6),
-        <= 45 => (5, 1, 4),
+        <= 30 => (12, 3, 10),
+        <= 45 => (7, 2, 6),
         <= 60 => (3, 1, 3),
         _ => (3, 1, 2),
     };
