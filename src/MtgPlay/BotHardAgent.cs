@@ -36,9 +36,6 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
         <= 60 => (3, 1, 3),
         _ => (3, 1, 2),
     };
-    /// <summary>Other targets tried: for one action, and in all.</summary>
-    private const int AimsPerAction = 3;
-    private const int ExtraAims = 4;
     /// <summary>The answers one try may take before it is scored where it stands.</summary>
     private const int MaxAnswers = 500;
     /// <summary>The choices that get more than their first worlds, bot v1's among them.</summary>
@@ -57,8 +54,6 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
     private readonly BotProfile _profile;
     private readonly BotV1Core _core;
     private Deck? _deck;
-    /// <summary>The target the search picked for the action it is casting, until it is asked for.</summary>
-    private Target? _aim;
 
     public BotHardAgent(BotProfile profile)
     {
@@ -77,8 +72,6 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
         var facts = SeatFacts.For(ctx.Me);
         bool planned = _core.FollowingPlan;
         var usual = _core.Decide(request, ctx.Seat, view, facts, new SeatCombatPreview(ctx.Me));
-        if (_aim is { } aim && Aimed(request, aim) is { } aimed) { _aim = null; return aimed; }
-        if (!planned && request is PriorityActionRequest) _aim = null;
         if (planned || _deck == null) return usual;
         return request switch
         {
@@ -110,97 +103,16 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
             if (seen.Add((a.Type, a.DefinitionId, a.AbilityIndex))) actions.Add(a);
         }
         if (actions.Count > Room(view).Candidates) actions.RemoveRange(Room(view).Candidates, actions.Count - Room(view).Candidates);
-        var firsts = actions.Select(Taking).ToList();
-        var aims = actions.Select(_ => (Target?)null).ToList();
-        // Other targets for what is cast: each is a choice of its own.
-        int own = actions.Count;
-        for (int i = 0; i < own && firsts.Count < own + ExtraAims; i++)
-        {
-            if (actions[i].Type == PriorityActionType.Pass) continue;
-            foreach (var t in OtherTargets(Taking(actions[i]), view, facts, ctx).Take(Math.Min(AimsPerAction, own + ExtraAims - firsts.Count)))
-            {
-                actions.Add(actions[i]);
-                aims.Add(t);
-                firsts.Add(Taking(actions[i]));
-            }
-        }
         if (actions.Count < 2) return usual;
-        int pick = Search(firsts, view, facts, ctx, aims: aims);
-        if (pick == 0) return usual;
-        _aim = aims[pick];
-        return _core.Commit(actions[pick], r);
-    }
-
-    private static First Taking(AvailableAction a) => (pending, core) =>
-    {
-        var p = (PriorityActionRequest)pending;
-        // A card in a hidden zone (the top of the library) has another id when imagined: that choice isn't tried.
-        var same = p.Available.FirstOrDefault(x => x.Type == a.Type && x.CardObjectId == a.CardObjectId && x.AbilityIndex == a.AbilityIndex);
-        return same == null ? null : core.Commit(same, p);
-    };
-
-    private static ImmutableArray<TargetOption> SingleOptions(DecisionRequest r) => r switch
-    {
-        TargetSelectionRequest { Max: 1 } t => t.Options,
-        AbilityTargetsRequest { Max: 1 } a => a.Options,
-        _ => default,
-    };
-
-    private static DecisionResponse? Aimed(DecisionRequest r, Target aim)
-    {
-        var options = SingleOptions(r);
-        if (options.IsDefaultOrEmpty || !options.Any(o => o.Type == aim.Type && o.Id == aim.Id)) return null;
-        var targets = ImmutableArray.Create(aim);
-        return r is TargetSelectionRequest ? new TargetSelectionResponse(r.RequestId, r.PlayerIndex, targets)
-            : new AbilityTargetsResponse(r.RequestId, r.PlayerIndex, targets);
-    }
-
-    /// <summary>Takes the choice in one imagined game up to its first single target, and lists the targets worth trying
-    /// besides bot v1's: opposing permanents, biggest first, and opponents.</summary>
-    private List<Target> OtherTargets(First first, PlayerView view, Func<string, CardFactsView?> facts, AgentContext ctx)
-    {
-        var none = new List<Target>();
-        var imagined = ctx.Me.Imagine(BotHardGuess.Make(view, facts, _deck!, SplitMix64.Mix(view.TurnNumber))).Game;
-        if (imagined == null) return none;
-        int me = view.Seat;
-        var core = new BotV1Core(_profile);
-        Func<string, CardFactsView?> factOf = imagined.CardFacts;
-        try
+        var firsts = actions.Select(a => (First)((pending, core) =>
         {
-            var root = imagined.Pending!;
-            core.Decide(root, me, imagined.View(me), factOf, new BoardCombat(imagined.View(me)));
-            core.Abandon();
-            var answer = first(root, core);
-            if (answer == null || !imagined.Submit(answer).Ok) return none;
-            for (int i = 0; i < 12 && imagined.Pending is { } req && req.PlayerIndex == me; i++)
-            {
-                var v = imagined.View(me);
-                var resp = core.Decide(req, me, v, factOf, new BoardCombat(v));
-                var options = SingleOptions(req);
-                if (!options.IsDefaultOrEmpty)
-                {
-                    var usual = resp switch
-                    {
-                        TargetSelectionResponse { Targets.IsDefaultOrEmpty: false } t => t.Targets[0],
-                        AbilityTargetsResponse { Targets.IsDefaultOrEmpty: false } a => a.Targets[0],
-                        _ => null,
-                    };
-                    var on = v.Battlefield.ToDictionary(x => x.ObjectId);
-                    return options
-                        .Where(o => usual == null || o.Type != usual.Type || o.Id != usual.Id)
-                        .Where(o => o.Type == TargetType.Player ? o.Id != me
-                            : o.Type == TargetType.Permanent && on.TryGetValue(o.Id, out var p) && p.Controller != me)
-                        .OrderByDescending(o => o.Type == TargetType.Permanent ? (on[o.Id].Power ?? 0) + (on[o.Id].Toughness ?? 0)
-                            + (on[o.Id].CommanderKey != null ? 20 : 0) : 0)
-                        .ThenBy(o => o.Id)
-                        .Select(o => new Target(o.Type, o.Id)).ToList();
-                }
-                if (req is PriorityActionRequest && !core.FollowingPlan) return none;
-                if (!imagined.Submit(resp).Ok) return none;
-            }
-        }
-        catch (AgentFailure) { }
-        return none;
+            var p = (PriorityActionRequest)pending;
+            // A card in a hidden zone (the top of the library) has another id when imagined: that choice isn't tried.
+            var same = p.Available.FirstOrDefault(x => x.Type == a.Type && x.CardObjectId == a.CardObjectId && x.AbilityIndex == a.AbilityIndex);
+            return same == null ? null : core.Commit(same, p);
+        })).ToList();
+        int pick = Search(firsts, view, facts, ctx);
+        return pick == 0 ? usual : _core.Commit(actions[pick], r);
     }
 
     private DecisionResponse Attack(DeclareAttackersRequest r, DeclareAttackersResponse usual, PlayerView view,
@@ -271,8 +183,7 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
     /// order, so the core count never changes the answer. <paramref name="fewer"/>: equal scores go to the smaller
     /// number (an attack that gains nothing is not made); what is still tied is drawn from the seat's stream.
     /// </summary>
-    private int Search(List<First> choices, PlayerView view, Func<string, CardFactsView?> facts, AgentContext ctx, List<int>? fewer = null,
-        List<Target?>? aims = null)
+    private int Search(List<First> choices, PlayerView view, Func<string, CardFactsView?> facts, AgentContext ctx, List<int>? fewer = null)
     {
         var clock = Stopwatch.StartNew();
         if (view.Battlefield.Length > HugeBoard) return 0;
@@ -289,7 +200,7 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
         }
         var scores = new long?[choices.Count, worldCount];
         void Run(IReadOnlyList<(int Choice, int World)> jobs) => Parallel.ForEach(jobs,
-            j => scores[j.Choice, j.World] = Try(worlds[j.World].Copy(), choices[j.Choice], view.Seat, view.TurnNumber, aims?[j.Choice]));
+            j => scores[j.Choice, j.World] = Try(worlds[j.World].Copy(), choices[j.Choice], view.Seat, view.TurnNumber));
 
         var all = Enumerable.Range(0, choices.Count).ToList();
         Run(all.SelectMany(c => Enumerable.Range(0, first).Select(w => (c, w))).ToList());
@@ -324,7 +235,7 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
 
     /// <summary>Plays one choice on until this seat's next turn begins; the score of the position there, or null when the
     /// imagined game refused the choice.</summary>
-    private long? Try(ImaginedGame game, First first, int me, int turn, Target? aim)
+    private long? Try(ImaginedGame game, First first, int me, int turn)
     {
         var cores = new BotV1Core[game.View(me).Seats.Length];
         var facts = new Dictionary<string, CardFactsView?>(StringComparer.Ordinal);
@@ -357,7 +268,6 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
                     if (s == me && req is PriorityActionRequest && v.ActivePlayer == me && v.TurnNumber > turn) break;
                     if (onlyPass) resp = new PriorityActionResponse(req.RequestId, s, PriorityActionType.Pass, 0, 0);
                     else resp = c.Decide(req, s, v, factOf, new BoardCombat(v));
-                    if (s == me && aim != null && Aimed(req, aim) is { } aimed) { resp = aimed; aim = null; }
                 }
                 var result = game.Submit(resp);
                 for (int attempt = 1; !result.Ok; attempt++)
