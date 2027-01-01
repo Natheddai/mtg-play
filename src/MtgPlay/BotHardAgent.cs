@@ -22,7 +22,7 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
     public const string AgentName = "bot-hard";
     public const string AgentVersion = "1.0.0";
     /// <summary>Lines played ahead for one decision.</summary>
-    public const int Tries = 60;
+    public const int Tries = 24;
     /// <summary>Past this many permanents a try costs more, so there are fewer of them: a count, never a clock.</summary>
     private const int BigBoard = 30;
     /// <summary>Past this many permanents nothing is searched: a try is too slow, and bot v1's answer stands.</summary>
@@ -31,8 +31,8 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
     /// on, and the most worlds a finalist gets. A try costs more the more there is on the board.</summary>
     private static (int Candidates, int First, int MaxWorlds) Room(PlayerView v) => v.Battlefield.Length switch
     {
-        <= 30 => (12, 3, 10),
-        <= 45 => (7, 2, 6),
+        <= 30 => (8, 2, 6),
+        <= 45 => (5, 1, 4),
         <= 60 => (3, 1, 3),
         _ => (3, 1, 2),
     };
@@ -41,7 +41,7 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
     /// <summary>The choices that get more than their first worlds, bot v1's among them.</summary>
     private const int Finalists = 3;
     /// <summary>How much better, on average, a choice must score to replace bot v1's.</summary>
-    private const int Margin = 10;
+    private const int Margin = 40;
 
     public string Name => AgentName;
     public string Version => AgentVersion;
@@ -260,13 +260,12 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
                 bool onlyPass = req is PriorityActionRequest p && !p.MustAct && !c.FollowingPlan
                     && p.Available.All(a => a.Type is PriorityActionType.Pass or PriorityActionType.ActivateManaAbility || a.IsManaAbility);
                 // A view is dear. A turn of this seat starts at its upkeep, so a bare pass later in a turn needs none.
-                bool early = req is PriorityActionRequest { Step: TurnStep.Upkeep or TurnStep.Draw or TurnStep.Main1 or TurnStep.Main2 or TurnStep.End };
+                bool early = req is PriorityActionRequest { Step: TurnStep.Upkeep or TurnStep.Draw or TurnStep.Main1 };
                 if (onlyPass && (s != me || !early)) resp = new PriorityActionResponse(req.RequestId, s, PriorityActionType.Pass, 0, 0);
                 else
                 {
                     var v = game.View(s);
-                    if (s == me && req is PriorityActionRequest { Step: TurnStep.Main2 or TurnStep.End } && v.ActivePlayer == me && v.TurnNumber > turn) break;
-                    if (v.TurnNumber > turn + v.Seats.Length + 1) break;
+                    if (s == me && req is PriorityActionRequest && v.ActivePlayer == me && v.TurnNumber > turn) break;
                     if (onlyPass) resp = new PriorityActionResponse(req.RequestId, s, PriorityActionType.Pass, 0, 0);
                     else resp = c.Decide(req, s, v, factOf, new BoardCombat(v));
                 }
@@ -309,13 +308,13 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
             others += standing;
             strongest = Math.Max(strongest, standing);
         }
-        return 3 * Standing(game, v, self) - others - 3 * strongest;
+        return 3 * Standing(game, v, self) - others - strongest;
     }
 
     private static long Standing(ImaginedGame game, PlayerView v, SeatView s)
     {
         long life = Math.Clamp(s.Life, 0, 100);
-        long total = 2500 + (life <= 10 ? life * 30 : 300 + (Math.Min(life, 40) - 10) * 10 + Math.Max(0, life - 40) * 3);
+        long total = 600 + (life <= 10 ? life * 30 : 300 + (Math.Min(life, 40) - 10) * 10 + Math.Max(0, life - 40) * 3);
         int lands = 0;
         foreach (var p in v.Battlefield)
         {
