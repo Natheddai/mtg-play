@@ -314,7 +314,7 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
     private static long Standing(ImaginedGame game, PlayerView v, SeatView s)
     {
         long life = Math.Clamp(s.Life, 0, 100);
-        long total = 600 + (life <= 10 ? life * 30 : 300 + (Math.Min(life, 40) - 10) * 10 + Math.Max(0, life - 40) * 3);
+        long total = 2500 + (life <= 10 ? life * 30 : 300 + (Math.Min(life, 40) - 10) * 10 + Math.Max(0, life - 40) * 3);
         int lands = 0;
         foreach (var p in v.Battlefield)
         {
