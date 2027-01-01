@@ -1,7 +1,8 @@
 // The screen check: a made-up four-player turn-40 board in the packaged page, at 1920x1080, with and without Large
 // text. Fails when cards overlap other than tucked, when one of your cards or the question is off screen, when a card
 // name is under 12px (16px Large), when text is under 4.5:1, or when a too-full opponent area does not scroll itself.
-// Then a crowd of 1,000 identical tokens: one pile, attacking with all of them in three clicks; your hand sorted; and
+// Your lands: every name can be seen and every land picked; the four mana displays show the view's numbers; "In effect
+// now" lists the choices. Then a crowd of 1,000 identical tokens: one pile, attacking with all of them in three clicks; your hand sorted; and
 // "Skip until my turn" sending only Pass.
 //   node tools/verify/screen.mjs --app out/ui/MtgPlay.Ui.exe [--out out/verify] [--headed]
 import { spawn } from "node:child_process";
@@ -34,6 +35,7 @@ function madeUp() {
     ["Banner of the Verdant Host", ["Enchantment"], [], ["Green"], "{2}{G}", []],
     ["Windswept Ridge of the Elder Kings", ["Land"], ["Mountain"], [], null, []],
     ["Verdant Hollow", ["Land"], [], [], null, []],
+    ["Silent Ridge of No Water", ["Land"], [], [], null, []],
   ];
   kinds.forEach((k, i) => v.cards["x" + i] = { name: k[0], types: k[1], subtypes: k[2], colors: k[3], cost: k[4], keywords: k[5],
     power: k[1].includes("Creature") ? 3 : null, toughness: k[1].includes("Creature") ? 4 : null,
@@ -60,11 +62,22 @@ function madeUp() {
       if (n === 0 || n === 1) attach(p, 8, seat);
       if (n === 0) attach(p, 9, seat);
     }
-    for (let n = 0; n < 4; n++) put(seat, 7, { tapped: n === 0 });
-    for (let n = 0; n < 2; n++) put(seat, 10);
-    for (let n = 0; n < 9; n++) put(seat, 11 + n % 2, { tapped: n < 3 });
+    const makes = (...colors) => ({ colors, usable: true });
+    for (let n = 0; n < 4; n++) put(seat, 7, { tapped: n === 0, mana: makes("W", "U") });
+    for (let n = 0; n < 2; n++) put(seat, 10, { chosen: "Red" });
+    for (let n = 0; n < 6; n++) put(seat, 11, { tapped: n < 2, mana: makes("R") });
+    for (let n = 0; n < 3; n++) put(seat, 12, { tapped: n < 1, mana: makes("G", "W") });
+    for (let n = 0; n < 2; n++) put(seat, 13);
     s.life = seat === v.you.seat ? 7 : 1234567;
     s.commandZone = [];
+    const amounts = (total, w, u, b, r, g, c, more) => ({ total, W: w, U: u, B: b, R: r, G: g, C: c, atLeast: false, colorsAtLeast: false, ...more });
+    const pile = (color, count, more) => ({ color, count, mana: "{" + color + "}", def: "x10", restricted: false, kept: false, ...more });
+    const nth = (seat - v.you.seat + 4) % 4;
+    s.manaPool = [{ W: 0, U: 2, B: 0, R: 0, G: 0, C: 1, piles: [pile("G", 3, { restricted: true })] },
+      { W: 0, U: 0, B: 0, R: 4, G: 0, C: 0, piles: [] }, { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0, piles: [] },
+      { W: 1, U: 0, B: 0, R: 0, G: 0, C: 0, piles: [pile("R", 2, { kept: true })] }][nth];
+    s.moreMana = [amounts(9, 4, 4, 0, 6, 3, 0), amounts(7, 0, 0, 0, 7, 0, 0), amounts(12, 12, 0, 0, 0, 5, 0, { atLeast: true }), null][nth];
+    if (nth === 0) { v.you.manaPool = s.manaPool; }
   }
   bf[2].text = v.cards[bf[2].def].text + " (its own text)";   // a permanent's own text has the same shape
   v.battlefield = bf;
@@ -194,6 +207,39 @@ try {
     await page.screenshot(join(OUT, "screen-" + name + ".png"));
   }
   await page.eval("if (largeText) toggleLarge()");
+  await sleep(200);
+
+  // Every land of yours: its name is not under another card, and a click there reaches that land.
+  const lands = await page.eval(`(() => {
+    const mine = view().battlefield.filter(p => p.controller === view().you.seat && p.types.includes("Land"));
+    const hidden = [];
+    for (const p of mine) {
+      const card = document.querySelector('.mine .card[data-oid="' + p.oid + '"]');
+      const r = card && card.querySelector(".nm").getBoundingClientRect();
+      const at = r && document.elementFromPoint(r.left + 4, r.top + r.height / 2);
+      if (!at || at.closest(".card") !== card) hidden.push(nameOf(p.def) + " " + p.oid);
+    }
+    const piles = [...document.querySelectorAll(".mine .landpile")].map(e => e.querySelectorAll(".card").length);
+    return { n: mine.length, hidden, most: Math.max(...piles), groups: [...document.querySelectorAll(".mine .landgroup")].map(e => e.dataset.mana) };
+  })()`);
+  if (lands.n !== 11 || lands.hidden.length) fault("lands", lands.n + " lands, hidden or unclickable: " + lands.hidden.join());
+  if (lands.most !== 4 || lands.groups.join() !== "R,several,none") fault("lands", "piles of up to four by colour: " + JSON.stringify(lands));
+
+  const mana = await page.eval(`(() => {
+    const text = e => [...e.children].map(c => c.textContent).join(" | ");
+    const you = document.querySelector(".you");
+    return { pool: text(you.querySelector('[aria-label="mana pool"]')), tap: text(you.querySelector(".pool.tapfor")),
+      tagged: you.querySelector('[aria-label="tagged mana"]').textContent,
+      others: [...document.querySelectorAll(".seat .manaline")].map(e => text(e.querySelector(".pool")) + " / " + e.querySelector(".ready").textContent),
+      effects: document.querySelector(".panel.effects").textContent };
+  })()`);
+  const want = {
+    pool: "Mana in your pool | 0 | 2 | 0 | 0 | 3* | 1",
+    tap: "You can still tap for | 9 mana, each colour up to: | 4 | 4 | 6 | 3",
+    others: ["0 | 0 | 0 | 4 | 0 | 0 / 7 mana ready", "0 | 0 | 0 | 0 | 0 | 0 / at least 12 mana ready", "1 | 0 | 0 | 2* | 0 | 0 / 0 mana ready"],
+  };
+  for (const k of ["pool", "tap", "others"]) if (JSON.stringify(mana[k]) !== JSON.stringify(want[k])) fault("mana", k + " shows " + JSON.stringify(mana[k]));
+  if (!mana.tagged.includes("restricted") || !mana.effects.includes("×2: Red")) fault("mana", "tagged or in effect: " + JSON.stringify([mana.tagged, mana.effects]));
 
   await page.eval("(" + crowd + ")()");
   await sleep(200);
@@ -239,10 +285,20 @@ try {
   await sleep(600);
   const skipped = await page.eval("window.sent");
   if (skipped.length !== 1 || skipped[0].pick.join() !== "1") fault("skip", "expected one Pass, sent " + JSON.stringify(skipped));
-  await page.eval(`(() => { window.sent = []; view().prompt = { ...view().prompt, requestId: 999996, skipStop: "you or something of yours is targeted" }; render(); maybeAutoPass(); })()`);
+  const again = (id, stops) => page.eval(`(() => { window.sent = []; view().prompt = { ...view().prompt, requestId: ${id}, skipStops: ${JSON.stringify(stops)} }; render(); maybeAutoPass(); })()`);
+  const wipe = { sid: 701, why: "something on the stack would hit all your creatures" };
+  await again(999996, [wipe]);
   await sleep(600);
   const stopped = await page.eval(`({ sent: window.sent.length, on: skipFrom !== null, says: document.querySelector(".prompt").textContent })`);
-  if (stopped.sent || stopped.on || !stopped.says.includes("Stopped skipping")) fault("skip", "did not stop at a target: " + JSON.stringify(stopped));
+  if (stopped.sent || stopped.on || !stopped.says.includes("Stopped skipping")) fault("skip", "did not stop at a stop reason: " + JSON.stringify(stopped));
+  await again(999995, [wipe]);
+  await page.click(`[...document.querySelectorAll(".prompt .btn")].find(b => b.textContent === "Skip until my turn")`, "Skip until my turn");
+  await sleep(600);
+  const resumed = await page.eval("window.sent");
+  if (resumed.length !== 1 || resumed[0].pick.join() !== "1") fault("skip", "the item that stopped it stopped it again: " + JSON.stringify(resumed));
+  await again(999994, [wipe, { sid: 702, why: "you or something of yours is targeted" }]);
+  await sleep(600);
+  if (await page.eval("window.sent.length || skipFrom !== null")) fault("skip", "did not stop at a new item");
   // Every other question stops it (blocks, discards, choices), and so does the start of your next turn.
   const others = await page.eval(`(() => {
     const me = view().you.seat, bad = [];

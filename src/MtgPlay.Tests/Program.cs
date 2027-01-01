@@ -122,6 +122,7 @@ public static partial class Program
         ManaSourcesTests();
         EquipAttachTests();
         ScreenBTests();
+        ScreenCTests();
         TriggerTargetTests();
         P6Tests();
         BugReportTests();

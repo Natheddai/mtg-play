@@ -81,6 +81,15 @@ button { font: inherit; cursor: pointer; }
 .zone { max-width: 100%; border: 1px dashed var(--line); border-radius: 8px; padding: 1px 6px 6px; }
 .zone h4 { margin: 0 0 3px; font-size: var(--small); font-weight: 600; color: var(--ink-dim); }
 .zone .cards { display: flex; flex-wrap: wrap; gap: 7px; align-items: flex-end; }
+.manaside { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; max-width: 100%; }
+.zone.land .cards { align-items: flex-start; gap: 10px; }
+.landgroup { display: flex; flex-wrap: wrap; gap: 7px; align-items: flex-start; max-width: 100%; }
+/* A pile of lands: each one a step down and to the right of the one under it, so every name shows. A tapped pile's
+   cards lie sideways, their names still level. */
+.slot.landpile { --step: 14px; --w: var(--cw); --h: var(--ch); width: calc(var(--w) + (var(--n) - 1) * var(--step)); height: calc(var(--h) + (var(--n) - 1) * var(--strip)); }
+.slot.landpile.sideways { --w: var(--ch); --h: var(--cw); }
+.landpile > .card { position: absolute; left: calc(var(--i) * var(--step)); top: calc(var(--i) * var(--strip)); width: var(--w); height: var(--h); }
+.landpile > .card.picked .nm::before { content: "✓ "; }
 .spots .none { margin: 0; color: var(--ink-dim); font-size: var(--small); }
 
 /* ---------- a card ---------- */
@@ -177,9 +186,15 @@ button.card { font-family: inherit; }
 .you .lifeline { display: flex; gap: .6rem; align-items: start; }
 .you .stats .life { text-align: left; font-size: 2.6rem; }
 .pool { display: flex; flex-wrap: wrap; gap: 4px; margin: .2rem 0; font-size: var(--small); color: var(--ink-dim); }
-.pool > span:first-child { flex-basis: 100%; }
+.pool > span:first-child:not(.pip) { flex-basis: 100%; }
 .pip { display: inline-flex; gap: 2px; align-items: center; padding: 0 4px 0 0; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); }
 .pip.zero { color: var(--ink-dim); border-style: dashed; }
+.pip .marked { font-weight: 800; }
+.manaline { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; margin: 0 0 .3rem; font-size: var(--small); }
+.manaline .pool { margin: 0; flex-wrap: wrap; }
+.manaline .piles { flex-basis: 100%; margin: 0; }
+.tapfor .ready { flex-basis: 100%; }
+.manaline .ready { color: var(--ink); font-weight: 700; }
 .command, .hand { background: var(--mat-2); border-radius: 10px; padding: 6px 8px; display: flex; flex-wrap: wrap; gap: 8px; align-content: center; justify-content: center; }
 .command { flex: none; border: 1px dashed var(--line); }
 .hand { flex: 1; min-width: 0; }
@@ -219,9 +234,9 @@ button.card { font-family: inherit; }
 /* A window big enough for the whole table: nothing scrolls but the area that is too full. */
 @media (min-width: 1001px) and (min-height: 600px) {
   .table { height: 100vh; grid-template-rows: auto minmax(0, 1fr); }
-  .opps { flex: 1 1 0; min-height: min(250px, 24vh); grid-template-rows: minmax(0, 1fr); }
+  .opps { flex: 0 1000 auto; grid-template-rows: minmax(0, 1fr); }
   .seat { overflow: auto; }
-  .mine { flex: 0 1 auto; overflow: auto; }
+  .mine { flex: 1 1 auto; overflow: auto; }
   .main > .prompt { max-height: 24vh; overflow: auto; }
   .you { flex: none; }
   .hand, .command { max-height: 40vh; overflow: auto; }

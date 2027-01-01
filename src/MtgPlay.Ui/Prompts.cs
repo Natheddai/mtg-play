@@ -141,23 +141,26 @@ public static class Prompts
     }
 
     /// <summary>
-    /// Why "Skip until my turn" must stop at this priority pass, or null (ruling PLAY-2026-12-31-screen-b-crowds, 4):
-    /// something on the stack targets the seat, its permanent or its spell; or an opponent's spell or ability has no
-    /// target (until the engine says which effects are board-wide, slice C). Every other question stops it in the page.
+    /// What "Skip until my turn" must stop at on this priority pass (rulings PLAY-2026-12-31-screen-b-crowds, 4, and
+    /// PLAY-2027-01-01-screen-c-lands-and-mana, 5): each stack item that targets the seat, its permanent or its spell, or
+    /// that hits all of its creatures or permanents (PlayerApi 1.38.0, §4zg), with why. The page stops once for each item.
+    /// Every other question stops it in the page.
     /// </summary>
-    public static string? SkipStop(PriorityActionRequest r, PlayerView v)
+    public static List<(int StackId, string Why)> SkipStops(PriorityActionRequest r, PlayerView v)
     {
         int me = r.PlayerIndex;
+        var stops = new List<(int, string)>();
+        bool Mine(Target t) => (t.Type == TargetType.Player && t.Id == me)
+            || (t.Type is not (TargetType.Player or TargetType.StackItem) && v.Battlefield.Any(p => p.ObjectId == t.Id && p.Controller == me))
+            || (t.Type == TargetType.StackItem && v.Stack.Any(x => x.StackId == t.Id && x.Controller == me));
+        bool Names(ImmutableArray<int>? seats) => seats is { IsDefault: false } all && all.Contains(me);
         foreach (var s in v.Stack)
         {
-            if (!s.Targets.IsDefault) foreach (var t in s.Targets)
-                if ((t.Type == TargetType.Player && t.Id == me)
-                    || (t.Type is not (TargetType.Player or TargetType.StackItem) && v.Battlefield.Any(p => p.ObjectId == t.Id && p.Controller == me))
-                    || (t.Type == TargetType.StackItem && v.Stack.Any(x => x.StackId == t.Id && x.Controller == me)))
-                    return "you or something of yours is targeted";
-            if (s.Controller != me && s.Targets.IsDefaultOrEmpty) return "an opponent has something on the stack with no target";
+            if (!s.Targets.IsDefault && s.Targets.Any(Mine)) stops.Add((s.StackId, "you or something of yours is targeted"));
+            else if (Names(s.HitsAllCreaturesOf)) stops.Add((s.StackId, "something on the stack would hit all your creatures"));
+            else if (Names(s.HitsAllPermanentsOf)) stops.Add((s.StackId, "something on the stack would hit all your permanents"));
         }
-        return null;
+        return stops;
     }
 
     public static void Write(Utf8JsonWriter w, DecisionRequest r, PlayerView v, SortedSet<string> defs, Func<string, string?>? nameOf = null,
@@ -522,7 +525,13 @@ public static class Prompts
         {
             w.WriteBoolean("nothingToDo", NothingToDo(pa));
             w.WriteBoolean("quiet", !SomethingHappening(pa, v, factsOf));
-            if (SkipStop(pa, v) is { } why) w.WriteString("skipStop", why);
+            var stops = SkipStops(pa, v);
+            if (stops.Count > 0)
+            {
+                w.WriteStartArray("skipStops");
+                foreach (var (sid, why) in stops) { w.WriteStartObject(); w.WriteNumber("sid", sid); w.WriteString("why", why); w.WriteEndObject(); }
+                w.WriteEndArray();
+            }
         }
 
         // What the request is about, for the prompt line.
