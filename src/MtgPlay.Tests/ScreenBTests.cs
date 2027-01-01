@@ -13,7 +13,7 @@ public static partial class Program
 {
     private static void ScreenBTests()
     {
-        Test("screen B: Skip stops when you or yours is targeted, and at an opponent's untargeted stack item; nothing else", SkipStopReasons);
+        Test("screen B: Skip stops when you or yours is targeted; not for another's, nor for an untargeted item", SkipStopReasons);
         Test("screen B: no card name or text the page shows holds '@' (0.3.88)", NoAtInCardText);
         Test("screen B: a refused attack with a must-attack-together group: the bots send the engine's Suggested (R-13)", SuggestedAfterRefusal);
         Test("screen B: refused new targets of a copy: the bots keep the old ones, once", KeepCopyTargets);
@@ -32,19 +32,18 @@ public static partial class Program
             null, null, ImmutableArray<string>.Empty, null, null, null, ImmutableArray<int>.Empty);
         StackItemView Item(int id, int controller, params Target[] targets) =>
             new(id, StackItemKind.Spell, "plains", controller, null, targets.ToImmutableArray(), false, false, null);
-        string? Stop(params StackItemView[] stack) => Prompts.SkipStop(pass, v with
+        string? Stop(params StackItemView[] stack) => Prompts.SkipStops(pass, v with
         {
             Battlefield = ImmutableArray.Create(Perm(500, 0), Perm(501, 1)),
             Stack = stack.ToImmutableArray(),
-        });
-        const string Targeted = "you or something of yours is targeted", Untargeted = "an opponent has something on the stack with no target";
+        }).Select(x => x.Why).FirstOrDefault();
+        const string Targeted = "you or something of yours is targeted";
 
         Eq(Stop(), null, "empty stack");
         Eq(Stop(Item(700, 1, new Target(TargetType.Player, 0))), Targeted, "you are targeted");
         Eq(Stop(Item(700, 1, new Target(TargetType.Permanent, 500))), Targeted, "your permanent is targeted");
         Eq(Stop(Item(700, 0), Item(701, 1, new Target(TargetType.StackItem, 700))), Targeted, "your spell is targeted");
-        Eq(Stop(Item(700, 1)), Untargeted, "an opponent's untargeted item");
-        Eq(Stop(Item(700, 0)), null, "your own untargeted item");
+        Eq(Stop(Item(700, 1)), null, "an opponent's untargeted item that hits nobody's all (screen C)");
         Eq(Stop(Item(700, 1, new Target(TargetType.Permanent, 501))), null, "an opponent targets their own");
         Eq(Stop(Item(700, 1, new Target(TargetType.Player, 2))), null, "another player is targeted");
     }

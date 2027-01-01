@@ -77,6 +77,9 @@ public static class HumanSeatView
                 }
                 w.WriteEndArray();
             }
+            // PlayerApi 1.38.0 (§4zg): the seat's floating mana and the most its permanents could still make; left out when none.
+            if (s.ManaPool is { } floating) WritePool(w, "manaPool", floating, defs);
+            if (s.MoreMana is { } more) WriteMoreMana(w, more);
             WriteCards(w, "graveyard", s.Graveyard, defs);
             WriteCards(w, "commandZone", s.CommandZone, defs);
             w.WriteStartArray("commanderDamageTaken");
@@ -221,6 +224,14 @@ public static class HumanSeatView
         if (p.Power is int pw) w.WriteNumber("power", pw); else w.WriteNull("power");
         if (p.Toughness is int tg) w.WriteNumber("toughness", tg); else w.WriteNull("toughness");
         WriteStrings(w, "keywords", p.Keywords);
+        // PlayerApi 1.38.0 (§4zg): what its mana abilities make; left out without one.
+        if (p.Mana is { } mana)
+        {
+            w.WriteStartObject("mana");
+            WriteStrings(w, "colors", mana.Colors.IsDefault ? ImmutableArray<string>.Empty : mana.Colors.Select(Prompts.Letter).ToImmutableArray());
+            w.WriteBoolean("usable", mana.Usable);
+            w.WriteEndObject();
+        }
         // PlayerApi 1.2.0: the type or colour chosen as it entered (614.12a), and a back face up (712.8).
         if (p.Chosen != null) w.WriteString("chosen", p.Chosen); else w.WriteNull("chosen");
         w.WriteBoolean("transformed", p.Transformed);
@@ -303,6 +314,21 @@ public static class HumanSeatView
         w.WriteEndObject();
     }
 
+    public static void WriteMoreMana(Utf8JsonWriter w, MoreManaView m)
+    {
+        w.WriteStartObject("moreMana");
+        w.WriteNumber("total", m.Total);
+        w.WriteNumber("W", m.White);
+        w.WriteNumber("U", m.Blue);
+        w.WriteNumber("B", m.Black);
+        w.WriteNumber("R", m.Red);
+        w.WriteNumber("G", m.Green);
+        w.WriteNumber("C", m.Colorless);
+        w.WriteBoolean("atLeast", m.AtLeast);
+        w.WriteBoolean("colorsAtLeast", m.ColorsAtLeast);
+        w.WriteEndObject();
+    }
+
     public static void WritePool(Utf8JsonWriter w, string name, ManaPool p, SortedSet<string>? defs = null)
     {
         w.WriteStartObject(name);
@@ -325,6 +351,7 @@ public static class HumanSeatView
                 w.WriteNumber("count", pile.Count);
                 w.WriteString("def", pile.SourceDefinitionId);
                 w.WriteBoolean("restricted", pile.Restricted);
+                w.WriteBoolean("kept", pile.Kept);
                 w.WriteEndObject();
             }
         w.WriteEndArray();

@@ -203,7 +203,7 @@ public static partial class Program
         Assert(piles[0].GetProperty("restricted").GetBoolean() && !piles[1].GetProperty("restricted").GetBoolean(), "restricted marked");
         Assert(defs.Contains("fili_and_kili"), "the source's facts go with the view, so the page can name it");
         var js = AppJs();
-        Assert(js.Contains("function pileText(pl) { return pl.mana + \" from \" + nameOf(pl.def) + (pl.restricted ? \", restricted\" : \"\"); }")
+        Assert(js.Contains("function pileText(pl) { return pl.mana + \" from \" + nameOf(pl.def) + (pl.restricted ? \", restricted\" : \"\") + (pl.kept ? \", kept until the turn ends\" : \"\"); }")
             && js.Contains("(pool.piles || []).length"), "app.js: the pool shows each pile");
     }
 

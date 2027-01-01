@@ -68,9 +68,11 @@ async function load(onlyIfChanged) {
 // Auto-pass: when the engine offers only Pass, mana abilities, or things it marks unpayable (the server's nothingToDo);
 // with "Only stop when something is happening" also when the server calls the moment quiet. It only ever passes.
 // Skip until my turn: the turn it was pressed in, or null. It only ever passes, and ends at the first question that
-// is not a plain priority pass, at what the server marks (skipStop), and when your next turn starts.
-let skipFrom = null, skipWhy = null;
-const skipStops = p => !p || p.kind !== "PriorityActionRequest" ? "you have a choice to make" : p.skipStop || null;
+// is not a plain priority pass, at a stack item the server marks (skipStops), and when your next turn starts. An item
+// stops it once: pressed again, it goes past that item.
+let skipFrom = null, skipWhy = null, skipSeen = new Set();
+const newStops = p => (p.skipStops || []).filter(s => !skipSeen.has(s.sid));
+const skipStops = p => !p || p.kind !== "PriorityActionRequest" ? "you have a choice to make" : newStops(p).length ? newStops(p)[0].why : null;
 function startSkip() { skipFrom = view().turn; skipWhy = null; render(); maybeAutoPass(); }
 function stopSkip(why) { skipFrom = null; skipWhy = why || null; render(); }
 function passesForYou(p) {
@@ -86,7 +88,10 @@ function maybeAutoPass() {
     if (v.turn < skipFrom || (v.activePlayer === v.you.seat && v.turn > skipFrom)) stopSkip();
     else {
       const why = S.game.lastRejection || note ? "something went wrong" : skipStops(p);
-      if (why) stopSkip("Stopped skipping: " + why + ".");
+      if (why) {
+        if (p.kind === "PriorityActionRequest" && why === skipStops(p)) for (const s of newStops(p)) skipSeen.add(s.sid);
+        stopSkip("Stopped skipping: " + why + ".");
+      }
     }
   }
   const passes = q => skipFrom !== null ? !skipStops(q) : passesForYou(q);
@@ -151,6 +156,7 @@ const KNOWN_FAULTS = [
   "The screen is made for 1920x1080. On a smaller screen, or with Windows display scaling such as 150%, some of your cards can be cut off.",
   "A spell that would cost less aimed at a certain target may show dimmed. Press it anyway: it casts if you can pay for it with that target.",
   "On a very large board the computer players can take many seconds to move, rarely longer. Wait: the game has not frozen.",
+  "“Skip until my turn” does not stop for a spell that leaves each player only one creature.",
 ];
 
 // The cards of the four decks that don't work yet, read by the program from the deck files.
@@ -556,9 +562,19 @@ function render() {
 function fitCards() {
   const table = app.querySelector(".table");
   if (!table) return;
+  // The opponents' row gives way to your board first, but keeps as much as it uses, up to a quarter of the window
+  // (250px at most): empty panels take no more room than they need. If your board still does not fit at the smallest
+  // card, the row keeps less. Its panels scroll inside it, so what it uses is read from each panel, not from the row.
+  const opps = table.querySelector(".opps");
+  if (opps) opps.style.minHeight = "0";
+  const used = opps ? Math.max(0, ...[...opps.children].map(e => e.scrollHeight + e.offsetHeight - e.clientHeight)) : 0;
+  const most = Math.min(used, 250, window.innerHeight * 0.24);
   const widths = largeText ? [118, 108, 100, 92, 84, 76] : [96, 88, 80, 72];
   const fits = () => [...table.querySelectorAll(".mine, .hand")].every(e => e.scrollHeight <= e.clientHeight + 1);
-  for (const w of widths) { table.style.setProperty("--cw", w + "px"); if (fits()) break; }
+  for (const share of [1, .75, .55]) {
+    if (opps) opps.style.minHeight = most * share + "px";
+    for (const w of widths) { table.style.setProperty("--cw", w + "px"); if (fits()) return; }
+  }
 }
 window.addEventListener("resize", fitCards);
 
@@ -641,13 +657,16 @@ function seatPanel(s) {
         ? dmgFromMe.map((d, k) => [k ? ", " : "", el("b", {}, short(d.amount)), " (" + nameOf(d.def) + ")"])
         : el("b", {}, 0)),
       taxLines(s, "them")),
+    opponentMana(s),
     spots(s.seat));
 }
 
 // Each player's own spots, by the card's types as the view gives them: a creature with creatures, a land with lands.
-const SPOTS = ["Creature", "Planeswalker", "Battle", "Artifact", "Enchantment", "Land"];
-const SPOT_NAMES = { Creature: "Creatures", Planeswalker: "Planeswalkers", Battle: "Battles", Artifact: "Artifacts", Enchantment: "Enchantments", Land: "Lands", Other: "Other" };
-const spotOf = p => ["Creature", "Land", "Planeswalker", "Battle", "Artifact", "Enchantment"].find(t => p.types.includes(t)) || "Other";
+// A mana rock or Treasure (an artifact that makes mana) has a spot of its own next to the lands.
+const SPOTS = ["Creature", "Planeswalker", "Battle", "Artifact", "Enchantment", "Other", "Rock", "Land"];
+const SPOT_NAMES = { Creature: "Creatures", Planeswalker: "Planeswalkers", Battle: "Battles", Artifact: "Artifacts", Enchantment: "Enchantments", Other: "Other", Rock: "Mana rocks", Land: "Lands" };
+const typeSpot = p => ["Creature", "Land", "Planeswalker", "Battle", "Artifact", "Enchantment"].find(t => p.types.includes(t)) || "Other";
+const spotOf = p => { const t = typeSpot(p); return t === "Artifact" && p.mana ? "Rock" : t; };
 function spots(seat) {
   const all = view().battlefield;
   const present = new Set(all.map(p => p.oid));
@@ -658,13 +677,75 @@ function spots(seat) {
   }
   const mine = all.filter(p => p.controller === seat && !(p.attachedTo && present.has(p.attachedTo.oid)));
   const piles = pileUp(mine);
-  const zones = [...SPOTS, "Other"].map(kind => {
+  const zones = new Map();
+  for (const kind of SPOTS) {
     const list = piles.filter(g => spotOf(g[0]) === kind);
-    if (!list.length) return null;
-    return el("div", { class: "zone " + kind.toLowerCase(), "aria-label": SPOT_NAMES[kind] },
-      el("h4", {}, SPOT_NAMES[kind]), el("div", { class: "cards" }, list.map(g => g.length > 1 ? pileSlot(g) : permSlot(g[0], on))));
+    if (!list.length) continue;
+    zones.set(kind, el("div", { class: "zone " + kind.toLowerCase(), "aria-label": SPOT_NAMES[kind] }, el("h4", {}, SPOT_NAMES[kind]),
+      el("div", { class: "cards" }, kind === "Land" ? landPiles(list, on) : list.map(g => g.length > 1 ? pileSlot(g) : permSlot(g[0], on)))));
+  }
+  const beside = [zones.get("Rock"), zones.get("Land")].filter(Boolean);
+  const out = [...zones].filter(([kind]) => kind !== "Rock" && kind !== "Land").map(([, z]) => z);
+  if (beside.length) out.push(el("div", { class: "manaside" }, beside));
+  return el("div", { class: "spots" }, out.length ? out : el("p", { class: "none" }, "Nothing on the battlefield"));
+}
+
+// ------------------------------------------------------------------ land piles
+// Lands are grouped by the mana they make: one colour each, then those that make several, then those that make none.
+// Within a group they lie in diagonal piles of up to four, every name showing; tapped ones in their own sideways piles
+// beside the untapped. Identical token lands keep their counted pile, and a land with something on it lies alone.
+const LAND_GROUPS = ["W", "U", "B", "R", "G", "C", "several", "none"];
+const LAND_PILE = 4;
+const landGroup = p => { const c = (p.mana && p.mana.colors) || []; return c.length > 1 ? "several" : c[0] || "none"; };
+function landPiles(list, on) {
+  const alone = list.filter(g => g.length > 1 || on.has(g[0].oid));
+  const loose = list.filter(g => !alone.includes(g)).map(g => g[0])
+    .sort((a, b) => nameOf(a.def).localeCompare(nameOf(b.def)) || a.oid - b.oid);
+  const groups = LAND_GROUPS.map(key => {
+    const lands = loose.filter(p => landGroup(p) === key);
+    if (!lands.length) return null;
+    const piles = [false, true].flatMap(tapped => {
+      const these = lands.filter(p => p.tapped === tapped), out = [];
+      for (let i = 0; i < these.length; i += LAND_PILE) out.push(landPile(these.slice(i, i + LAND_PILE), tapped));
+      return out;
+    });
+    return el("div", { class: "landgroup", "data-mana": key }, piles);
   });
-  return el("div", { class: "spots" }, zones.some(Boolean) ? zones : el("p", { class: "none" }, "Nothing on the battlefield"));
+  return [...groups, ...alone.map(g => g.length > 1 ? pileSlot(g) : permSlot(g[0], on))];
+}
+function landPile(lands, tapped) {
+  return el("div", { class: "slot landpile" + (tapped ? " sideways" : ""), style: "--n:" + lands.length },
+    lands.map((p, i) => { const card = permCard(p, " inpile"); card.style.setProperty("--i", i); return card; }));
+}
+
+// ------------------------------------------------------------------ mana
+const colorPips = (pool, cls) => MANA.map(k => {
+  const tagged = (pool.piles || []).filter(p => p.color === k);
+  const n = (pool[k] || 0) + tagged.reduce((a, p) => a + p.count, 0);
+  const marks = [...new Set(tagged.flatMap(p => [p.restricted ? "restricted" : null, p.kept ? "kept" : null]).filter(Boolean))];
+  return el("span", { class: "pip " + (cls || "") + (n ? "" : " zero"), "data-color": k, title: n + " " + MANA_NAMES[k] + (marks.length ? " (some " + marks.join(" and ") + ")" : "") },
+    manaSymbol(k), el("b", {}, shortText(n)), marks.length ? el("span", { class: "marked" }, "*") : null);
+});
+const NO_POOL = { piles: [] };
+const taggedLines = pool => (pool.piles || []).length
+  ? el("div", { class: "facts piles", "aria-label": "tagged mana" }, pool.piles.map(p => el("span", {}, "* " + pileText(p)))) : null;
+const readyText = (n, atLeast) => (atLeast ? "at least " : "") + shortText(n) + " mana ready";
+function opponentMana(s) {
+  const pool = s.manaPool || NO_POOL, more = s.moreMana;
+  return el("div", { class: "manaline" },
+    el("span", { class: "pool", role: "group", "aria-label": "floating mana" }, colorPips(pool)),
+    el("span", { class: "ready" }, readyText(more ? more.total : 0, more && more.atLeast)),
+    taggedLines(pool));
+}
+// What you can still tap for: the total, then each colour by itself. A colour is "up to", never a sum; where the engine
+// says the number may be higher, "at least".
+function stillTapFor(more) {
+  const head = el("span", {}, "You can still tap for");
+  if (!more) return el("div", { class: "pool tapfor", "aria-label": "mana you can still make" }, head, el("span", { class: "ready" }, "nothing more"));
+  return el("div", { class: "pool tapfor", "aria-label": "mana you can still make" }, head,
+    el("span", { class: "ready" }, (more.atLeast ? "at least " : "") + shortText(more.total) + " mana, each colour " + (more.colorsAtLeast ? "at least" : "up to") + ":"),
+    MANA.filter(k => more[k]).map(k => el("span", { class: "pip", "data-color": k, title: (more.colorsAtLeast ? "at least " : "up to ") + more[k] + " " + MANA_NAMES[k] },
+      manaSymbol(k), el("b", {}, shortText(more[k])))));
 }
 
 // ------------------------------------------------------------------ token piles
@@ -979,7 +1060,7 @@ function cardBody(def, p, full) {
   const colors = (p ? p.colors : f.colors) || [];
   const marks = f.cost ? manaCost(f.cost) : colors.length ? el("span", { class: "cost", role: "img", "aria-label": colors.join(" and ") }, colors.map(c => manaSymbol(COLOR_LETTER[c] || c[0]))) : null;
   return [
-    el("span", { class: "namebar" }, p && p.tapped && p.attachedTo ? el("span", { class: "tapmark", title: "tapped" }, "⟳ ") : null,
+    el("span", { class: "namebar" }, p && p.tapped && (p.attachedTo || p.types.includes("Land")) ? el("span", { class: "tapmark", title: "tapped" }, "⟳ ") : null,
       el("span", { class: "nm" }, nameOf(def))),
     el("span", { class: "art", title: typeLine }, marks, SYMBOLS[symbol] ? drawn(symbol, "typesym") : null, el("span", { class: "tl" }, full ? typeLine : kind)),
     el("span", { class: "rules" }, tags.length ? el("span", { class: "tags" }, tags) : null, text),
@@ -1130,16 +1211,27 @@ function stackList() {
   }));
 }
 
-// The effects still going on that depend on a colour or creature type chosen as they were made.
+// What is in effect: a line for each permanent with a choice made as it entered (equal lines grouped), then the effects
+// still going on that depend on a colour or creature type chosen as they were made.
+const choiceText = c => COLOR_WORDS[c] || c;
 function effectsPanel() {
-  const list = view().chosenEffects;
-  if (!list) return null;
-  return el("div", { class: "panel" }, el("h3", {}, "In effect now"),
-    el("ul", { class: "list" }, list.map(e => el("li", {},
-      el("button", { class: "linkish cardref", on: { click: () => showCard(e.def) } }, nameOf(e.def)),
-      ": " + (e.kind === "color" ? (MANA_NAMES[e.chosen] || e.chosen).replace(" mana", "") : e.chosen) + " chosen by " + (e.controller === view().you.seat ? "you" : seatName(e.controller)),
-      e.affected.length ? ", on " + countWords(e.affected.map(a => objName(a.oid))) : "",
-      e.until ? ", " + e.until.replace(/([A-Z])/g, " $1").toLowerCase() : ""))));
+  const v = view();
+  const who = seat => (seat === v.you.seat ? "you" : seatName(seat));
+  const ref = def => el("button", { class: "linkish cardref", on: { click: () => showCard(def) } }, nameOf(def));
+  const permanents = new Map();
+  for (const p of v.battlefield) {
+    if (!p.chosen) continue;
+    const key = JSON.stringify([nameOf(p.def), p.chosen, p.controller]);
+    if (!permanents.has(key)) permanents.set(key, { p, n: 0 });
+    permanents.get(key).n++;
+  }
+  const lines = [...permanents.values()].map(({ p, n }) => el("li", {}, ref(p.def), n > 1 ? " ×" + n : "",
+    ": " + choiceText(p.chosen) + (p.controller === v.you.seat ? "" : " (" + who(p.controller) + ")")));
+  for (const e of v.chosenEffects || []) lines.push(el("li", {}, ref(e.def),
+    ": " + choiceText(e.chosen) + " chosen by " + who(e.controller),
+    e.affected.length ? ", on " + countWords(e.affected.map(a => objName(a.oid))) : "",
+    e.until ? ", " + e.until.replace(/([A-Z])/g, " $1").toLowerCase() : ""));
+  return lines.length ? el("div", { class: "panel effects" }, el("h3", {}, "In effect now"), el("ul", { class: "list" }, lines)) : null;
 }
 
 function exilePanel() {
@@ -1157,7 +1249,7 @@ function faceDownText(c) {
 }
 
 // §5 (PlayerApi 1.2.0): a tagged pile of mana, with the card it came from.
-function pileText(pl) { return pl.mana + " from " + nameOf(pl.def) + (pl.restricted ? ", restricted" : ""); }
+function pileText(pl) { return pl.mana + " from " + nameOf(pl.def) + (pl.restricted ? ", restricted" : "") + (pl.kept ? ", kept until the turn ends" : ""); }
 function youRow(v) {
   const me = v.seats[v.you.seat];
   const pool = v.you.manaPool;
@@ -1170,9 +1262,9 @@ function youRow(v) {
           el("button", { class: "linkish", on: { click: () => showList("Your graveyard", me.graveyard, "Owner: you") } }, "Graveyard " + shortText(me.graveyard.length)),
           el("span", {}, "Library ", el("b", {}, short(v.you.librarySize))),
           me.poison ? el("span", {}, "Poison ", el("b", {}, short(me.poison))) : null)),
-      el("div", { class: "pool", "aria-label": "mana pool" }, el("span", {}, "Mana in your pool"),
-        MANA.map(k => el("span", { class: "pip" + (pool[k] ? "" : " zero"), title: (pool[k] || 0) + " " + MANA_NAMES[k] }, manaSymbol(k), el("b", {}, shortText(pool[k]))))),
-      (pool.piles || []).length ? el("div", { class: "facts piles", "aria-label": "tagged mana" }, pool.piles.map(pileText).map(t => el("span", {}, t))) : null,
+      el("div", { class: "pool", "aria-label": "mana pool" }, el("span", {}, "Mana in your pool"), colorPips(pool)),
+      taggedLines(pool),
+      stillTapFor(me.moreMana),
       el("div", { class: "facts" },
         el("span", {}, "Command zone: ", me.commandZone.length ? me.commandZone.map(c => nameOf(c.def)).join(", ") : "empty"), taxLines(me, "you"),
         v.you.libraryTop ? el("span", {}, "Top of your library: ", v.you.libraryTop.map(c => el("button", { class: "linkish cardref", on: { click: () => showCard(c.def) } }, nameOf(c.def)))) : null),
@@ -1598,7 +1690,7 @@ async function newAfterEnd() {
   const deck = S.game.deck;
   chosenOpponents = S.game.opponents;
   await post("/api/leave");
-  chosenSeed = freshSeed(); chosenDeck = deck; sel = fresh(-1); note = null;
+  chosenSeed = freshSeed(); chosenDeck = deck; sel = fresh(-1); note = null; skipSeen = new Set();
   await load();
 }
 
@@ -1671,7 +1763,7 @@ function renderStart() {
 async function start() {
   if (busy) return;
   busy = true;
-  try { const res = await whileTheyPlay(() => post("/api/new", { deck: chosenDeck, seed: chosenSeed, opponents: chosenOpponents })); sel = fresh(-1); note = null; await load();
+  try { const res = await whileTheyPlay(() => post("/api/new", { deck: chosenDeck, seed: chosenSeed, opponents: chosenOpponents })); sel = fresh(-1); note = null; skipSeen = new Set(); await load();
     if (res.crashed) alert(CRASHED); else if (!res.ok) alert("The game could not start: " + res.error); }
   finally { busy = false; }
 }

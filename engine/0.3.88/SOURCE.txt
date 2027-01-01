@@ -1,1 +1,0 @@
-engine dist/engine-player-0.3.88/ at fa632ac6db935c484d9c4b2488e4e369f53703da (engine 0.3.88, Card DSL 0.49, PlayerApi 1.37.0; new since 0.3.87: boards of 1,000 to 3,000 identical tokens at a normal pace, eight text fixes, R-13: an attack declaration may be refused that was accepted before, send Suggested then), copied byte-for-byte; reviewer checked SHA256SUMS (every file)
