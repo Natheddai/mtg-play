@@ -10,6 +10,7 @@ public static partial class Program
 {
     private static void RepinNewRequestTests()
     {
+        Test("0.20.0 a proposed loop: agents accept; the page accepts or names a stop before the end", LoopAnswers);
         Test("0.6.0 look with a least number: the page is told how many must be taken", LookLeast);
         Test("0.6.0 look with two destinations: the page can put the cards in the hand or onto the battlefield", LookDestinations);
         Test("0.5.0 look at the top cards: agents take at most the maximum from the eligible, the page takes and discards", LibraryLook);
@@ -23,6 +24,25 @@ public static partial class Program
         Test("0.6.0 free cast: agents try each card once, then nothing; the page offers each and nothing", FreeCasts);
         Test("0.6.0 convoke: agents send the engine's creatures, the page taps them", Convoke);
         Test("0.6.0 look groups: the bot takes at most one card for each group", LookGroups);
+    }
+
+    private static void LoopAnswers()
+    {
+        var r = new LoopAnswerRequest(1, 0, 2, 5, ImmutableArray.Create("Tap for {G}.", "Untap it."), ImmutableArray<LoopSeatChange>.Empty,
+            ImmutableArray.Create(new LoopPlace(0, "Before the untap")), null!);
+        var a = (LoopAnswerResponse)P6Random(r, 0);
+        Assert(a.Round is null && a.Place is null, "random accepts");
+        a = Ask<LoopAnswerResponse>(NewBot(), new Board(), r);
+        Assert(a.Round is null && a.Place is null, "bot accepts");
+        var p = P6Prompt(r, new Board().View());
+        Eq(p.GetProperty("mode").GetString(), "loop", "mode");
+        Eq(p.GetProperty("times").GetInt32(), 5, "times");
+        Eq(p.GetProperty("options")[0].GetProperty("label").GetString(), "Before the untap", "place");
+        a = P6Answer<LoopAnswerResponse>(r, Array.Empty<int>(), Array.Empty<int[]>());
+        Assert(a.Round is null && a.Place is null, "the page accepts");
+        a = P6Answer<LoopAnswerResponse>(r, Array.Empty<int>(), new[] { new[] { 2, 0 } });
+        Assert(a.Round == 2 && a.Place == 0, "the page stops at a time and place");
+        Assert(Prompts.Answer(r, 1, Array.Empty<int>(), new[] { new[] { 6, 0 } }, out _) is null, "past the last time is refused");
     }
 
     private static void ManaMix()

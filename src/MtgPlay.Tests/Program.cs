@@ -137,6 +137,7 @@ public static partial class Program
         QuietStopTests();
         WindowTests();
         ArtTests();
+        ResolveTests();
 
         if (_list) return 0;
         Console.WriteLine($"RESULT: {_pass} passed, {_fail} failed");

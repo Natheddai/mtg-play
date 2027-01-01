@@ -4,16 +4,16 @@
 Replaced each slice. Full text of older items: `docs/archive/handoff-archive.md`, block "2026-12-27 trim".
 
 ## State <!-- budget 1100 -->
-- **Version:** play 0.19.0 (optional card art; no friends zip until all planned work is in).
-- **Card art:** `CardArt.cs`; pictures only in local app data; P7's one exception (`ArtTests.cs`). Review fix (PR 40):
-  the pointed picture shows whole (`screen.mjs`).
-- **Pins:** engine 0.3.89 (`engine/0.3.89/PLAYER_API.md`); decks compiler `af253b9`, 303 of 305 lines (two banding
+- **Version:** play 0.20.0 ("Resolve all"; no friends zip until all planned work is in).
+- **Resolve all:** `Resolve.cs` (only Pass, stops listed there; `ResolveTests.cs`); a run is the engine's `PreviewStack`.
+- **Card art:** `CardArt.cs`; pictures only in local app data; P7 exception (`ArtTests.cs`).
+- **Pins:** engine 0.3.95 (`engine/0.3.95/PLAYER_API.md`); decks compiler `af253b9`, 303 of 305 lines (two banding
   lands are basics).
-- **Agents:** random-1 and random-2 1.9.0; bot-v1 1.11.0, `default@1.11.0` (`docs/BOT_V1.md` §23), is what the page
+- **Agents:** random-1 and random-2 1.10.0; bot-v1 1.12.0, `default@1.12.0` (`docs/BOT_V1.md` §24), is what the page
   plays. Mulligan keeps 7 with 2-6 lands and a spell while decks have many stand-ins (user, 2026-12-05).
-- **Seeds:** 2000-2999 practice; 0-999 and 5000-17999 used by judging; `ci.yml` starts the next run at 18000.
+- **Seeds:** 2000-2999 practice; 0-999 and 5000-18999 used by judging; `ci.yml` starts the next run at 19000.
 - **CI parts:** `rest`, `games`, `bot`, `menus`, `coverage`.
-- **Records:** play-record/2, play-summary/4, play-join/1 (`docs/RECORD.md`); goldens in `tests/golden/`.
+- **Records:** play-record/2, play-summary/4, play-join/1 (`docs/RECORD.md`); goldens `tests/golden/`.
 - **Windows build:** artifact `mtg-play-<version>-windows`, only when all `verify-windows` jobs pass
   (`.claude/skills/verify`).
 

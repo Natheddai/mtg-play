@@ -11,6 +11,7 @@ namespace MtgPlay;
 /// 0.9.0 (step 2a): everything but combat. 1.0.0 (ruling PLAY-2026-12-17-bot-v1-step2b): attacks and blocks by §5
 /// through the engine's combat preview (PlayerApi 1.5.0), asked of its own seat. 1.1.0 (ruling
 /// PLAY-2026-12-17-bot-v1-vrondiss): keep-home only when it saves bot v1 (R1); a one-shot attacker is spent either way (R2).
+/// 1.12.0 (ruling PLAY-2027-01-01-resolve-all): accepts a proposed loop.
 /// 1.11.0 (PR 35 review): refused new targets of a copy keep the old ones.
 /// 1.10.0 (ruling PLAY-2026-12-31-screen-b-crowds): a refused attack gets the engine's suggested one (R-13).
 /// 1.9.0 (ruling PLAY-2026-12-31-fixes-engine-and-replay): names a creature type its own deck has; "you may" rows match
@@ -22,7 +23,7 @@ namespace MtgPlay;
 public sealed class BotV1Agent : IAgent, ICoverageReporter
 {
     public const string AgentName = "bot-v1";
-    public const string AgentVersion = "1.11.0";
+    public const string AgentVersion = "1.12.0";
     public string Name => AgentName;
     public string Version => AgentVersion;
     public string? Profile => _core.Profile.Id;
@@ -222,6 +223,9 @@ public sealed partial class BotV1Core
                     ? r.Options.FirstOrDefault(o => int.TryParse(o, out var oid) && Permanent(oid)?.Controller == seat) : null;
                 if (r.EntryKind == "creatureType" && !r.Options.IsDefaultOrEmpty) mine = OwnType(r.Options);
                 return new EntryChoiceResponse(id, p, mine ?? (r.Options.IsDefaultOrEmpty ? RandomTable.NoneChoice : r.Options[0]));
+            case LoopAnswerRequest:
+                // 732.2b: accept a proposed loop as it is (§24).
+                return new LoopAnswerResponse(id, p);
             case TriggerOrderRequest r:
                 return new TriggerOrderResponse(id, p, r.TriggerIds);
             case ReplacementOrderRequest r:
