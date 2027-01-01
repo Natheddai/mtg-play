@@ -260,6 +260,8 @@ button.card { font-family: inherit; }
   .logpanel { flex: 1 1 0; min-height: 110px; overflow: hidden; }
   .logpanel .log { flex: 1; max-height: none; }
   .pointedpanel { flex: none; max-height: 40%; overflow: auto; }
+  /* With a picture the panel takes the height the card needs: the list above keeps 90px and the log 110px. */
+  .pointedpanel:has(.card.big > img.face) { max-height: calc(100% - 216px); }
 }
 @media (max-width: 1000px) {
   .table { grid-template-columns: minmax(0, 1fr); }
@@ -343,7 +345,8 @@ button.card { font-family: inherit; }
 .over-info .pt, .card.big .over-info .pt { position: static; flex: none; align-self: flex-end; margin: 0; max-width: 100%; white-space: normal; text-align: right; }
 .over-info .tag { max-width: 100%; overflow-wrap: anywhere; }
 .card.notarget:has(> img.face) { opacity: 1; }
-.card.notarget:has(> img.face) .over-info::before { content: "✕ not a target"; padding: 0 3px; border-radius: 3px; background: #3a3f45; color: #fff; font-weight: 700; }
+.card.notarget:has(> img.face) .over-info::before { content: "✕ no target now"; padding: 0 3px; border-radius: 3px; background: #3a3f45; color: #fff; font-weight: 700; }
+.pickcard > .card.notarget:has(> img.face) .over-info::before { content: "✕ can't pick"; }
 .card.picked:has(> img.face) .over-info::before { content: "✓ picked"; padding: 0 3px; border-radius: 3px; background: #06373c; color: #fff; font-weight: 700; }
 .card.movetarget:has(> img.face):not(.big)::after { bottom: auto; top: 45%; }
 .card.tucked:has(> img.face) { padding: 0; }
@@ -357,7 +360,8 @@ button.card { font-family: inherit; }
 .landpile.sideways > .card:has(> img.face) > img.face { position: absolute; left: 50%; top: calc(50% + var(--strip) / 2); width: calc(var(--cw) - var(--strip)); height: var(--ch); max-width: none; transform: translate(-50%, -50%) rotate(90deg); object-position: center; }
 .card.big:has(> img.face) { background: none; border: 0; min-height: 0; gap: 4px; }
 .card.big:has(> img.face) > .namebar { position: static; height: auto; padding: 2px 6px; border-radius: 6px; }
-.card.big > img.face { width: 100%; max-width: 268px; height: auto; max-height: 52vh; align-self: center; flex: none; }
+/* A window too low for the card at full width draws it smaller, whole, rather than cutting its foot. */
+.card.big > img.face { width: 100%; max-width: 268px; height: auto; max-height: max(220px, min(52vh, 100vh - 440px)); align-self: center; flex: none; }
 .card.big .over-info { position: static; max-height: none; overflow: visible; color: var(--ink); }
 .card.big .over-info .kw { white-space: pre-wrap; display: block; }
 .artbox .btns { display: flex; gap: .6rem; margin-top: .8rem; }

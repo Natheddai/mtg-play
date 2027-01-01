@@ -1497,6 +1497,7 @@ function drawPointed() {
   const p = on || null;
   box.replaceChildren(el("div", { class: "card big " + colorClass(def, p ? p.colors : null, p) }, cardBody(def, p, true)),
     ...blockedReasons(pointed.key).map(t => el("p", { class: "lognote" }, t)));
+  box.parentElement.scrollTop = 0;   // a scroll left from the card before would cut this one
 }
 
 function stackList() {

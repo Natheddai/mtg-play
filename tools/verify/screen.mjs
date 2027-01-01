@@ -191,8 +191,25 @@ function pictures() {
     g.fillStyle = "#fff"; g.font = "28px sans-serif"; g.fillText("Illus. Some Artist  (c) owner", 34, 658);
     return c.toDataURL("image/jpeg", 0.8);
   })());
-  S.art = new Proxy({}, { get: (_, def) => typeof def === "string" && view().cards[def] ? [draw(def)] : undefined });
+  // x3 stands for a two-faced card: two pictures.
+  S.art = new Proxy({}, { get: (_, def) => typeof def === "string" && view().cards[def] ? (def === "x3" ? [draw(def), draw(def)] : [draw(def)]) : undefined });
   render();
+}
+
+// Runs in the page: points at a card of one kind and says how much of its first picture is outside the panel or window.
+function pointedCut(which) {
+  const v = S.view;
+  if (which === "hand") pointAt(v.you.hand[0].def, null, v.you.hand[0].oid);
+  else if (which === "two-faced") pointAt("x3", null, null);
+  else {
+    const p = v.battlefield.find(q => q.controller === v.you.seat && q.attachedHere.length);
+    if (!p.keywords.includes("haste")) p.keywords = [...p.keywords, "haste"];
+    pointAt(p.def, p, p.oid);
+  }
+  const panel = document.querySelector(".pointedpanel").getBoundingClientRect();
+  const r = document.querySelector("#detail img.face").getBoundingClientRect();
+  const over = Math.max(panel.top - r.top, r.bottom - Math.min(panel.bottom, innerHeight), panel.left - r.left, r.right - Math.min(panel.right, innerWidth));
+  return { cut: Math.round(over), height: Math.round(r.height), facts: document.querySelector("#detail .over-info").textContent };
 }
 
 // Runs in the page: what is wrong with what is drawn.
@@ -315,6 +332,25 @@ try {
   }
   await page.eval("if (largeText) toggleLarge()");
   await sleep(200);
+
+  // The card pointed at: its picture whole, the artist line with it, also in a window the height of a real browser's.
+  if (withArt) {
+    for (const height of [1080, 950]) for (const large of [false, true]) {
+      await page.send("Emulation.setDeviceMetricsOverride", { width: 1920, height, deviceScaleFactor: 1, mobile: false });
+      await page.eval(`if (largeText !== ${large}) toggleLarge(); else render()`);
+      await sleep(200);
+      for (const which of ["hand", "gained facts", "two-faced"]) {
+        const r = await page.eval("(" + pointedCut + ")(" + JSON.stringify(which) + ")");
+        const where = "1920x" + height + (large ? " large" : "") + ", " + which;
+        if (r.cut > 1 || r.height < 360) fault("pointed card", where + ": " + r.cut + "px of the picture is cut off, drawn " + r.height + "px high");
+        if (which === "gained facts" && !r.facts.includes("has haste")) fault("pointed card", where + ": no gained fact shown: " + r.facts);
+      }
+      await page.screenshot(shot("pointed-" + height + (large ? "-large" : "")));
+    }
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+    await page.eval("if (largeText) toggleLarge()");
+    await sleep(200);
+  }
 
   // Every land of yours: its name is not under another card, and a click there reaches that land.
   const lands = await page.eval(`(() => {
