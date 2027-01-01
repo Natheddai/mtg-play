@@ -31,9 +31,6 @@ public static class BotHardGuess
         foreach (var (colour, id, name) in Basics)
             if (!ids.Contains(id))
                 cards.Add($"{{\"id\":\"{id}\",\"oracleId\":\"imagined-{id}\",\"name\":\"{name}\",\"supertypes\":[\"Basic\"],\"types\":[\"Land\"],\"subtypes\":[\"{name}\"],\"colorIdentity\":[\"{colour}\"]}}");
-        // A stand-in creature per colour: what an opponent may be holding. No card in particular.
-        foreach (var (colour, _, _) in Basics)
-            cards.Add($"{{\"id\":\"ghost_{colour}\",\"oracleId\":\"imagined-ghost-{colour}\",\"name\":\"Imagined {colour}\",\"manaCost\":\"{{2}}{{{colour}}}\",\"types\":[\"Creature\"],\"colorIdentity\":[\"{colour}\"],\"power\":3,\"toughness\":3}}");
         return DslLoader.LoadFromJson("{\"schemaVersion\":" + JsonSerializer.Serialize(d.Dsl) + ",\"cards\":[" + string.Join(",", cards) + "]}");
     });
 
@@ -56,9 +53,8 @@ public static class BotHardGuess
                 seats.Add(new SeatGuess(s.Seat, default, Fill(rest, s.LibrarySize, rng), default));
                 continue;
             }
-            var colours = Colours(view, facts, s);
-            var basics = colours.Select(c => Basics.First(b => b.Colour == c).Id).ToList();
-            seats.Add(new SeatGuess(s.Seat, Unseen(basics, colours, s.HandSize, rng), Unseen(basics, colours, s.LibrarySize, rng), default));
+            var basics = Colours(view, facts, s).Select(c => Basics.First(b => b.Colour == c).Id).ToList();
+            seats.Add(new SeatGuess(s.Seat, Unseen(basics, s.HandSize, rng), Unseen(basics, s.LibrarySize, rng), default));
         }
         return new Guess(db, rng.NextU64(), seats.ToImmutable());
     }
@@ -71,13 +67,11 @@ public static class BotHardGuess
             .SelectMany(d => facts(d) is { } f && !f.Colors.IsDefaultOrEmpty ? f.Colors : ImmutableArray<string>.Empty)
             .Where(c => Basics.Any(b => b.Colour == c)).Distinct(StringComparer.Ordinal).OrderBy(c => c, StringComparer.Ordinal).ToList();
 
-    private static ImmutableArray<string?> Unseen(List<string> basics, List<string> colours, int count, SplitMix64 rng)
+    private static ImmutableArray<string?> Unseen(List<string> basics, int count, SplitMix64 rng)
     {
         var cards = new List<string?>(count);
         int lands = basics.Count == 0 ? 0 : (count * LandShare + 50) / 100;
         for (int i = 0; i < lands; i++) cards.Add(basics[i % basics.Count]);
-        int ghosts = colours.Count == 0 ? 0 : Math.Min(count - lands, count * 25 / 100);
-        for (int i = 0; i < ghosts; i++) cards.Add("ghost_" + colours[i % colours.Count]);
         while (cards.Count < count) cards.Add(null);
         return Shuffled(cards, rng);
     }
