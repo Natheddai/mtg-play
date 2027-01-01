@@ -260,13 +260,12 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
                 bool onlyPass = req is PriorityActionRequest p && !p.MustAct && !c.FollowingPlan
                     && p.Available.All(a => a.Type is PriorityActionType.Pass or PriorityActionType.ActivateManaAbility || a.IsManaAbility);
                 // A view is dear. A turn of this seat starts at its upkeep, so a bare pass later in a turn needs none.
-                bool early = req is PriorityActionRequest { Step: TurnStep.Upkeep or TurnStep.Draw or TurnStep.Main1 or TurnStep.Main2 or TurnStep.End };
+                bool early = req is PriorityActionRequest { Step: TurnStep.Upkeep or TurnStep.Draw or TurnStep.Main1 };
                 if (onlyPass && (s != me || !early)) resp = new PriorityActionResponse(req.RequestId, s, PriorityActionType.Pass, 0, 0);
                 else
                 {
                     var v = game.View(s);
-                    if (s == me && req is PriorityActionRequest { Step: TurnStep.Main2 or TurnStep.End } && v.ActivePlayer == me && v.TurnNumber > turn) break;
-                    if (v.TurnNumber > turn + v.Seats.Length + 1) break;
+                    if (s == me && req is PriorityActionRequest && v.ActivePlayer == me && v.TurnNumber > turn) break;
                     if (onlyPass) resp = new PriorityActionResponse(req.RequestId, s, PriorityActionType.Pass, 0, 0);
                     else resp = c.Decide(req, s, v, factOf, new BoardCombat(v));
                 }
