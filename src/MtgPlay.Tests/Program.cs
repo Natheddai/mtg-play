@@ -123,6 +123,7 @@ public static partial class Program
         EquipAttachTests();
         ScreenBTests();
         ScreenCTests();
+        CardPickerTests();
         TriggerTargetTests();
         P6Tests();
         BugReportTests();

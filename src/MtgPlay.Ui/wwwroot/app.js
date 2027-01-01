@@ -27,7 +27,7 @@ function toggleLarge() {
 const freshSeed = () => Math.floor(Math.random() * 1e9);
 const OPPONENT_TITLES = { "bot-v1": ["Normal", "they play to win"], "random-2": ["Easy", "they choose at random"] };
 
-function fresh(requestId) { return { requestId, picks: [], pairs: [], armed: null, query: "", showAll: false, focused: false }; }
+function fresh(requestId) { return { requestId, picks: [], pairs: [], armed: null, query: "", showAll: false, focused: false, full: false }; }
 
 const DECK_TITLES = { dain: "Dain", frodo: "Frodo", slow_samurai: "Slow Samurai", vrondiss: "Vrondiss" };
 const STEP_NAMES = { Untap: "untap step", Upkeep: "upkeep", Draw: "draw step", Main1: "first main phase",
@@ -1424,48 +1424,7 @@ function promptBar(p) {
       if (p.entryKind === "creatureType") { ({ ask, hint, btns } = typePicker(p, p.def)); break; }
       ask = "As " + nameOf(p.def) + " enters"; hint = plain(p.description);
       btns = searchable(p.options.map(o => cardBtn(o.def, o.label === "None" ? NOTHING[p.entryKind] || "None" : cap(optionText(p, o)), () => answer([o.i])))); break;
-    case "LibraryLookRequest": {
-      ask = plain(p.sentence) || "Look at the top of your library";
-      // picks: cards taken into hand; pairs: cards sent to the graveyard.
-      const inYard = i => sel.pairs.some(q => q[0] === i);
-      const places = p.destinations || [];
-      const into = places.length || p.faceDown ? "" : " into your hand";
-      if (p.faceDown) ask = "Exile one of these face down";
-      hint = "Top of your library first. " + (!p.eligible.length ? "There is nothing here you can take."
-        : p.least > 0 ? "Take " + (p.least === p.maxTake ? p.least : "at least " + p.least + " and at most " + p.maxTake) + into + "."
-        : "You may take up to " + p.maxTake + into + ".") +
-        " The others stay in your library. Press Done when ready.";
-      btns = p.options.map(o => {
-        const taken = sel.picks.includes(o.i), canTake = p.eligible.includes(o.i);
-        const take = () => {
-          if (taken) sel.picks = sel.picks.filter(x => x !== o.i);
-          else {
-            if (sel.picks.length >= p.maxTake) sel.picks.shift();   // one too many: the earliest pick goes back
-            sel.picks.push(o.i); sel.pairs = sel.pairs.filter(q => q[0] !== o.i);
-          }
-          render();
-        };
-        const yard = () => {
-          if (inYard(o.i)) sel.pairs = sel.pairs.filter(q => q[0] !== o.i);
-          else { sel.pairs.push([o.i]); sel.picks = sel.picks.filter(x => x !== o.i); }
-          render();
-        };
-        return el("span", { class: "scry" }, cardBtn(o.def, optionText(p, o), () => showCard(o.def)),
-          canTake && p.maxTake > 0 ? btn(p.faceDown ? "Exile" : "Take", take, taken ? "picked" : "") : null,
-          p.mayGraveyard ? btn("Graveyard", yard, inYard(o.i) ? "picked" : "") : null);
-      });
-      // "hand", or "hand" and "battlefield": one place for all the cards taken, named by an index past the cards.
-      const done = (label, extra) => {
-        const b = btn(label + (sel.picks.length ? " (" + sel.picks.length + ")" : ""),
-          () => answer(sel.picks.concat(extra), sel.pairs.slice()), "primary");
-        b.disabled = sel.picks.length < (p.least || 0);
-        return b;
-      };
-      if (places.length && sel.picks.length)
-        btns = btns.concat(places.map((d, k) => done(d === "battlefield" ? "Done: onto the battlefield" : "Done: into your hand", [p.options.length + k])));
-      else btns = btns.concat([done("Done", [])]);
-      break;
-    }
+    case "LibraryLookRequest": ({ ask, hint, btns } = lookPrompt(p)); break;
     case "ChooseModesRequest":
       ask = "Choose " + (p.min === p.max ? p.min : p.min + " to " + p.max) + " mode" + (p.max === 1 ? "" : "s");
       btns = [confirmBtn(p, "Confirm")].concat(listButtons(p)); break;
@@ -1591,13 +1550,16 @@ function promptBar(p) {
       btns = [btn("Concede", concede, "warn")];
   }
   if (p.cancelable) btns = btns.concat([btn("Back", back)]);   // 0.1.12: every prompt the engine marks cancelable
-  parts.push(el("span", { class: "ask" }, ask), el("span", { class: "btns" }, btns));
+  // The picker is a row of its own, under the question, its buttons and its hint.
+  const picker = btns.filter(b => b.classList.contains("cardpicker"));
+  parts.push(el("span", { class: "ask" }, ask), el("span", { class: "btns" }, btns.filter(b => !b.classList.contains("cardpicker"))));
   if (hint) parts.push(el("span", { class: "hint" }, hint));
   const refused = refusalText(S.game.lastRejection);
+  parts.push(...picker);
   const err = refused && refused + priceNote(S.game.lastRejection);
   if (err) parts.push(el("span", { class: "err", role: "alert" }, err));
   if (note) parts.push(el("span", { class: "err", role: "status" }, note));
-  return el("section", { class: "prompt", "data-request": p.requestId }, parts);
+  return el("section", { class: "prompt" + (picker.length ? " picking" : ""), "data-request": p.requestId }, parts);
 }
 
 function passLabel() {
@@ -1765,10 +1727,173 @@ function typePicker(p, def) {
     btns: searchable(p.options.map(o => typeBtn(o, "")), { top: likely.map(o => typeBtn(o, "big")), showAll: "Show all types" }) };
 }
 
-// Every option also as a button, for options with no place on the board (and for keyboard use).
+// Every option also as a button, for options with no place on the board (and for keyboard use). A card that is not on
+// the screen (searched, revealed, in a graveyard) is shown as a card in the picker.
 function listButtons(p) {
-  return searchable(p.options.filter(o => !(o.target && o.target.type === "Player") && !(o.target && o.target.oid !== undefined && onScreen(o.target.oid)) && !(o.oid !== undefined && onScreen(o.oid)) && !(o.target && o.target.type === "StackItem"))
-    .map(o => cardBtn(o.def, optionText(p, o), () => { sel.query = ""; toggle(o.i); }, sel.picks.includes(o.i) ? "picked" : "")));
+  const off = p.options.filter(o => !(o.target && o.target.type === "Player") && !(o.target && o.target.oid !== undefined && onScreen(o.target.oid)) && !(o.oid !== undefined && onScreen(o.oid)) && !(o.target && o.target.type === "StackItem"));
+  const cards = off.filter(o => cardOf(o));
+  const btns = searchable(off.filter(o => !cardOf(o)).map(o => cardBtn(o.def, optionText(p, o), () => { sel.query = ""; toggle(o.i); }, sel.picks.includes(o.i) ? "picked" : "")));
+  return cards.length ? btns.concat(cardChoice(p, cards)) : btns;
+}
+
+// ------------------------------------------------------------------ the card picker
+// Cards to choose from that are not on the table: real cards, a click picks one and a second click puts it back, and
+// pointing at one shows it in full. No pick is ever dropped without the slots above the cards saying so.
+const cardOf = o => (o.oid !== undefined || (o.target && o.target.type === "Card"))
+  ? o.def || (findObj(o.oid !== undefined ? o.oid : o.target.oid) || {}).def : null;
+function pickTile(def, picked, can, label, f, under) {
+  return el("div", { class: "pickcard" },
+    el("button", { class: "card " + colorClass(def) + (picked ? " picked" : can ? " offer" : " notarget"),
+      "aria-pressed": picked ? "true" : "false", "aria-disabled": can ? null : "true", "aria-label": label,
+      on: { click: () => { if (can) f(); }, ...cardEvents(def, null, null) } }, cardBody(def)),
+    under);
+}
+// A long list of cards gets the same search box as a long list of words: typing narrows the cards by name, Enter picks
+// the best match.
+function pickerBox(slots, tiles) {
+  const grid = el("div", { class: "pickgrid" }, tiles);
+  let box = null;
+  if (tiles.length > SHORT_LIST) {
+    box = el("input", { type: "search", class: "search", placeholder: "Type to search, Enter picks", "aria-label": "search the cards", autocomplete: "off", spellcheck: "false", value: sel.query });
+    const named = tiles.map(t => t.firstChild.getAttribute("aria-label").toLowerCase());
+    let best = null;
+    const draw = () => {
+      const q = sel.query.trim().toLowerCase(), found = named.map((n, i) => ({ i, rank: q ? matchRank(n, q) : 0 })).filter(m => m.rank >= 0);
+      const first = q ? found.slice().sort((a, b) => a.rank - b.rank || a.i - b.i).find(m => tiles[m.i].firstChild.getAttribute("aria-disabled") !== "true") : null;
+      best = first ? tiles[first.i].firstChild : null;
+      for (const t of tiles) t.firstChild.classList.remove("first");
+      if (best) best.classList.add("first");
+      grid.replaceChildren(...(found.length ? found.map(m => tiles[m.i]) : [el("span", { class: "lognote" }, "Nothing matches.")]));
+    };
+    box.addEventListener("input", () => { sel.query = box.value; draw(); });
+    box.addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); if (best && !e.repeat) { sel.query = ""; best.click(); } }
+      if (e.key === "Escape" && box.value) { e.stopPropagation(); box.value = sel.query = ""; draw(); }
+    });
+    draw();
+  }
+  return el("div", { class: "cardpicker" }, el("div", { class: "pickslots", role: "status" }, slots), box ? el("div", { class: "searchrow" }, box) : null, grid);
+}
+const slot = (title, cards) => el("span", { class: "pickslot" + (cards.length ? " filled" : "") }, el("b", {}, title + ": "), cards.length ? countWords(cards) : "none yet");
+
+// One more pick, or one taken back. With one to choose, a second pick changes the choice; with the choice full, the
+// page says so and keeps what is picked.
+function pickCard(i, max) {
+  sel.full = false;
+  if (sel.picks.includes(i)) sel.picks = sel.picks.filter(x => x !== i);
+  else if (max === null || sel.picks.length < max) sel.picks.push(i);
+  else if (max === 1) sel.picks = [i];
+  else sel.full = true;
+  render();
+}
+const fullNote = max => sel.full ? el("span", { class: "pickfull", role: "alert" }, "You already have " + max + ". Click one of them to put it back first.") : null;
+
+// A search, a graveyard or any other choice of cards that are not on the table.
+function cardChoice(p, options) {
+  const names = sel.picks.map(i => optionText(p, p.options[i]));
+  const title = "Picked" + (p.max > 1 ? " (" + sel.picks.length + " of " + p.max + ")" : "");
+  return pickerBox([slot(title, names), fullNote(p.max), p.kind === "SearchLibraryRequest" ? el("span", { class: "lognote" }, "The others stay in your library.") : null],
+    options.map(o => {
+      const def = cardOf(o), text = optionText(p, o);
+      return pickTile(def, sel.picks.includes(o.i), true, text, () => pickCard(o.i, p.max), text === nameOf(def) ? null : el("span", { class: "under" }, text));
+    }));
+}
+
+// Kinds of card, one of each at most (701.20a, "a creature card and/or a land card"): which pick stands for which kind,
+// or null when these picks can't each have a kind of their own.
+function assignKinds(groups, picks) {
+  const out = groups.map(() => null);
+  const place = k => {
+    if (k === picks.length) return true;
+    for (let g = 0; g < groups.length; g++) if (out[g] === null && groups[g].cards.includes(picks[k])) {
+      out[g] = picks[k];
+      if (place(k + 1)) return true;
+      out[g] = null;
+    }
+    return false;
+  };
+  return place(0) ? out : null;
+}
+// A second card of a kind takes the first one's place, never another kind's.
+function pickKind(p, i) {
+  sel.pairs = sel.pairs.filter(q => q[0] !== i);
+  if (sel.picks.includes(i)) sel.picks = sel.picks.filter(x => x !== i);
+  else {
+    let next = sel.picks.concat(i);
+    const now = assignKinds(p.groups, sel.picks);
+    for (let g = 0; !assignKinds(p.groups, next) && g < p.groups.length; g++)
+      if (p.groups[g].cards.includes(i) && now[g] !== null) next = sel.picks.filter(x => x !== now[g]).concat(i);
+    if (assignKinds(p.groups, next)) sel.picks = next;
+  }
+  render();
+}
+
+const kindName = (g, k) => g.name || "card of kind " + (k + 1);
+function lookRule(p) {
+  const may = p.least > 0 ? "Take " : "You may take ";
+  if (!p.eligible.length) return "There is nothing here you can take";
+  if (p.faceDown) return "Pick one card to exile face down";
+  if (p.groups) {
+    const here = p.groups.map((g, k) => ({ text: "one " + kindName(g, k) + (g.name ? " card" : ""), n: g.cards.length, none: kindName(g, k) + (g.name ? " card" : "") }));
+    const have = here.filter(x => x.n), lack = here.filter(x => !x.n).map(x => " There is no " + x.none + " here.").join("");
+    const list = have.map(x => x.text);
+    if (list.length === 1) return may + list[0] + "." + lack;
+    if (list.length === 2) return may + (p.least >= 2 ? list.join(" and ") : list.join(", ") + ", or both") + (lack ? "." + lack : "");
+    return may + "at most one of each: " + list.join(", ") + (p.least > 1 ? " (at least " + p.least + ")" : "") + (lack ? "." + lack : "");
+  }
+  const cards = n => n + (n === 1 ? " card" : " cards");
+  if (p.least === p.maxTake) return "Take " + cards(p.maxTake);
+  if (p.least > 0) return "Take at least " + p.least + " and at most " + cards(p.maxTake);
+  return "You may take " + (p.maxTake === 1 ? "1 card" : "up to " + cards(p.maxTake));
+}
+function lookPrompt(p) {
+  // picks: cards taken; pairs: cards sent to the graveyard.
+  const yardHas = i => sel.pairs.some(q => q[0] === i);
+  const name = i => optionText(p, p.options[i]);
+  const places = p.destinations || [];
+  const WHERE = { battlefield: "onto the battlefield", hand: "into your hand", exile: "into exile face down" };
+  const goes = places.length ? places.map(d => WHERE[d]).join(" or ") : WHERE[p.faceDown ? "exile" : "hand"];
+  const one = p.options.length === 1;
+  const rest = (one ? "A card you don’t take " : "The others ")
+    + (p.rest === "bottom" ? (one ? "goes" : "go") + " to the bottom of your library in a random order" : (one ? "stays" : "stay") + " on top of your library")
+    + (p.mayGraveyard ? ", unless you send " + (one ? "it" : "them") + " to your graveyard" : "") + ".";
+  const hint = (p.sentence ? plain(p.sentence) + ". " : "") + (p.eligible.length ? "What you take goes " + goes + ". " : "") + rest + (one ? "" : " Top of your library first.");
+
+  const take = i => {
+    sel.pairs = sel.pairs.filter(q => q[0] !== i);
+    if (p.groups) return pickKind(p, i);
+    pickCard(i, p.maxTake);
+  };
+  const yard = i => {
+    if (yardHas(i)) sel.pairs = sel.pairs.filter(q => q[0] !== i);
+    else { sel.pairs.push([i]); sel.picks = sel.picks.filter(x => x !== i); }
+    render();
+  };
+
+  const kinds = p.groups && assignKinds(p.groups, sel.picks);
+  const slots = p.groups ? p.groups.map((g, k) => g.cards.length ? slot(cap(kindName(g, k)), kinds[k] === null ? [] : [name(kinds[k])])
+      : el("span", { class: "pickslot" }, el("b", {}, cap(kindName(g, k)) + ": "), "none here"))
+    : p.eligible.length && p.maxTake > 0 ? [slot((p.faceDown ? "Exile face down" : "Taken") + (p.maxTake > 1 ? " (" + sel.picks.length + " of " + p.maxTake + ")" : ""), sel.picks.map(name))] : [];
+  if (p.mayGraveyard) slots.push(slot("To your graveyard", sel.pairs.map(q => name(q[0]))));
+  if (!p.groups) slots.push(fullNote(p.maxTake));
+
+  const tiles = p.options.map(o => pickTile(o.def, sel.picks.includes(o.i), p.eligible.includes(o.i) && p.maxTake > 0, name(o.i), () => take(o.i),
+    p.mayGraveyard ? el("button", { class: "btn" + (yardHas(o.i) ? " picked" : ""), "aria-pressed": yardHas(o.i) ? "true" : "false", on: { click: () => yard(o.i) } }, "Graveyard") : null));
+
+  // The kinds still empty that a card here could fill: the button names them, so nothing is left behind unnoticed.
+  const missing = p.groups ? p.groups.map((g, k) => kinds[k] === null && g.cards.some(c => !sel.picks.includes(c) && p.eligible.includes(c) && assignKinds(p.groups, sel.picks.concat(c))) ? kindName(g, k) : null).filter(x => x) : [];
+  const n = sel.picks.length, y = sel.pairs.length, count = k => k + (k === 1 ? " card" : " cards");
+  const done = (place, extra, cls) => {
+    const said = [n ? (p.faceDown ? "Exile " + count(n) + " face down" : "Put " + count(n) + " " + WHERE[place]) : null,
+      y ? (n ? y : "Put " + count(y)) + " into your graveyard" : null].filter(x => x).join(", ");
+    const label = n < (p.least || 0) ? "Pick a card first" : (said || "Take nothing") + missing.map(m => ", no " + m).join("");
+    return el("button", { class: "btn pickdone " + cls, disabled: n < (p.least || 0), on: { click: () => answer(sel.picks.concat(extra), sel.pairs.slice()) } }, label);
+  };
+  // "hand", or "hand" and "battlefield": one place for all the cards taken, named by an index past the cards.
+  const btns = places.length && n && n >= (p.least || 0)
+    ? places.map((d, k) => done(d, [p.options.length + k], d === "battlefield" ? "primary" : "")).reverse()
+    : [done("hand", [], "primary")];
+  return { ask: lookRule(p), hint, btns: btns.concat(pickerBox(slots, tiles)) };
 }
 // A button for an option; one that names a card (§10: a searched card, §1: a revealed card) shows its text on hover or focus.
 function cardBtn(def, label, f, cls) {
