@@ -669,7 +669,9 @@ public static class Prompts
                 w.WriteEndArray();
                 if (ms.HandCardId is int hc)
                 {
-                    var c = v.Self.Hand.FirstOrDefault(h => h.ObjectId == hc);
+                    // A commander or an exiled card is cast from elsewhere: the command zone, exile and graveyards are public.
+                    var c = v.Self.Hand.Concat(v.Seats.SelectMany(x => x.CommandZone)).Concat(v.Exile)
+                        .Concat(v.Seats.SelectMany(x => x.Graveyard)).FirstOrDefault(h => h.ObjectId == hc);
                     if (c != null) { defs.Add(c.DefinitionId); w.WriteString("def", c.DefinitionId); }
                 }
                 if (ms.SourceObjectId is int so)

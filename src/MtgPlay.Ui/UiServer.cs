@@ -262,6 +262,7 @@ public sealed class UiServer : IAsyncDisposable
             _opponentVersion = agents[1].Version;
             _game = new Runner.Session(setup, agents, seed, new RunOptions());
             _log = new GameLog();
+            _moves.NewGame(Watching(body));
             var game = _game; var log = _log;
             _game.AfterStep = () => Observe(game, log);
             _game.BeforeDecision = seat => _thinking = seat;
@@ -317,6 +318,7 @@ public sealed class UiServer : IAsyncDisposable
             }
             // Kept before the engine sees it, so a report after an error holds the answer that caused it.
             _answers.Add(new HumanAnswer(requestId, pick, pairs, Cancel: back));
+            _moves.Begin(Watching(body));
             string? rejected = null;
             var done = Guard(() =>
             {
@@ -376,6 +378,7 @@ public sealed class UiServer : IAsyncDisposable
         {
             if (_game == null || _game.EndedBy != null) return Error("no game in progress");
             _answers.Add(new HumanAnswer(-1, Array.Empty<int>(), Array.Empty<int[]>(), Concede: true));
+            _moves.Begin(false);   // the rest of the game is not played back
             return Guard(() =>
             {
                 _game.Leave(HumanSeat);   // 104.3a
@@ -483,10 +486,14 @@ public sealed class UiServer : IAsyncDisposable
         w.WriteEndArray();
     });
 
+    // The page's word that it will show the computer players' moves; it changes nothing the game does.
+    private static bool Watching(JsonElement body) => body.TryGetProperty("watch", out var w) && w.ValueKind == JsonValueKind.True;
+
     /// <summary>The game log reads the human seat's view after every engine step (§2; P2: that seat's handle only).</summary>
     private void Observe(Runner.Session game, GameLog log)
     {
         log.Observe(game.SeatHandle(HumanSeat));
+        _moves.Observe(game.SeatHandle(HumanSeat), log.Lines.Count);
         if (_o.DebugLogLine?.Invoke(game) is string raw) log.AddRaw(raw);
     }
 
@@ -518,6 +525,7 @@ public sealed class UiServer : IAsyncDisposable
     public string? LastRecordLine { get { lock (_lock) return _result?.RecordLine; } }
     /// <summary>The game log (tests).</summary>
     public GameLog? Log { get { lock (_lock) return _log; } }
+    private readonly Moves _moves = new();
     /// <summary>The running game (tests, runner side).</summary>
     public Runner.Session? Game { get { lock (_lock) return _game; } }
 
@@ -565,6 +573,7 @@ public sealed class UiServer : IAsyncDisposable
                 HumanSeatView.WriteTypeChoice(w, _game.SeatHandle(HumanSeat), _ownDeck);
                 w.WriteEndObject();
                 _log!.Write(w);
+                _moves.Write(w);
                 if (_o.DebugExtra != null)
                 {
                     w.WritePropertyName("debug");
