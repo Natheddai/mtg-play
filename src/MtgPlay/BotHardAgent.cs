@@ -327,7 +327,7 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
                     + (p.CommanderKey != null ? 40 : 0);
             else total += 10 + 10 * value;
         }
-        total += 18L * Math.Min(s.HandSize, 10);
+        total += 45L * Math.Min(s.HandSize, 10);
         if (!s.CommanderDamageTaken.IsDefaultOrEmpty)
         {
             long worst = Math.Min(21, s.CommanderDamageTaken.Max(d => d.Amount));
