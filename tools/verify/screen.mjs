@@ -364,6 +364,14 @@ try {
   await tile(0); await tile(1); await tile(2);
   now = await pickerState();
   is("a third of two is refused aloud", [now.on, now.full], [2, true]);
+  // New targets among cards that are not on the table: a click must change the target that is sent.
+  await page.eval(`(() => { ${cardQuestion.toString()}; cardQuestion("search");
+    const v = view(); v.prompt = { requestId: 999965, kind: "ChooseCopyTargetsRequest", mode: "retarget", def: "x0", current: [{ type: "Card", oid: 29999 }],
+      options: v.prompt.options.map(o => ({ i: o.i, def: o.def, target: { type: "Card", oid: o.oid } })) };
+    sel = fresh(999965); render(); })()`);
+  await tile(1);
+  await page.click(`document.querySelector(".prompt .btns .btn.primary")`, "confirm the new target");
+  is("a new target among cards is sent", await page.eval("window.sent"), [{ pick: [], pairs: [[0, 1]] }]);
   // A long list of cards: typing narrows it, Enter picks.
   await page.eval(`(${cardQuestion})("search")`);
   await page.eval(`(() => { const p = view().prompt; p.options = Array.from({ length: 30 }, (_, i) => ({ i, oid: 30000 + i, def: i === 17 ? "x11" : "x0" })); sel = fresh(p.requestId); render(); })()`);

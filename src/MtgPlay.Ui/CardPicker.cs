@@ -12,19 +12,39 @@ namespace MtgPlay.Ui;
 public static class CardPicker
 {
     /// <summary>
-    /// Where the cards not taken go. With kinds (701.20a) and hideaway (702.75a) the engine's surface says the bottom
-    /// in a random order; otherwise its description says "bottom" or they stay on top (PLAYER_API §4h).
+    /// Where the cards not taken go: "bottom", "top", or null when nothing says, and then the page and log name neither.
+    /// Hideaway (702.75a, a face-down request) puts them on the bottom. Otherwise the engine's description, which does not
+    /// always say it, and then the resolving card's own words: "the rest on the bottom" or "the rest on top"; a look at
+    /// one top card that moves no "rest" leaves it where it is (701.20b).
     /// </summary>
-    public static string Rest(LibraryLookRequest r) =>
-        r.Groups is not null || r.FaceDown || (r.Description?.Contains("bottom", StringComparison.OrdinalIgnoreCase) ?? false) ? "bottom" : "top";
+    public static string? Rest(LibraryLookRequest r, string? sourceText)
+    {
+        if (r.FaceDown || (r.Description?.Contains("bottom", StringComparison.OrdinalIgnoreCase) ?? false)) return "bottom";
+        var said = (sourceText ?? "").Split('\n')
+            .Where(line => Regex.IsMatch(line, @"\b(look at|reveal) the top\b", RegexOptions.IgnoreCase))
+            .Select(line =>
+                Regex.IsMatch(line, @"\b(rest|other|others)\b[^.]*\bbottom\b", RegexOptions.IgnoreCase) ? "bottom"
+                : Regex.IsMatch(line, @"\b(rest|other|others)\b[^.]*\bon (the )?top\b", RegexOptions.IgnoreCase) ? "top"
+                : Regex.IsMatch(line, @"\btop card of your library\b", RegexOptions.IgnoreCase)
+                    && !Regex.IsMatch(line, @"\b(rest|bottom)\b", RegexOptions.IgnoreCase) ? "top"
+                : null)
+            .Distinct().ToList();
+        return said.Count == 1 ? said[0] : null;
+    }
+
+    /// <summary>The words of the card whose ability is asking, from the stack; null when it is not there.</summary>
+    public static string? SourceText(LibraryLookRequest r, PlayerView v, Func<string, CardFactsView?>? factsOf)
+    {
+        string? source = v.Stack.LastOrDefault(s => s.SourceObjectId == r.SourceObjectId)?.DefinitionId;
+        return source == null ? null : factsOf?.Invoke(source)?.Text;
+    }
 
     public static void WriteGroups(Utf8JsonWriter w, LibraryLookRequest r, PlayerView v, Func<string, CardFactsView?>? factsOf)
     {
         if (r.Groups is not { } groups) return;
         var members = groups.Select(g => g.Select(oid => r.Cards.IndexOf(oid)).Where(i => i >= 0).ToList()).ToList();
         var facts = members.Select(g => g.Select(i => i < r.CardDefinitions.Length ? factsOf?.Invoke(r.CardDefinitions[i]) : null).ToList()).ToList();
-        string? source = v.Stack.LastOrDefault(s => s.SourceObjectId == r.SourceObjectId)?.DefinitionId;
-        var names = Names(facts, source == null ? null : factsOf?.Invoke(source)?.Text);
+        var names = Names(facts, SourceText(r, v, factsOf));
         w.WriteStartArray("groups");
         for (int k = 0; k < members.Count; k++)
         {

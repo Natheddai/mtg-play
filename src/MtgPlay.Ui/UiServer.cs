@@ -308,6 +308,13 @@ public sealed class UiServer : IAsyncDisposable
             bool back = body.TryGetProperty("cancel", out var c) && c.ValueKind == JsonValueKind.True;
             var resp = back ? Prompts.Cancel(req, requestId, out var err) : Prompts.Answer(req, requestId, pick, pairs, out err);
             if (resp == null) return Error(err!);
+            // Where a look's other cards go is read while its source is still on the stack.
+            string? rest = null;
+            if (req is LibraryLookRequest look)
+            {
+                var seat = _game.SeatHandle(HumanSeat);
+                rest = CardPicker.Rest(look, CardPicker.SourceText(look, seat.View(), SeatFacts.For(seat)));
+            }
             // Kept before the engine sees it, so a report after an error holds the answer that caused it.
             _answers.Add(new HumanAnswer(requestId, pick, pairs, Cancel: back));
             string? rejected = null;
@@ -322,7 +329,7 @@ public sealed class UiServer : IAsyncDisposable
                     return;
                 }
                 _lastRejection = null;
-                var took = back ? null : Taking(req, pick, pairs);
+                var took = back ? null : Taking(req, pick, pairs, rest);
                 if (took != null) _log!.Took(_game.SeatHandle(HumanSeat), took);
                 Observe(_game, _log!);
                 if (req is SearchLibraryRequest && !back && pick.Length == 0) _log!.EmptySearch();
@@ -333,7 +340,7 @@ public sealed class UiServer : IAsyncDisposable
     }
 
     // The log's words for an accepted answer to a look or a search (null when there is nothing to add).
-    private static GameLog.Taking? Taking(DecisionRequest req, int[] pick, int[][] pairs)
+    private static GameLog.Taking? Taking(DecisionRequest req, int[] pick, int[][] pairs, string? rest)
     {
         var none = Array.Empty<string>();
         switch (req)
@@ -347,8 +354,9 @@ public sealed class UiServer : IAsyncDisposable
                     : l.Destinations is { } d && at < d.Length && d[at] == "battlefield" ? "onto the battlefield" : "into your hand";
                 int left = l.Cards.Length - taken.Count - yard.Count;
                 string? then = left == 0 ? null
+                    : rest == null ? null
                     : (left == 1 ? "The other card " : "The other " + left.ToString(System.Globalization.CultureInfo.InvariantCulture) + " cards ")
-                        + (CardPicker.Rest(l) == "bottom" ? "went to the bottom of your library in a random order." : "stayed on top of your library.");
+                        + (rest == "bottom" ? "went to the bottom of your library in a random order." : "stayed on top of your library.");
                 return new(taken, l.PlayerIndex, to, yard, then);
             }
             case SearchLibraryRequest s when pick.Length > 0 && !s.CardDefinitions.IsDefaultOrEmpty:

@@ -649,7 +649,7 @@ public static class Prompts
                 w.WriteStartArray("eligible");
                 for (int i = 0; i < ll.Cards.Length; i++) if (ll.Eligible.Contains(ll.Cards[i])) w.WriteNumberValue(i);
                 w.WriteEndArray();
-                w.WriteString("rest", CardPicker.Rest(ll));
+                if (CardPicker.Rest(ll, CardPicker.SourceText(ll, v, factsOf)) is { } rest) w.WriteString("rest", rest);
                 CardPicker.WriteGroups(w, ll, v, factsOf);
                 break;
             case ChooseWordRequest cw: w.WriteString("sentence", cw.Description); w.WriteString("wordKind", cw.WordKind); break;

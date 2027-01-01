@@ -1474,7 +1474,8 @@ function promptBar(p) {
       btns = [btn("Yes, command zone", () => answer([0]), "primary"), btn("No", () => answer([1]))]; break;
     case "SearchLibraryRequest":
       ask = p.heading;
-      hint = (p.purpose ? cap(p.purpose) + ". " : "") + (p.options.length ? "" : "There is nothing to find.");
+      // The purpose is the engine's log text: shown only when it gave no sentence for the question.
+      hint = (p.purpose && !p.named ? cap(p.purpose.replace("battlefieldTapped", "battlefield tapped")) + ". " : "") + (p.options.length ? "" : "There is nothing to find.");
       btns = [searchBtn(p)].concat(listButtons(p)); break;
     case "ScryRequest":
       ask = plain(p.sentence) || "Scry: choose what stays on top";
@@ -1790,12 +1791,13 @@ const fullNote = max => sel.full ? el("span", { class: "pickfull", role: "alert"
 
 // A search, a graveyard or any other choice of cards that are not on the table.
 function cardChoice(p, options) {
+  const again = p.mode === "retarget";   // new targets: sel.pairs is (place, option), so a click goes through retarget
   const names = sel.picks.map(i => optionText(p, p.options[i]));
-  const title = "Picked" + (p.max > 1 ? " (" + sel.picks.length + " of " + p.max + ")" : "");
-  return pickerBox([slot(title, names), fullNote(p.max), p.kind === "SearchLibraryRequest" ? el("span", { class: "lognote" }, "The others stay in your library.") : null],
+  const title = again ? "New target" : "Picked" + (p.max > 1 ? " (" + sel.picks.length + " of " + p.max + ")" : "");
+  return pickerBox([slot(title, names), again ? null : fullNote(p.max), p.kind === "SearchLibraryRequest" ? el("span", { class: "lognote" }, "The others stay in your library.") : null],
     options.map(o => {
       const def = cardOf(o), text = optionText(p, o);
-      return pickTile(def, sel.picks.includes(o.i), true, text, () => pickCard(o.i, p.max), text === nameOf(def) ? null : el("span", { class: "under" }, text));
+      return pickTile(def, sel.picks.includes(o.i), true, text, () => again ? toggle(o.i) : pickCard(o.i, p.max), text === nameOf(def) ? null : el("span", { class: "under" }, text));
     }));
 }
 
@@ -1854,7 +1856,7 @@ function lookPrompt(p) {
   const WHERE = { battlefield: "onto the battlefield", hand: "into your hand", exile: "into exile face down" };
   const goes = places.length ? places.map(d => WHERE[d]).join(" or ") : WHERE[p.faceDown ? "exile" : "hand"];
   const one = p.options.length === 1;
-  const rest = (one ? "A card you don’t take " : "The others ")
+  const rest = !p.rest ? "What you don’t take is handled as the card says." : (one ? "A card you don’t take " : "The others ")
     + (p.rest === "bottom" ? (one ? "goes" : "go") + " to the bottom of your library in a random order" : (one ? "stays" : "stay") + " on top of your library")
     + (p.mayGraveyard ? ", unless you send " + (one ? "it" : "them") + " to your graveyard" : "") + ".";
   const hint = (p.sentence ? plain(p.sentence) + ". " : "") + (p.eligible.length ? "What you take goes " + goes + ". " : "") + rest + (one ? "" : " Top of your library first.");
