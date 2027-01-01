@@ -1,6 +1,8 @@
 // The screen check: a made-up four-player turn-40 board in the packaged page, at 1920x1080, with and without Large
 // text. Fails when cards overlap other than tucked, when one of your cards or the question is off screen, when a card
 // name is under 12px (16px Large), when text is under 4.5:1, or when a too-full opponent area does not scroll itself.
+// Then a crowd of 1,000 identical tokens: one pile, attacking with all of them in three clicks; your hand sorted; and
+// "Skip until my turn" sending only Pass.
 //   node tools/verify/screen.mjs --app out/ui/MtgPlay.Ui.exe [--out out/verify] [--headed]
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -76,6 +78,31 @@ function madeUp() {
   v.prompt = { requestId: 999999, kind: "PriorityActionRequest", mode: "priority", nothingToDo: false, quiet: false,
     options: [{ i: 0, action: "Pass" }, ...v.you.hand.filter((_, i) => i % 3 === 0).map((c, i) => ({ i: i + 1, action: "CastSpell", oid: c.oid, payable: i % 2 === 0, affordable: false }))] };
   sel = fresh(999999);
+  render();
+}
+
+// Runs in the page: adds 1,000 identical tokens of yours, a tapped, a countered and an equipped one among them, and
+// asks for attackers. Answers are caught, not sent.
+function crowd() {
+  const v = S.view, me = v.you.seat;
+  v.cards.tok = { name: "Soldier", types: ["Creature"], subtypes: ["Soldier"], colors: ["White"], cost: null, keywords: [], power: 1, toughness: 1, text: "Soldier — Creature — Soldier" };
+  v.cards.gear = v.cards.x8;
+  let oid = 20000;
+  const token = more => ({ oid: oid++, def: "tok", owner: me, controller: me, tapped: false, summoningSick: false, damage: 0, isToken: true,
+    plusOne: 0, counters: [], attachedTo: null, attachedHere: [], types: ["Creature"], subtypes: ["Soldier"], colors: ["White"],
+    power: 1, toughness: 1, keywords: [], chosen: null, transformed: false, ward: null, isCommander: false, attacking: null, blocking: [], ...more });
+  const many = Array.from({ length: 1000 }, () => token());
+  const odd = [token({ tapped: true }), token({ plusOne: 1, power: 2, toughness: 2 }), token()];
+  const gear = { ...token(), oid: oid++, def: "gear", isToken: false, types: ["Artifact"], subtypes: ["Equipment"], power: null, toughness: null, attachedTo: { oid: odd[2].oid } };
+  odd[2].attachedHere = [{ oid: gear.oid }];
+  v.battlefield = v.battlefield.filter(p => p.controller !== me || p.types.includes("Land")).concat(many, odd, gear);
+  const players = v.seats.filter(s => s.seat !== me).map(s => s.seat);
+  const attackers = [...many, odd[1], odd[2]];
+  v.prompt = { requestId: 999998, kind: "DeclareAttackersRequest", mode: "attack", seats: players, mustAttackTogether: null,
+    options: attackers.map((t, i) => ({ i, oid: t.oid, players, planeswalkers: [], mustAttack: false })) };
+  sel = fresh(999998);
+  window.sent = [];
+  answer = (pick, pairs) => window.sent.push({ pick, pairs });
   render();
 }
 
@@ -167,6 +194,75 @@ try {
     await page.screenshot(join(OUT, "screen-" + name + ".png"));
   }
   await page.eval("if (largeText) toggleLarge()");
+
+  await page.eval("(" + crowd + ")()");
+  await sleep(200);
+  console.log("drawing 1,000 tokens: " + await page.eval("(() => { const t = performance.now(); render(); return Math.round(performance.now() - t); })()") + " ms");
+  const slots = await page.eval(`[...document.querySelectorAll(".mine .card")].filter(c => c.getAttribute("aria-label").includes("Soldier")).map(c => c.dataset.count || "1")`);
+  if (slots.sort().join() !== "1,1,1,1000") fault("piles", "expected one pile of 1,000 and three tokens apart, got " + slots.join());
+  await page.screenshot(join(OUT, "screen-crowd.png"));
+  const r = await page.eval("(" + inspect + ")(12)");
+  for (const b of r.bad.filter(x => !x.startsWith("the full opponent"))) fault("crowd", b);
+  await page.click(`document.querySelector(".mine .slot.huge .card")`, "the pile");
+  await page.screenshot(join(OUT, "screen-pile.png"));
+  await page.click(`document.querySelector(".pilechooser .pilerow .all")`, "All");
+  await page.click(`[...document.querySelectorAll(".prompt .btn")].find(b => b.textContent.startsWith("Attack"))`, "Attack");
+  const sent = await page.eval("window.sent");
+  if (sent.length !== 1 || sent[0].pairs.length !== 1000 || new Set(sent[0].pairs.map(p => p[0])).size !== 1000)
+    fault("attack by number", "three clicks did not send 1,000 attackers: " + JSON.stringify(sent).slice(0, 200));
+
+  // A typed number: part of the pile attacks, and shows as its own pile.
+  await page.eval("sel = fresh(999998); render()");
+  await page.click(`document.querySelector(".mine .slot.huge .card")`, "the pile");
+  await page.eval(`(() => { const i = document.querySelectorAll(".pilechooser input"); i[0].value = 300; i[1].value = 200; })()`);
+  await page.click(`[...document.querySelectorAll(".pilechooser .btn")].find(b => b.textContent === "OK")`, "OK");
+  const split = await page.eval(`({ pairs: sel.pairs.length, first: sel.pairs.filter(p => p[1] === 0).length, piles: [...document.querySelectorAll(".mine .card.pile")].map(c => c.dataset.count).sort() })`);
+  if (split.pairs !== 500 || split.first !== 300 || split.piles.join() !== "200,300,500") fault("attack by number", "300 and 200 typed: " + JSON.stringify(split));
+
+  // The hand: Type at first, then Cost (lands first), then Custom, remembered.
+  const names = `[...document.querySelectorAll(".hand .card .nm")].map(e => e.textContent)`;
+  const byType = await page.eval(names);
+  await page.click(`[...document.querySelectorAll(".handsort .btn")].find(b => b.textContent.endsWith("Cost"))`, "Cost");
+  const byCost = await page.eval(names);
+  if (!/Ridge|Hollow/.test(byCost[0]) || !/Ridge|Hollow/.test(byType[byType.length - 1])) fault("hand sort", "lands first by Cost and last by Type: " + byType.join() + " / " + byCost.join());
+  await page.click(`[...document.querySelectorAll(".handsort .btn")].find(b => b.textContent.endsWith("Custom"))`, "Custom");
+  await page.eval(`(() => { const h = view().you.hand; dropCard(h[h.length - 1].oid, null); })()`);
+  const custom = await page.eval(`({ kept: localStorage.getItem("handSort"), last: document.querySelector(".hand").lastElementChild.dataset.oid, want: String(view().you.hand[view().you.hand.length - 1].oid) })`);
+  if (custom.kept !== "custom" || custom.last !== custom.want) fault("hand sort", "a card moved to the right did not stay there: " + JSON.stringify(custom));
+  await page.eval(`localStorage.removeItem("handSort"); localStorage.removeItem("handOrder")`);
+
+  // Skip until my turn: on a priority question it sends Pass and nothing else, and stops at a stop reason.
+  await page.eval(`(() => { window.sent = []; view().activePlayer = (view().you.seat + 1) % 4;
+    view().prompt = { requestId: 999997, kind: "PriorityActionRequest", mode: "priority", nothingToDo: false, quiet: false,
+      options: [{ i: 0, action: "PlayLand", oid: view().you.hand[0].oid }, { i: 1, action: "Pass" }] }; sel = fresh(999997); render(); })()`);
+  await page.click(`[...document.querySelectorAll(".prompt .btn")].find(b => b.textContent === "Skip until my turn")`, "Skip until my turn");
+  await sleep(600);
+  const skipped = await page.eval("window.sent");
+  if (skipped.length !== 1 || skipped[0].pick.join() !== "1") fault("skip", "expected one Pass, sent " + JSON.stringify(skipped));
+  await page.eval(`(() => { window.sent = []; view().prompt = { ...view().prompt, requestId: 999996, skipStop: "you or something of yours is targeted" }; render(); maybeAutoPass(); })()`);
+  await sleep(600);
+  const stopped = await page.eval(`({ sent: window.sent.length, on: skipFrom !== null, says: document.querySelector(".prompt").textContent })`);
+  if (stopped.sent || stopped.on || !stopped.says.includes("Stopped skipping")) fault("skip", "did not stop at a target: " + JSON.stringify(stopped));
+  // Every other question stops it (blocks, discards, choices), and so does the start of your next turn.
+  const others = await page.eval(`(() => {
+    const me = view().you.seat, bad = [];
+    const ask = (kind, mode, more) => ({ kind, mode, options: [], min: 1, max: 1, attackers: [], players: [], ...more });
+    const questions = [ask("DeclareBlockersRequest", "block"), ask("DiscardRequest", "select"), ask("TargetSelectionRequest", "select"),
+      ask("ModeSelectionRequest", "select"), ask("MulliganRequest", "mulligan"), ask("ManaSourcesRequest", "sources")];
+    window.sent = [];
+    for (const q of questions) {
+      skipFrom = view().turn; view().activePlayer = (me + 1) % 4; view().prompt = { ...q, requestId: 999990 };
+      maybeAutoPass();
+      if (skipFrom !== null) bad.push(q.kind);
+    }
+    skipFrom = view().turn - 1; view().activePlayer = me;
+    view().prompt = { requestId: 999980, kind: "PriorityActionRequest", mode: "priority", options: [{ i: 0, action: "Pass" }] };
+    maybeAutoPass();
+    if (skipFrom !== null) bad.push("my next turn");
+    return bad;
+  })()`);
+  await sleep(600);
+  if (others.length) fault("skip", "did not stop at: " + others.join(", "));
 } catch (e) {
   fault("check", e.message);
 } finally {

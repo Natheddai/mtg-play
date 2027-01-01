@@ -228,7 +228,7 @@ public static partial class Program
             Assert(!doc.RootElement.GetProperty("transformed").GetBoolean(), "front face up");
         }
         var js = AppJs();
-        Assert(js.Contains("\"Chosen: \" + p.chosen") && js.Contains("\"back face up\""), "app.js: the tags on the permanent");
+        Assert(js.Contains("\"Chosen: \" + (COLOR_WORDS[p.chosen] || p.chosen)") && js.Contains("\"back face up\""), "app.js: the tags on the permanent");
     }
 
     // ---------------------------------------------------------------- §2.7, §2.8, §2.9

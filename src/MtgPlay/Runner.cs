@@ -253,6 +253,7 @@ public static class Runner
                         if (next is CancelResponse) _cancels[seat]++;
                         else if (next is TargetSelectionResponse or AbilityTargetsResponse) _targetRetries[seat]++;
                     }
+                    else if (resp is ChooseCopyTargetsResponse) _targetRetries[seat]++;
                     resp = next;
                     result = _ctxs[seat].Me.Submit(resp);
                 }

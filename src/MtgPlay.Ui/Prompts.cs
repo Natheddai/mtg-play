@@ -140,6 +140,26 @@ public static class Prompts
         return counts.Length == 0 ? (1, options) : (counts.Min(), counts.Max());
     }
 
+    /// <summary>
+    /// Why "Skip until my turn" must stop at this priority pass, or null (ruling PLAY-2026-12-31-screen-b-crowds, 4):
+    /// something on the stack targets the seat, its permanent or its spell; or an opponent's spell or ability has no
+    /// target (until the engine says which effects are board-wide, slice C). Every other question stops it in the page.
+    /// </summary>
+    public static string? SkipStop(PriorityActionRequest r, PlayerView v)
+    {
+        int me = r.PlayerIndex;
+        foreach (var s in v.Stack)
+        {
+            if (!s.Targets.IsDefault) foreach (var t in s.Targets)
+                if ((t.Type == TargetType.Player && t.Id == me)
+                    || (t.Type is not (TargetType.Player or TargetType.StackItem) && v.Battlefield.Any(p => p.ObjectId == t.Id && p.Controller == me))
+                    || (t.Type == TargetType.StackItem && v.Stack.Any(x => x.StackId == t.Id && x.Controller == me)))
+                    return "you or something of yours is targeted";
+            if (s.Controller != me && s.Targets.IsDefaultOrEmpty) return "an opponent has something on the stack with no target";
+        }
+        return null;
+    }
+
     public static void Write(Utf8JsonWriter w, DecisionRequest r, PlayerView v, SortedSet<string> defs, Func<string, string?>? nameOf = null,
         Func<string, CardFactsView?>? factsOf = null)
     {
@@ -502,6 +522,7 @@ public static class Prompts
         {
             w.WriteBoolean("nothingToDo", NothingToDo(pa));
             w.WriteBoolean("quiet", !SomethingHappening(pa, v, factsOf));
+            if (SkipStop(pa, v) is { } why) w.WriteString("skipStop", why);
         }
 
         // What the request is about, for the prompt line.

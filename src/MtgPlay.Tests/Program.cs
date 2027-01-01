@@ -121,6 +121,7 @@ public static partial class Program
         BotV1Tests();
         ManaSourcesTests();
         EquipAttachTests();
+        ScreenBTests();
         TriggerTargetTests();
         P6Tests();
         BugReportTests();

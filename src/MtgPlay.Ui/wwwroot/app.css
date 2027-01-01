@@ -183,6 +183,25 @@ button.card { font-family: inherit; }
 .command, .hand { background: var(--mat-2); border-radius: 10px; padding: 6px 8px; display: flex; flex-wrap: wrap; gap: 8px; align-content: center; justify-content: center; }
 .command { flex: none; border: 1px dashed var(--line); }
 .hand { flex: 1; min-width: 0; }
+.handsort { flex: none; display: flex; flex-direction: column; gap: 4px; justify-content: center; font-size: var(--small); color: var(--ink-dim); }
+.handsort .btn { padding: .25rem .6rem; }
+
+/* ---------- token piles ---------- */
+.slot.pile > .card > .count { position: absolute; right: 2px; top: calc(var(--name) + 8px); padding: 0 4px; border-radius: 4px; background: #111418; color: #fff;
+  font-size: calc(var(--name) * 1.2); font-weight: 800; }
+/* A huge pile (100 or more): a thick gold edge with two more outlines behind it. */
+.slot.huge { margin: 0 12px 12px 0; }
+.slot.huge::before, .slot.huge::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--offer); border-radius: 9px; transform: translate(6px, 6px); }
+.slot.huge::after { transform: translate(11px, 11px); }
+.slot.huge > .card { z-index: 1; border: 3px solid var(--offer); justify-content: center; align-items: stretch; text-align: center; gap: 1px; }
+.card .pilemarks { display: flex; justify-content: center; gap: 2px; }
+.card .pilecount { font-size: calc(var(--cw) * .29); font-weight: 800; line-height: 1.1; }
+.card .each { font-weight: 700; }
+.slot.huge .tags { justify-content: center; }
+.pilechooser .box { max-height: 80vh; overflow: auto; }
+.pilerow { display: flex; align-items: center; gap: .5rem; margin: .4rem 0; }
+.pilerow > span { flex: 1; }
+.pilerow input { width: 6em; font: inherit; padding: .3rem .4rem; }
 
 /* ---------- overlays ---------- */
 .menu { position: fixed; background: var(--mat-3); border: 1px solid #4a6276; border-radius: 8px; padding: 4px; z-index: 40; box-shadow: 0 8px 24px rgba(0,0,0,.5); display: flex; flex-direction: column; min-width: 220px; }

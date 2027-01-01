@@ -1,1 +1,0 @@
-engine dist/engine-player-0.3.87/ at 6c84afd97e908e1f62094e6cbefeebed5e4524f4 (engine 0.3.87, Card DSL 0.49, PlayerApi 1.37.0; new since 0.3.86: trigger lines say what happened, NoTargets, PublicChoices, ChosenEffects; a bot row that matches a "you may" by its old text must match by card instead), copied byte-for-byte; reviewer checked SHA256SUMS (every file)

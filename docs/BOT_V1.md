@@ -533,3 +533,15 @@ by double strike), at most 21: nothing below 7, 4 at 14, 11 at 21.
 - **"You may" rows** match by the asking card alone: the engine's sentence opens with what set the ability off.
 - **Commander double strike** counts both hits in §20. It counted one (the keyword's name was matched wrongly).
 - Sums of the engine's numbers are held at ±1,000,000,000, as the engine holds each of them.
+
+## 22. 1.10.0 (play 0.14.0: engine 0.3.88)
+
+- **A refused attack** is answered with the engine's `Suggested` attack, only where the request has an attack group: the
+  group counts free attackers only (R-13), so a declaration that pays to attack can be refused. `random-1` and
+  `random-2` do the same (1.8.0).
+
+## 23. 1.11.0 (play 0.14.0)
+
+- **Refused new targets of a copy** (`ChooseCopyTargets`, e.g. "only one target for each opponent") are answered once
+  with an empty list, which keeps the old targets. `random-1` and `random-2` do the same (1.9.0). Counted with the
+  refused targets that were retried.
