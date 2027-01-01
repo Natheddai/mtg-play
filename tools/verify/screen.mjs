@@ -134,6 +134,23 @@ function typeQuestion() {
   render();
 }
 
+// Runs in the page: a look at six cards with "a creature card and/or a land card" (two kinds), or a search for up to
+// two cards. Answers are caught, not sent.
+function cardQuestion(kind) {
+  const v = S.view;
+  const defs = ["x0", "x1", "x11", "x2", "x12", "x7"];
+  const options = defs.map((def, i) => ({ i, oid: 30000 + i, def }));
+  v.prompt = kind === "look"
+    ? { requestId: 999970, kind: "LibraryLookRequest", mode: "look", options, sentence: "Choose from among the revealed cards", maxTake: 2,
+        mayGraveyard: false, least: 1, destinations: ["hand", "battlefield"], eligible: [0, 1, 2, 3, 4], rest: "bottom",
+        groups: [{ name: "creature", cards: [0, 1, 3] }, { name: "land", cards: [2, 4] }] }
+    : { requestId: 999971, kind: "SearchLibraryRequest", mode: "select", options, min: 0, max: 2, heading: "Find up to two cards.", mayTakeNone: true };
+  sel = fresh(v.prompt.requestId);
+  window.sent = [];
+  answer = (pick, pairs) => window.sent.push({ pick, pairs });
+  render();
+}
+
 // Runs in the page: a red and green token with no mana cost, on your side.
 function dragonSpirit() {
   const v = S.view, me = v.you.seat;
@@ -315,6 +332,53 @@ try {
   const custom = await page.eval(`({ kept: localStorage.getItem("handSort"), last: document.querySelector(".hand").lastElementChild.dataset.oid, want: String(view().you.hand[view().you.hand.length - 1].oid) })`);
   if (custom.kept !== "custom" || custom.last !== custom.want) fault("hand sort", "a card moved to the right did not stay there: " + JSON.stringify(custom));
   await page.eval(`localStorage.removeItem("handSort"); localStorage.removeItem("handOrder")`);
+
+  // The card picker: one creature and one land; a second creature replaces the first, never the land; the button
+  // names the kind left empty; every pick there is shows in a slot.
+  await page.eval(`(${cardQuestion})("look")`);
+  const tile = i => page.click(`document.querySelectorAll(".pickgrid .pickcard > .card")[${i}]`, "card " + i);
+  const pickerState = () => page.eval(`({ ask: document.querySelector(".prompt .ask").textContent,
+    slots: [...document.querySelectorAll(".pickslot")].map(e => e.textContent),
+    done: [...document.querySelectorAll(".prompt .pickdone")].map(e => e.textContent),
+    on: [...document.querySelectorAll('.pickgrid [aria-pressed="true"]')].length, full: !!document.querySelector(".pickfull") })`);
+  const nameOfTile = i => page.eval(`nameOf(view().prompt.options[${i}].def)`);
+  const is = (what, got, wanted) => { if (JSON.stringify(got) !== JSON.stringify(wanted)) fault("picker", what + ": " + JSON.stringify(got) + ", expected " + JSON.stringify(wanted)); };
+  let now = await pickerState();
+  is("the rule", now.ask, "Take one creature card, one land card, or both");
+  is("nothing picked", [now.slots, now.done], [["Creature: none yet", "Land: none yet"], ["Pick a card first"]]);
+  await tile(0);
+  now = await pickerState();
+  is("one creature", now.done, ["Put 1 card onto the battlefield, no land", "Put 1 card into your hand, no land"]);
+  await tile(2);
+  await tile(1);
+  now = await pickerState();
+  is("a second creature keeps the land", [now.slots, now.on], [["Creature: " + await nameOfTile(1), "Land: " + await nameOfTile(2)], 2]);
+  await page.screenshot(join(OUT, "screen-picker.png"));
+  for (const b of (await page.eval("(" + inspect + ")(12)")).bad.filter(x => !x.startsWith("the full opponent"))) fault("picker", b);
+  await page.click(`document.querySelector(".prompt .pickdone")`, "onto the battlefield");
+  is("the answer", await page.eval("window.sent"), [{ pick: [2, 1, 7], pairs: [] }]);
+  await tile(1);
+  now = await pickerState();
+  is("a second click puts it back", now.slots, ["Creature: none yet", "Land: " + await nameOfTile(2)]);
+  await page.eval(`(${cardQuestion})("search")`);
+  await tile(0); await tile(1); await tile(2);
+  now = await pickerState();
+  is("a third of two is refused aloud", [now.on, now.full], [2, true]);
+  // New targets among cards that are not on the table: a click must change the target that is sent.
+  await page.eval(`(() => { ${cardQuestion.toString()}; cardQuestion("search");
+    const v = view(); v.prompt = { requestId: 999965, kind: "ChooseCopyTargetsRequest", mode: "retarget", def: "x0", current: [{ type: "Card", oid: 29999 }],
+      options: v.prompt.options.map(o => ({ i: o.i, def: o.def, target: { type: "Card", oid: o.oid } })) };
+    sel = fresh(999965); render(); })()`);
+  await tile(1);
+  await page.click(`document.querySelector(".prompt .btns .btn.primary")`, "confirm the new target");
+  is("a new target among cards is sent", await page.eval("window.sent"), [{ pick: [], pairs: [[0, 1]] }]);
+  // A long list of cards: typing narrows it, Enter picks.
+  await page.eval(`(${cardQuestion})("search")`);
+  await page.eval(`(() => { const p = view().prompt; p.options = Array.from({ length: 30 }, (_, i) => ({ i, oid: 30000 + i, def: i === 17 ? "x11" : "x0" })); sel = fresh(p.requestId); render(); })()`);
+  const found = await page.eval(`(() => { const s = document.querySelector(".prompt .search"); s.value = nameOf("x11"); s.dispatchEvent(new Event("input", { bubbles: true }));
+    const shown = document.querySelectorAll(".pickgrid .pickcard").length; s.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    return { shown, picked: sel.picks }; })()`);
+  is("search a long list of cards", found, { shown: 1, picked: [17] });
 
   // Skip until my turn: on a priority question it sends Pass and nothing else, and stops at a stop reason.
   await page.eval(`(() => { window.sent = []; view().activePlayer = (view().you.seat + 1) % 4;

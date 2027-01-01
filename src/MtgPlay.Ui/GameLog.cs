@@ -47,6 +47,8 @@ public sealed class GameLog
     private string? _pendingStep;
     private string? _lastRaw;
     private int _choiceSeq = -1;
+    // Cards the seat took from a library by an answer of its own, not yet seen to arrive: they are not draws.
+    private readonly List<string> _taken = new();
 
     public IReadOnlyList<Line> Lines => _lines;
     /// <summary>Card facts of every definition a line names, as the seat could read them when it saw the card.</summary>
@@ -67,8 +69,9 @@ public sealed class GameLog
             // chosen at nearly every payment and would bury the rest.
             if (c.Kind is not ("mode" or "mana")) chosen.Add(("chosen", Choice(c, v)));
         }
-        if (_prev != null) Add(Diff(_prev, v, ref _pendingStep, chosen));
+        if (_prev != null) Add(Diff(_prev, v, ref _pendingStep, chosen, _taken));
         _prev = v;
+        _taken.Clear();
     }
 
     /// <summary>Test only (the ablation of the log's P2 test): a text line, added when it differs from the last one.</summary>
@@ -82,6 +85,37 @@ public sealed class GameLog
     /// <summary>O-21: a search of the seat's own that ended with no card says so. No card is named (701.23b).</summary>
     public void EmptySearch() =>
         _lines.Add(new Line(_prev?.TurnNumber ?? 0, "event", ImmutableArray.Create(new Part(Text: "The search found no matching card.")), "search"));
+
+    /// <summary>
+    /// The seat's own answer to a look or a search: which cards it took and where they went. Said from the answer, so
+    /// call it once the engine has accepted it and before the next <see cref="Observe"/>.
+    /// </summary>
+    public void Took(PlayerSeat seat, Taking t)
+    {
+        foreach (var d in t.Taken.Concat(t.ToGraveyard))
+            if (!_facts.ContainsKey(d) && seat.CardFacts(d) is CardFactsView f) _facts[d] = f;
+        var parts = new List<Part>();
+        void Names(IReadOnlyList<string> defs)
+        {
+            for (int i = 0; i < defs.Count; i++)
+            {
+                if (i > 0) parts.Add(T(i == defs.Count - 1 ? " and " : ", "));
+                parts.Add(C(defs[i]));
+            }
+        }
+        if (t.Taken.Count > 0)
+        {
+            parts.Add(P(seat.View().Seat)); parts.Add(T(" took ")); Names(t.Taken); parts.Add(T(" from ")); parts.Add(Ps(t.LibraryOwner));
+            parts.Add(T(" library" + (t.To == null ? "." : ", " + t.To + ".")));
+        }
+        else { parts.Add(P(seat.View().Seat)); parts.Add(T(" took no card.")); }
+        if (t.ToGraveyard.Count > 0) { parts.Add(T(" ")); Names(t.ToGraveyard); parts.Add(T(" went to the graveyard.")); }
+        if (t.Then != null) parts.Add(T(" " + t.Then));
+        _lines.Add(new Line(_prev?.TurnNumber ?? 0, "event", parts.ToImmutableArray(), "took"));
+        _taken.AddRange(t.Taken);
+    }
+
+    public sealed record Taking(IReadOnlyList<string> Taken, int LibraryOwner, string? To, IReadOnlyList<string> ToGraveyard, string? Then);
 
     private void Add(IEnumerable<Line> lines) => _lines.AddRange(lines);
 
@@ -123,8 +157,9 @@ public sealed class GameLog
     /// <paramref name="pendingStep"/> carries a step's name until something happens in it (quiet steps get no line).
     /// </summary>
     public static List<Line> Diff(PlayerView a, PlayerView b, ref string? pendingStep,
-        IReadOnlyList<(string Tag, ImmutableArray<Part> Parts)>? chosen = null)
+        IReadOnlyList<(string Tag, ImmutableArray<Part> Parts)>? chosen = null, IReadOnlyList<string>? taken = null)
     {
+        var mine = taken?.ToList() ?? new List<string>();
         var events = new List<(string Tag, ImmutableArray<Part> Parts)>();
         void E(string tag, ImmutableArray<Part> parts) => events.Add((tag, parts));
         var outLines = new List<Line>();
@@ -267,6 +302,7 @@ public sealed class GameLog
                 var had = a.Self.Hand.Select(c => c.ObjectId).ToHashSet();
                 foreach (var c in b.Self.Hand.Where(c => !had.Contains(c.ObjectId)))
                 {
+                    if (mine.Remove(c.DefinitionId)) { libDrop = Math.Max(0, libDrop - 1); continue; }   // Took said it
                     if (libDrop > 0) { libDrop--; E("draw-own", ImmutableArray.Create(P(me), T(" drew "), C(c.DefinitionId))); }
                     else E("hand-add-own", ImmutableArray.Create(C(c.DefinitionId), T(" was put into "), Ps(me), T(" hand")));
                 }

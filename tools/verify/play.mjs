@@ -67,7 +67,7 @@ const nth = (selector, i) => `document.querySelectorAll(${JSON.stringify(selecto
 const LOOK = `(() => {
   const t = e => e ? e.textContent.trim() : "";
   const all = s => [...document.querySelectorAll(s)];
-  const list = s => all(s).map((e, i) => ({ i, text: t(e), disabled: !!e.disabled, dim: e.classList.contains("dim"), picked: e.classList.contains("picked") }));
+  const list = s => all(s).map((e, i) => ({ i, text: t(e), disabled: !!e.disabled, dim: e.classList.contains("dim"), picked: e.classList.contains("picked"), done: e.classList.contains("pickdone") }));
   const prompt = document.querySelector("section.prompt");
   return {
     start: !!document.querySelector(".start .decks"),
@@ -201,8 +201,10 @@ async function step(rng, seen, stuck, passQuiet = false) {
     if (named(/^Use the required/) && rng() < 0.5) return press(named(/^Use the required/));
     if (go) return press(go);
   }
-  const confirm = named(/^(Confirm|Discard|Put on the bottom|Take|Keep the old|Done|Keep this order|Proliferate)/);
-  const choices = [...things.filter(o => !o.picked), ...forward.filter(b => b !== confirm).map(b => ({ find: nth(".prompt .btns button", b.i), what: "button " + b.text }))];
+  // The card picker has its own finish buttons (one per destination).
+  const finish = forward.filter(b => b.done);
+  const confirm = finish.length ? pick(finish) : named(/^(Confirm|Discard|Put on the bottom|Take|Keep the old|Done|Keep this order|Proliferate)/);
+  const choices = [...things.filter(o => !o.picked), ...forward.filter(b => b !== confirm && !b.done).map(b => ({ find: nth(".prompt .btns button", b.i), what: "button " + b.text }))];
   if (confirm && (rng() < (stuck > 6 ? 0.8 : 0.35) || !choices.length)) return press(confirm);
   if (choices.length) return touch(pick(choices));
   if (things.length) return touch(pick(things));
