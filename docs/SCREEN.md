@@ -27,8 +27,12 @@ A game screen the user and their friends can read at a glance and use without th
 - Mana: each player's floating mana by colour, opponents' ready mana count, and what the player can still tap for.
 
 ## Look
-- Cards without art: the whole card in its colour (two colours blend, three or more gold, artifacts grey, colourless
-  lands tan), with the type where the art would be.
+- Cards without art: the whole card in its colour (two colours blend, three or more gold, artifacts grey), with the type
+  where the art would be. A card or token with colours and no mana cost says them in words there; only a cost goes in the
+  cost corner.
+- A land is coloured by the mana it makes, not its own colour: one colour, a blend of two, gold for three or more; only a
+  land that makes colourless or no mana stays tan. Its mana symbols sit large and square where the art would be, never in
+  the cost corner. The same on the battlefield, in hand and in any picker.
 - Colour symbols like Magic's mana symbols. Card type symbols in Magic's style, plus a simple sword for equipment.
 - A plain sans-serif font. Long names end in "…" instead of shrinking; pointing shows the full card.
 - A "Large text" setting.

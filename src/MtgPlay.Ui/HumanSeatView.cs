@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Collections.Immutable;
 using System.Text.Json;
 using MtgEngine;
@@ -174,6 +175,11 @@ public static class HumanSeatView
             w.WriteEndArray();
         }
 
+        // The creature type picker's ranking: how many creatures of each type your own decklist has (you know your deck;
+        // nothing of another player's is read), and the card that asks, for the heading.
+        // The card that asks for a creature type, for the picker's heading (an entry choice names its own).
+        if (req is ChooseWordRequest { WordKind: "creatureType", DefinitionId: { } asker }) defs.Add(asker);
+
         // The prompt before the card facts: it names definitions too.
         w.WritePropertyName("prompt");
         if (req == null) w.WriteNullValue();
@@ -188,6 +194,34 @@ public static class HumanSeatView
             w.WritePropertyName(d);
             WriteFacts(w, f);
         }
+        w.WriteEndObject();
+    }
+
+    /// <summary>How many creature cards of each type are in the seat's own decklist.</summary>
+    public static IReadOnlyDictionary<string, int> CreatureTypeCounts(PlayerSeat seat, IEnumerable<string> ownDeck)
+    {
+        var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        foreach (var d in ownDeck)
+        {
+            var f = SeatFacts.Of(seat, d);
+            if (f == null || f.Types.IsDefault || !f.Types.Contains("Creature") || f.Subtypes.IsDefault) continue;
+            // A changeling lists "every creature type" after its printed ones (702.73a): only the printed ones count.
+            foreach (var t in f.Subtypes.Where(t => t != "every creature type").Distinct())
+                counts[t] = counts.GetValueOrDefault(t) + 1;
+        }
+        return counts;
+    }
+
+    /// <summary>What the type picker ranks by, when the seat is asked for a creature type: its own deck's counts.</summary>
+    public static void WriteTypeChoice(Utf8JsonWriter w, PlayerSeat seat, IReadOnlyList<string> ownDeck)
+    {
+        var req = seat.Pending();
+        if (req is not (EntryChoiceRequest { EntryKind: "creatureType" } or ChooseWordRequest { WordKind: "creatureType" })) return;
+        w.WriteStartObject("typeChoice");
+        w.WriteStartObject("deck");
+        foreach (var (type, n) in CreatureTypeCounts(seat, ownDeck)) w.WriteNumber(type, n);
+        w.WriteEndObject();
+        if (req is ChooseWordRequest { DefinitionId: { } asker }) w.WriteString("def", asker);
         w.WriteEndObject();
     }
 
@@ -271,7 +305,34 @@ public static class HumanSeatView
         w.WriteString("adventure", f.AdventureId);
         w.WriteString("text", f.Text);
         if (f.Loyalty is int loyalty) w.WriteNumber("loyalty", loyalty);
+        if (LandMana(f) is { } makes) { w.WriteStartArray("makes"); foreach (var m in makes) w.WriteStringValue(m); w.WriteEndArray(); }
         w.WriteEndObject();
+    }
+
+    /// <summary>The mana a land card makes, read from its printed facts, for a card that isn't on the battlefield (there the
+    /// engine states it). Letters of WUBRGC in that order; "identity" for a land of the commander's colors. Null: not a land.</summary>
+    public static IReadOnlyList<string>? LandMana(CardFactsView f)
+    {
+        if (f.Types.IsDefault || !f.Types.Contains("Land")) return null;
+        const string all = "WUBRG";
+        var found = new HashSet<char>();
+        // 305.6: a basic land type gives its mana ability, printed or not.
+        if (!f.Subtypes.IsDefault)
+            foreach (var t in f.Subtypes)
+                if (t switch { "Plains" => 'W', "Island" => 'U', "Swamp" => 'B', "Mountain" => 'R', "Forest" => 'G', _ => ' ' } is var c && c != ' ')
+                    found.Add(c);
+        bool identity = false;
+        foreach (var line in (f.Text ?? "").Split('\n'))
+        {
+            var add = Regex.Match(line, @"\b[Aa]dd\b[^.]*");
+            if (!add.Success) continue;
+            if (add.Value.Contains("color identity")) identity = true;
+            else if (Regex.IsMatch(add.Value, @"any (one )?color|any combination|that color")) found.UnionWith(all);
+            foreach (System.Text.RegularExpressions.Match m in Regex.Matches(add.Value, @"\{([WUBRGC])\}")) found.Add(m.Groups[1].Value[0]);
+        }
+        var makes = (all + "C").Where(found.Contains).Select(c => c.ToString()).ToList();
+        if (identity) makes.Add("identity");
+        return makes;
     }
 
     internal static void WriteCards(Utf8JsonWriter w, string name, ImmutableArray<CardView> cards, SortedSet<string> defs)

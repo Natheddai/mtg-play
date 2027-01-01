@@ -119,6 +119,45 @@ function crowd() {
   render();
 }
 
+// Runs in the page: Patchwork Banner asks for a creature type, with a Dragon deck and Goblins only findable by search.
+function typeQuestion() {
+  const v = S.view;
+  v.cards.banner = { name: "Patchwork Banner", types: ["Artifact"], subtypes: [], colors: [], cost: "{3}", keywords: [], power: null, toughness: null,
+    text: "Patchwork Banner {3} — Artifact\nAs Patchwork Banner enters, choose a creature type.\nCreatures you control of the chosen type get +1/+1." };
+  const types = ["Advisor", "Angel", "Dragon", "Goblin", "Human", "Shaman", "Soldier", "Spirit", ...Array.from({ length: 300 }, (_, i) => "Type" + i)];
+  v.typeChoice = { deck: { Dragon: 14, Shaman: 4, Human: 3 } };
+  v.prompt = { requestId: 999970, kind: "EntryChoiceRequest", mode: "choice", entryKind: "creatureType", def: "banner", description: "Choose a creature type.",
+    options: types.map((label, i) => ({ i, label })) };
+  sel = fresh(999970);
+  window.sent = [];
+  answer = (pick, pairs) => window.sent.push({ pick, pairs });
+  render();
+}
+
+// Runs in the page: a red and green token with no mana cost, on your side.
+function dragonSpirit() {
+  const v = S.view, me = v.you.seat;
+  v.cards.spirit = { name: "Dragon Spirit", types: ["Creature"], subtypes: ["Dragon", "Spirit"], colors: ["Red", "Green"], cost: null, keywords: [], power: 5, toughness: 5, text: "Dragon Spirit — Creature — Dragon Spirit" };
+  v.battlefield = v.battlefield.filter(p => p.controller !== me).concat({ oid: 30000, def: "spirit", owner: me, controller: me, tapped: false, summoningSick: false, damage: 0,
+    isToken: true, plusOne: 0, counters: [], attachedTo: null, attachedHere: [], types: ["Creature"], subtypes: ["Dragon", "Spirit"], colors: ["Red", "Green"],
+    power: 5, toughness: 5, keywords: [], chosen: null, transformed: false, ward: null, isCommander: false, attacking: null, blocking: [] });
+  v.prompt = { requestId: 999960, kind: "PriorityActionRequest", mode: "priority", nothingToDo: false, quiet: false, options: [{ i: 0, action: "Pass" }] };
+  sel = fresh(999960);
+  render();
+}
+
+// Runs in the page: lands of each kind, on your side and in your hand.
+function landLook() {
+  const v = S.view, me = v.you.seat;
+  const kinds = [["Forest", ["G"]], ["Mountain", ["R"]], ["Grove", ["R", "G"]], ["Orchard", ["W", "U", "B", "R", "G"]], ["Wastes", ["C"]], ["Maze", []]];
+  for (const [name, makes] of kinds) v.cards["land" + name] = { name, types: ["Land"], subtypes: [], colors: [], cost: null, keywords: [], power: null, toughness: null, makes, text: name + " — Land" };
+  v.battlefield = v.battlefield.filter(p => p.controller !== me).concat(kinds.map(([name, makes], i) => ({ oid: 31000 + i, def: "land" + name, owner: me, controller: me, tapped: false, summoningSick: false, damage: 0,
+    isToken: false, plusOne: 0, counters: [], attachedTo: null, attachedHere: [], types: ["Land"], subtypes: [], colors: [], mana: makes.length ? { colors: makes, usable: true } : undefined,
+    power: null, toughness: null, keywords: [], chosen: null, transformed: false, ward: null, isCommander: false, attacking: null, blocking: [] })));
+  v.you.hand = kinds.map(([name], i) => ({ oid: 32000 + i, def: "land" + name }));
+  render();
+}
+
 // Runs in the page: what is wrong with what is drawn.
 function inspect(minName) {
   const bad = [];
@@ -319,6 +358,39 @@ try {
   })()`);
   await sleep(600);
   if (others.length) fault("skip", "did not stop at: " + others.join(", "));
+
+  // Choosing a creature type: your commonest types first with their counts, the search ready, Enter picks the top match.
+  await page.eval("(" + typeQuestion + ")()");
+  await sleep(200);
+  const picker = await page.eval(`({ first: [...document.querySelectorAll(".prompt .likely .btn")].map(b => b.textContent), focus: document.activeElement.className, all: !!document.querySelector(".prompt .words"), ask: document.querySelector(".prompt .ask").textContent })`);
+  // The 1,000 Soldier tokens of the step above are still on your board: they lead, and your deck's Dragons follow.
+  if (!picker.first[0]?.startsWith("Soldier") || !picker.first[1]?.startsWith("Dragon14 in your deck") || picker.first.length > 6 || picker.focus !== "search" || picker.all || !picker.ask.startsWith("Patchwork Banner: choose")) fault("type picker", JSON.stringify(picker));
+  await page.screenshot(join(OUT, "screen-types.png"));
+  for (const b of (await page.eval("(" + inspect + ")(12)")).bad.filter(x => !x.startsWith("the full opponent"))) fault("type picker", b);
+  const typed = await page.eval(`(() => { const s = document.querySelector(".prompt .search"); s.value = "gob"; s.dispatchEvent(new Event("input"));
+    s.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); return { sent: window.sent, found: [...document.querySelectorAll(".prompt .words .btn")].map(b => b.textContent) }; })()`);
+  if (typed.sent.length !== 1 || typed.sent[0].pick.join() !== "3" || !typed.found[0].startsWith("Goblin")) fault("type picker", "typing gob and Enter: " + JSON.stringify(typed));
+
+  // A token with colours and no cost: nothing in the cost corner, the colours in words.
+  await page.eval("(" + dragonSpirit + ")()");
+  await sleep(200);
+  const corner = await page.eval(`(() => { const c = document.querySelector('.mine .card[data-oid="30000"]'); return c && { cost: !!c.querySelector(".cost"), words: c.querySelector(".colorwords")?.textContent }; })()`);
+  if (!corner || corner.cost || corner.words !== "Red Green") fault("no cost", JSON.stringify(corner));
+  await page.screenshot(join(OUT, "screen-token.png"));
+
+  // Lands: coloured by what they make, with the symbols large in the art and never a cost.
+  await page.eval("(" + landLook + ")()");
+  await sleep(200);
+  const looks = await page.eval(`[".mine .card", ".hand .card"].map(q => [...document.querySelectorAll(q)].filter(c => /^3[12]/.test(c.dataset.oid)).map(c =>
+    ["cG", "cR", "cM", "cL", "c2"].filter(k => c.classList.contains(k)).join("") + ":" + c.querySelectorAll(".landmana .mana").length + (c.querySelector(".cost") ? "$" : "")).sort().join(" "))`);
+  if (looks.some(l => l !== "c2:2 cG:1 cL:0 cL:1 cM:5 cR:1")) fault("land look", looks.join(" | "));
+  await page.screenshot(join(OUT, "screen-lands.png"));
+
+  // A price that changed: shown with the printed cost while paying and when the cast is refused.
+  const price = await page.eval(`(() => { view().cards.x0.cost = "{14}{G}"; view().you.hand[0].def = "x0";
+    const r = "Can't cast " + view().cards.x0.name + ": it costs {8}{G}, your pool is empty.";
+    return refusalText(r) + priceNote(r) + " | " + priced("x0", "{8}{G}"); })()`);
+  if (!price.includes("Printed cost: {14}{G}. Price now: {8}{G}.") || !price.endsWith("{8}{G} (printed {14}{G})")) fault("price", price);
 } catch (e) {
   fault("check", e.message);
 } finally {

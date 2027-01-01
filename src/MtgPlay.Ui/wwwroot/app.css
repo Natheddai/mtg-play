@@ -104,6 +104,11 @@ button { font: inherit; cursor: pointer; }
 .card .nm { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--name); font-weight: 700; }
 .card .art { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-height: 36%; margin: 2px 0; padding-top: 1px;
   background: rgba(255,255,255,.5); border-radius: 4px; }
+.card .colorwords { max-width: 100%; font-weight: 700; line-height: 1.1; text-align: center; }
+.landmana { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
+.landmana .mana { width: calc(var(--name) * 2); height: calc(var(--name) * 2); border-radius: 5px; border-width: 2px; }
+.landmana.many .mana { width: calc(var(--name) + 3px); height: calc(var(--name) + 3px); border-radius: 3px; border-width: 1px; }
+.card:has(.tags):not(.big) .landmana .mana { width: calc(var(--name) + 4px); height: calc(var(--name) + 4px); }
 .typesym { display: flex; }
 .typesym svg { width: calc(var(--name) * 1.35); height: calc(var(--name) * 1.35); }
 .card .tl { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -285,3 +290,15 @@ button.card { font-family: inherit; }
 .thinking { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 60; padding: 8px 18px; border-radius: 999px; background: #222; color: #fff; border: 1px solid #777; animation: thinking 1.2s ease-in-out infinite; }
 @keyframes thinking { 50% { opacity: .55; } }
 .problems { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin-top: .8rem; }
+/* Searching a long list of choices, and the creature type picker. */
+.picker { display: flex; flex-direction: column; gap: .35rem; flex-basis: 100%; }
+.prompt .btns:has(.picker) { flex-basis: 100%; }
+.searchrow { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.searchrow .search { font: inherit; width: 18rem; max-width: 100%; padding: .3rem .5rem; border-radius: 6px; border: 2px solid var(--offer); background: var(--mat); color: var(--ink); }
+.likely { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .3rem; }
+.likely .btn { display: flex; flex-direction: column; align-items: center; min-width: 8.5rem; padding: .35rem .7rem; }
+.likely .typename { font-size: 1.15rem; font-weight: 700; }
+.typecount { font-size: var(--small); }
+.words .typecount { margin-left: .4rem; }
+.btn.first { outline: 3px solid var(--offer); outline-offset: 1px; }
+.btn.first::after { content: " ↵"; }
