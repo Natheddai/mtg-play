@@ -17,34 +17,65 @@ on:
       agents:
         description: one agent per seat, comma-separated
         default: "random-2,random-2,random-2,random-2"
+      rotate:
+        description: rotate the agents by seed (--rotate-agents)
+        type: boolean
+        default: false
+      shards:
+        description: split the games into this many parts (above 1, Linux only, joined into one result)
+        type: number
+        default: 1
 
 permissions:
   contents: read
 
 # Inputs reach the shell only through env and quoted variables, never as ${{ }} inside run (ruling PLAY-2026-12-12-ui-slice2 §1b).
 jobs:
-  run:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
-    defaults:
-      run:
-        shell: bash
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
     env:
       GAMES: ${{ inputs.games }}
       SEED: ${{ inputs.seed }}
       PARALLEL: ${{ inputs.parallel }}
-      AGENTS: ${{ inputs.agents }}
+      SHARDS: ${{ inputs.shards }}
     steps:
-      - name: check inputs (numbers)
+      - id: plan
+        name: check inputs (numbers) and list the parts
         run: |
-          for v in "$GAMES" "$SEED" "$PARALLEL"; do
+          for v in "$GAMES" "$SEED" "$PARALLEL" "$SHARDS"; do
             if ! [[ "$v" =~ ^[0-9]+$ ]]; then echo "not a plain non-negative integer: '$v'"; exit 1; fi
           done
-          echo "games $GAMES, seed $SEED, parallel $PARALLEL"
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          games, seed, shards = (int(os.environ[k]) for k in ("GAMES", "SEED", "SHARDS"))
+          if shards < 1 or shards > 40 or games % shards: raise SystemExit("games must divide into 1 to 40 equal parts")
+          if shards == 1:
+              parts = [{"os": o, "part": "00", "games": games, "seed": seed} for o in ("ubuntu-latest", "windows-latest")]
+          else:
+              n = games // shards
+              parts = [{"os": "ubuntu-latest", "part": f"{i:02}", "games": n, "seed": seed + i * n} for i in range(shards)]
+          print("matrix=" + json.dumps({"include": parts}))
+          PY
+
+  run:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 300
+    defaults:
+      run:
+        shell: bash
+    env:
+      GAMES: ${{ matrix.games }}
+      SEED: ${{ matrix.seed }}
+      PARALLEL: ${{ inputs.parallel }}
+      AGENTS: ${{ inputs.agents }}
+      ROTATE: ${{ inputs.rotate }}
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -61,19 +92,44 @@ jobs:
           echo "agents: $AGENTS"
       - name: run
         run: |
-          dotnet run --project src/MtgPlay.Cli -c Release --no-build -- run --games "$GAMES" --seed "$SEED" --parallel "$PARALLEL" --agents "$AGENTS" --out out/records.jsonl --summary out/summary.json
+          more=(); if [ "$ROTATE" = true ]; then more+=(--rotate-agents); fi
+          dotnet run --project src/MtgPlay.Cli -c Release --no-build -- run --games "$GAMES" --seed "$SEED" --parallel "$PARALLEL" --agents "$AGENTS" ${more[@]+"${more[@]}"} --out out/records.jsonl --summary out/summary.json
           echo "records.jsonl sha256 ($RUNNER_OS): $(sha256sum out/records.jsonl | cut -d' ' -f1)"
           cat out/summary.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: long-${{ runner.os }}
+          name: long-${{ runner.os }}-${{ matrix.part }}
+          path: |
+            out/records.jsonl
+            out/summary.json
+
+  join:
+    needs: run
+    if: ${{ inputs.shards > 1 }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: runs
+      - name: join the parts into one result
+        run: |
+          dotnet run --project src/MtgPlay.Cli -c Release -- join --out out/records.jsonl --summary out/summary.json runs/*/summary.json
+          cat out/summary.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: long-joined
           path: |
             out/records.jsonl
             out/summary.json
 
   cross-os:
     needs: run
+    if: ${{ inputs.shards == 1 }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -81,6 +137,6 @@ jobs:
           path: runs
       - name: records.jsonl byte-identical on Windows and Linux (P3)
         run: |
-          sha256sum runs/long-Linux/records.jsonl runs/long-Windows/records.jsonl
-          cmp runs/long-Linux/records.jsonl runs/long-Windows/records.jsonl
+          sha256sum runs/long-Linux-00/records.jsonl runs/long-Windows-00/records.jsonl
+          cmp runs/long-Linux-00/records.jsonl runs/long-Windows-00/records.jsonl
           echo "identical"

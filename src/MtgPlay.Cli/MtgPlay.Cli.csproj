@@ -2,6 +2,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <RootNamespace>MtgPlay.Cli</RootNamespace>
+      <ServerGarbageCollector>true</ServerGarbageCollector>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../MtgPlay/MtgPlay.csproj" />

@@ -183,6 +183,8 @@ public static class Runner
             });
             _ctxs = new AgentContext[_n];
             for (int s = 0; s < _n; s++)
+                (agents[s] as IDeckAware)?.SetDeck(setup.SeatDecks[s]);
+            for (int s = 0; s < _n; s++)
                 _ctxs[s] = new AgentContext(s, SplitMix64.Derive(gameSeed, s, PurposeAgentDecisions), _engine.Seat(s));
             _turnLimit = o.EngineTurnLimit(_n);
             _stepCap = o.StepCap(_n);
@@ -465,6 +467,8 @@ public static class Record
                 w.WriteString("agent", agents[i].Name);
                 w.WriteString("agentVersion", agents[i].Version);
                 if (agents[i].Profile is string pr) w.WriteString("profile", pr); else w.WriteNull("profile");
+                // bot-hard's fixed number of tries per decision (play 0.21.0); no other seat has the field.
+                if (agents[i] is BotHardAgent) w.WriteNumber("tries", BotHardAgent.Tries);
                 w.WriteNumber("finalLife", st.FinalLife[i]);
                 w.WriteBoolean("eliminated", st.Eliminated[i]);
                 if (st.EliminatedOnTurn[i] is int t) w.WriteNumber("eliminatedOnTurn", t); else w.WriteNull("eliminatedOnTurn");

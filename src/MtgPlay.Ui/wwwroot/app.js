@@ -25,7 +25,7 @@ function toggleLarge() {
   render();
 }
 const freshSeed = () => Math.floor(Math.random() * 1e9);
-const OPPONENT_TITLES = { "bot-v1": ["Normal", "they play to win"], "random-2": ["Easy", "they choose at random"] };
+const OPPONENT_TITLES = { "bot-v1": ["Normal", "they play to win"], "bot-hard": ["Hard", "they try moves ahead"], "random-2": ["Easy", "they choose at random"] };
 
 function fresh(requestId) { return { requestId, picks: [], pairs: [], armed: null, query: "", showAll: false, focused: false, full: false }; }
 

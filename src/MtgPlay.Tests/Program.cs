@@ -119,6 +119,7 @@ public static partial class Program
         RepinTests();
         TreasureTests();
         BotV1Tests();
+        BotHardTests();
         ManaSourcesTests();
         EquipAttachTests();
         ScreenBTests();

@@ -294,6 +294,17 @@ public static partial class Program
             Eq(idle.RootElement.GetProperty("seat").GetInt32(), -1, "nobody is thinking once the answer is back");
             Console.WriteLine($"  {expect}: longest wait for the computer players after a click {worst} ms");
         }
+        // Hard: offered and named; whole games with it are BotHardTests' business (three of them search on every turn).
+        using (var ui = new Ui(UiOpts() with { ReportDir = Path.Combine(Root, "out", "ui-opponents-reports") }))
+        {
+            Assert(UiServer.OpponentChoices[0] == BotV1Agent.AgentName && UiServer.DefaultOpponents == BotV1Agent.AgentName, "Normal is first and preselected");
+            Assert(ui.Post("/api/new", new { deck = "frodo", seed = 5, opponents = BotHardAgent.AgentName }).GetProperty("ok").GetBoolean(), "Hard starts");
+            using var doc = JsonDocument.Parse(ui.State());
+            Eq(doc.RootElement.GetProperty("game").GetProperty("opponents").GetString(), BotHardAgent.AgentName, "the state's opponents");
+            var report = ui.Post("/api/report", new { });
+            string text = File.ReadAllText(Path.Combine(Root, "out", "ui-opponents-reports", report.GetProperty("file").GetString()!));
+            Assert(text.Contains($"(computer players, {BotHardAgent.AgentName} {BotHardAgent.AgentVersion})"), "the bug report names Hard");
+        }
         using var bad = new Ui(UiOpts());
         Assert(!bad.Post("/api/new", new { deck = "frodo", seed = 0, opponents = "human" }).GetProperty("ok").GetBoolean(), "unknown opponents refused");
     }

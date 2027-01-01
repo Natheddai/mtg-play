@@ -167,7 +167,7 @@ class Page {
    * Clicks the element the script `find` returns, where a person could: at a point of it that is on screen and not
    * under something else, scrolling only what a person can scroll. Returns false (and records why) when there is none.
    */
-  async click(find, what, { twice = false, quiet = false, wait = 600000 } = {}) {
+  async click(find, what, { twice = false, quiet = false, wait = 600000, excused = null } = {}) {
     // Measure, point, look again: hovering can move a card (the hand lifts it), and the page redraws itself.
     let at, under = "";
     for (let tries = 0; ; tries++) {
@@ -198,7 +198,7 @@ class Page {
         + " at " + Math.round(r.left) + "," + Math.round(r.top) + " size " + Math.round(r.width) + "x" + Math.round(r.height) };
     })()`);
       if (at.gone) return false;
-      if (at.blocked) { if (!quiet) this.faults("cannot be clicked", what + ": " + at.blocked); return false; }
+      if (at.blocked) { if (!quiet && !(excused && await excused())) this.faults("cannot be clicked", what + ": " + at.blocked); return false; }
       await this.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y });
       await sleep(20);
       under = await this.eval(`(() => { const e = (${find}); const h = document.elementFromPoint(${at.x}, ${at.y});

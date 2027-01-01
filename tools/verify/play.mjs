@@ -118,7 +118,10 @@ async function step(rng, seen, stuck, passQuiet = false) {
   // The end screen is for playOn to read; its "New game" button is not a move (a game can end between two looks).
   if (ENDED.test(seen.over)) return false;
   const pick = list => list[Math.floor(rng() * list.length)];
-  const click = (find, what) => page.click(find, what);
+  // An auto-pass can bring up a pop-up or the end screen after the look (it outlasts the settle): a click that finds
+  // one new on the page is not a fault. A cover that was already there, or is neither of these, still is.
+  const excused = async () => { const l = await page.eval(LOOK); return (!!l.over && !seen.over) || (l.popup && !seen.popup); };
+  const click = (find, what) => page.click(find, what, { excused });
   if (seen.menu.length) {
     const good = seen.menu.filter(b => !b.dim);
     const sneaky = good.find(b => /with sneak/.test(b.text));

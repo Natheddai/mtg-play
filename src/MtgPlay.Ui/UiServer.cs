@@ -55,7 +55,7 @@ public sealed partial class UiServer : IAsyncDisposable
     public const int HumanSeat = 0;
     public const string DefaultOpponents = BotV1Agent.AgentName;
     /// <summary>What the start page offers; the second is its "Easy".</summary>
-    public static readonly string[] OpponentChoices = { BotV1Agent.AgentName, Random2Agent.AgentName };
+    public static readonly string[] OpponentChoices = { BotV1Agent.AgentName, BotHardAgent.AgentName, Random2Agent.AgentName };
     public static readonly string[] DeckOrder = Decks.DefaultSeats;   // dain, frodo, slow_samurai, vrondiss
     public const string DefaultDeck = "frodo";
 
