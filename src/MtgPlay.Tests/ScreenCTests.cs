@@ -12,9 +12,42 @@ public static partial class Program
 {
     private static void ScreenCTests()
     {
+        Test("type picker: each deck's commonest creature type leads the ranking", DeckTypeCounts);
+        Test("land look: a printed land says what it makes", LandMakes);
         Test("screen C: Skip stops for what would hit all your creatures or permanents, not others', nor a plain spell", SkipHitsAll);
         Test("screen C: the page's JSON carries the view's mana (pools, ready mana with 'at least', each permanent's), and nothing else", ManaJson);
         Test("screen C: in real games every seat's mana in the page's JSON is the view's", ManaJsonLive);
+    }
+
+    // The type picker ranks by the decklist: each deck's commonest type leads it.
+    private static void DeckTypeCounts()
+    {
+        foreach (var (deck, top) in new[] { ("dain", "Dwarf"), ("slow_samurai", "Samurai"), ("vrondiss", "Dragon") })
+        {
+            using var ui = new Ui(UiOpts());
+            ui.Post("/api/new", new { deck, seed = 0 });
+            var own = ui.Server.OwnDeck;
+            var counts = HumanSeatView.CreatureTypeCounts(ui.Server.Game!.SeatHandle(0), own);
+            var ranked = counts.OrderByDescending(c => c.Value).ToList();
+            Eq(ranked[0].Key, top, deck + ": the commonest type");
+            Assert(ranked[0].Value > ranked[1].Value && !counts.ContainsKey("every creature type"), deck + ": alone at the top, changelings not counted as every type");
+        }
+    }
+
+    // Off the battlefield a land is coloured by its printed card.
+    private static void LandMakes()
+    {
+        static string Makes(string types, string subtypes, string text) => string.Join("", HumanSeatView.LandMana(new CardFactsView("x", "X", null, 0,
+            types.Split(' ').ToImmutableArray(), subtypes.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToImmutableArray(),
+            ImmutableArray<string>.Empty, null, null, ImmutableArray<string>.Empty, null, text)) ?? new[] { "-" });
+        Eq(Makes("Land", "Forest", ""), "G", "a basic type");
+        Eq(Makes("Land", "Mountain Forest", "X enters tapped."), "RG", "two basic types");
+        Eq(Makes("Land", "", "{T}: Add {W} or {U}."), "WU", "an Add line");
+        Eq(Makes("Land", "", "{R/W}, {T}: Add {R}{R}, {R}{W}, or {W}{W}."), "WR", "only what follows Add");
+        Eq(Makes("Land", "", "{T}: Add {C}.\n{T}: Add one mana of any color."), "WUBRGC", "any color");
+        Eq(Makes("Land", "", "{T}: Add one mana of any color in your commander's color identity."), "identity", "the commander's colors");
+        Eq(Makes("Land", "", "{T}, Sacrifice X: Search your library for a basic land card."), "", "no mana");
+        Eq(Makes("Artifact", "", "{T}: Add {W}."), "-", "not a land");
     }
 
     private static void SkipHitsAll()

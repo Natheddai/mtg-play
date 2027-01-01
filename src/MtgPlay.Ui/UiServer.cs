@@ -63,6 +63,9 @@ public sealed class UiServer : IAsyncDisposable
     private Runner.Session? _game;
     private GameLog? _log;
     private string _deck = DefaultDeck;
+    private IReadOnlyList<string> _ownDeck = Array.Empty<string>();
+    /// <summary>The human seat's own decklist and commander, as the game was set up.</summary>
+    public IReadOnlyList<string> OwnDeck => _ownDeck;
     private int _gameId;
     private string _opponents = DefaultOpponents;
     private string _opponentVersion = "";
@@ -264,6 +267,8 @@ public sealed class UiServer : IAsyncDisposable
             _game.BeforeDecision = seat => _thinking = seat;
             Observe(game, log);
             _deck = deck;
+            var own = setup.SeatDecks[HumanSeat];
+            _ownDeck = own.Library.Append(own.CommanderId).ToList();
             _gameId++;
             _lastRejection = null;
             _result = null;
@@ -517,6 +522,7 @@ public sealed class UiServer : IAsyncDisposable
                 w.WriteEndObject();
                 w.WriteStartObject("view");
                 HumanSeatView.Write(w, _game.SeatHandle(HumanSeat));
+                HumanSeatView.WriteTypeChoice(w, _game.SeatHandle(HumanSeat), _ownDeck);
                 w.WriteEndObject();
                 _log!.Write(w);
                 if (_o.DebugExtra != null)

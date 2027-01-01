@@ -4,8 +4,8 @@
 Replaced each slice. Full text of older items: `docs/archive/handoff-archive.md`, block "2026-12-27 trim".
 
 ## State <!-- budget 1100 -->
-- **Version:** play 0.15.0 (screen C: land piles, mana shown, "In effect now"; no friends zip until all planned work is
-  in).
+- **Version:** play 0.16.0 (type picker with search, land colours by mana made, colour words on cost-less cards, price
+  notes; no friends zip until all planned work is in).
 - **Pins:** engine 0.3.89 (`engine/0.3.89/PLAYER_API.md`); decks compiler `af253b9`, 303 of 305 lines (two banding
   lands are basics).
 - **Agents:** random-1 and random-2 1.9.0; bot-v1 1.11.0, `default@1.11.0` (`docs/BOT_V1.md` §23), is what the page
@@ -19,6 +19,7 @@ Replaced each slice. Full text of older items: `docs/archive/handoff-archive.md`
 ## Open items <!-- budget 2900 -->
 - Fix what the user finds in the test build (bug-report files) first.
 - Screen: check a change with `tools/verify/screen.mjs`.
+- Engine ask: price on each castable card with each adjustment's source; hover shows printed cost only.
 - Engine ask: Outpost Siege's Khans or Dragons choice is not in the view (`Chosen`).
 - **O-14** A saved game without a bug report can't be replayed (record holds no decisions). A bug report from before
   0.13.0 can only be replayed by hand.

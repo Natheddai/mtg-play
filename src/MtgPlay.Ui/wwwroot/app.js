@@ -27,7 +27,7 @@ function toggleLarge() {
 const freshSeed = () => Math.floor(Math.random() * 1e9);
 const OPPONENT_TITLES = { "bot-v1": ["Normal", "they play to win"], "random-2": ["Easy", "they choose at random"] };
 
-function fresh(requestId) { return { requestId, picks: [], pairs: [], armed: null }; }
+function fresh(requestId) { return { requestId, picks: [], pairs: [], armed: null, query: "", showAll: false, focused: false }; }
 
 const DECK_TITLES = { dain: "Dain", frodo: "Frodo", slow_samurai: "Slow Samurai", vrondiss: "Vrondiss" };
 const STEP_NAMES = { Untap: "untap step", Upkeep: "upkeep", Draw: "draw step", Main1: "first main phase",
@@ -151,6 +151,7 @@ async function reportBug() {
 
 // "Known problems" (the one list of faults a player should know of; review it with every new build: the verify skill).
 const KNOWN_FAULTS = [
+  "A card in your hand shows its printed cost. The price after discounts or extra costs shows when you pay, or when the cast is refused.",
   "Crucible of the Spirit Dragon: a Dragon that only the mana from its storage counters can pay for is not offered until that mana is made. Use the land first, then cast.",
   "The game log does not say when another player’s search found nothing.",
   "The screen is made for 1920x1080. On a smaller screen, or with Windows display scaling such as 150%, some of your cards can be cut off.",
@@ -239,7 +240,32 @@ function countWords(names, sep) {
 const attackTargets = o => o.players.length + (o.planeswalkers || []).length;
 const attackTarget = (o, k) => k < o.players.length ? seatName(o.players[k]) : objName(o.planeswalkers[k - o.players.length].oid);
 const objName = oid => { const o = findObj(oid); return o ? nameOf(o.def) : "a card"; };
-function colorClass(def, colors) {
+// The mana a land makes: on the battlefield what the engine says (p.mana), elsewhere what its printed card says. Null: not
+// a land. A land is coloured by this, not by its own colour.
+let myColors = [];   // the colours of this seat's commander, kept from wherever it was last seen
+function noteCommander() {
+  const v = view();
+  if (!v || !v.you) return;
+  const mine = v.seats.find(s => s.seat === v.you.seat);
+  const cards = [...((mine && mine.commandZone) || []), ...(v.battlefield || []).filter(p => p.isCommander && p.owner === v.you.seat)];
+  const found = cards.flatMap(c => (facts(c.def) || {}).colors || []).map(c => COLOR_LETTER[c] || c);
+  if (found.length) myColors = [...new Set(found)];
+}
+function landMana(def, p) {
+  const f = def && facts(def);
+  if (p) return p.types.includes("Land") ? (p.mana ? p.mana.colors : []) : null;
+  if (!f || !f.makes) return null;
+  if (!f.makes.includes("identity")) return f.makes;
+  noteCommander();
+  const own = myColors.length ? myColors : ["W", "U", "B", "R", "G"];
+  return [...new Set([...f.makes.filter(m => m !== "identity"), ...own])];
+}
+function colorClass(def, colors, p) {
+  const makes = landMana(def, p);
+  if (makes) {
+    const m = makes.filter(c => c !== "C");
+    return m.length === 0 ? "cL" : m.length === 1 ? "c" + m[0] : m.length === 2 ? "c2 c" + m[0] + "1 c" + m[1] + "2" : "cM";
+  }
   const f = facts(def);
   const cs = colors || (f ? f.colors : []);
   if (!cs || cs.length === 0) {   // no colour: artifacts grey, lands tan
@@ -548,6 +574,7 @@ function render() {
       logPanel(),
       el("div", { class: "panel pointedpanel" }, el("h3", {}, "Card you point at"), el("div", { id: "detail" }))),
   ];
+  const typing = document.activeElement && document.activeElement.classList.contains("search") ? document.activeElement.selectionStart : null;
   app.replaceChildren(el("div", { class: "table" }, kids));
   app.querySelector("#prompt").dataset.scroll = "prompt" + (p ? p.requestId : "");
   drawPointed();
@@ -555,6 +582,14 @@ function render() {
   for (const e of app.querySelectorAll("[data-scroll]")) e.scrollTop = scrolled.get(e.dataset.scroll) || 0;
   const lg = app.querySelector(".log");
   if (lg) lg.scrollTop = lg.scrollHeight;   // newest at the bottom, in view
+  // The search box is ready to type in when a question first shows, and keeps the caret through a redraw.
+  const search = app.querySelector("#prompt .search");
+  if (search && !S.game.end && (typing !== null || !sel.focused)) {
+    search.focus();
+    const at = typing === null ? search.value.length : typing;
+    search.setSelectionRange(at, at);
+    sel.focused = true;
+  }
   if (S.game.end) app.append(endOverlay());
 }
 
@@ -1002,6 +1037,12 @@ function manaSymbol(code) {
   // A number, X, or a symbol with two halves: written out.
   return el("span", { class: "mana N", title: "{" + code + "}" }, code.length > 3 ? code.slice(0, 3) : code);
 }
+// What a spell costs now, with the printed cost beside it when they differ. The engine states the price only while you
+// pay and when it refuses a cast, and never says which permanent changed it.
+function priced(def, price) {
+  const f = def && facts(def);
+  return f && f.cost && f.cost !== price ? price + " (printed " + f.cost + ")" : price;
+}
 function manaCost(cost) {
   const codes = (cost.match(/\{[^}]+\}/g) || []).map(c => c.slice(1, -1));
   return el("span", { class: "cost", role: "img", "aria-label": "cost " + cost }, codes.map(manaSymbol));
@@ -1058,21 +1099,29 @@ function cardBody(def, p, full) {
     rules ? el("span", { class: "kw" }, rules) : null,
   ];
   const colors = (p ? p.colors : f.colors) || [];
-  const marks = f.cost ? manaCost(f.cost) : colors.length ? el("span", { class: "cost", role: "img", "aria-label": colors.join(" and ") }, colors.map(c => manaSymbol(COLOR_LETTER[c] || c[0]))) : null;
+  // Only a mana cost goes in the cost corner. A card or token with colours and no cost says them in words under its type
+  // (words, not symbols or a tint alone: symbols there read as a cost, and a tint can't be told apart by everyone).
+  const marks = f.cost ? manaCost(f.cost) : null;
+  const colorWords = !f.cost && colors.length ? el("span", { class: "colorwords" }, colors.map(c => cap(COLOR_WORDS[COLOR_LETTER[c] || c] || c)).join(" ")) : null;
+  // A land shows what it makes, large, in the art: square tiles, so it can't be read as a casting cost in the corner.
+  const makes = landMana(def, p);
+  const landSymbols = makes && makes.length ? el("span", { class: "landmana" + (makes.length > 2 ? " many" : ""), role: "img", "aria-label": "makes " + makes.map(c => MANA_NAMES[c]).join(", "), title: "Makes " + makes.map(c => MANA_NAMES[c]).join(", ") },
+    makes.map(c => drawn(c, "mana " + c))) : null;
   return [
     el("span", { class: "namebar" }, p && p.tapped && (p.attachedTo || p.types.includes("Land")) ? el("span", { class: "tapmark", title: "tapped" }, "⟳ ") : null,
       el("span", { class: "nm" }, nameOf(def))),
-    el("span", { class: "art", title: typeLine }, marks, SYMBOLS[symbol] ? drawn(symbol, "typesym") : null, el("span", { class: "tl" }, full ? typeLine : kind)),
+    el("span", { class: "art", title: typeLine }, marks, landSymbols || (SYMBOLS[symbol] ? drawn(symbol, "typesym") : null), el("span", { class: "tl" }, full ? typeLine : kind), colorWords),
     el("span", { class: "rules" }, tags.length ? el("span", { class: "tags" }, tags) : null, text),
     hasPt ? el("span", { class: "pt" + (p && p.damage ? " hurt" : ""), title: power + "/" + tough + (p && p.damage ? ", " + p.damage + " damage" : "") },
       shortText(power) + "/" + shortText(tough) + (p && p.damage ? " (" + shortText(p.damage) + " dmg)" : "")) : null,
   ];
 }
 
-function cardClasses(oid, def, colors) {
+function cardClasses(oid, def, colors, p) {
+  const perm = p;
   const list = OFF.byOid.get(oid);
-  const p = prompt_();
-  let c = "card " + colorClass(def, colors);
+  p = prompt_();
+  let c = "card " + colorClass(def, colors, perm);
   if (list) {
     const pickedHere = p && (picking(p) || p.mode === "sources" ? list.some(x => sel.picks.includes(x.i))
       : (p.mode === "attack" || p.mode === "block") ? list.some(x => x.i !== undefined && sel.pairs.some(q => q[0] === x.i)) : false);
@@ -1092,7 +1141,7 @@ const cardEvents = (def, p, key) => ({ mouseenter: () => pointAt(def, p, key), f
 function permCard(p, extra) {
   const clickable = OFF.byOid.has(p.oid);
   return el(clickable ? "button" : "div", {
-    class: cardClasses(p.oid, p.def, p.colors) + (p.tapped ? " tapped" : "") + (p.attacking !== null ? " attacker" : "") + (p.blocking.length ? " blocker" : "") + (extra || ""),
+    class: cardClasses(p.oid, p.def, p.colors, p) + (p.tapped ? " tapped" : "") + (p.attacking !== null ? " attacker" : "") + (p.blocking.length ? " blocker" : "") + (extra || ""),
     tabindex: clickable ? null : "0",
     "aria-label": nameOf(p.def) + (p.tapped ? ", tapped" : ""), "data-oid": p.oid, title: blockedReasons(p.oid).join("\n") || null,
     on: { click: e => { e.stopPropagation(); if (e.currentTarget.classList.contains("pile")) onPileClick(p.oid, e); else onCardClick(p.oid, e); },
@@ -1190,7 +1239,7 @@ function drawPointed() {
   const def = on ? on.def : pointed && pointed.def;
   if (!def || !facts(def)) { box.replaceChildren(el("p", { class: "lognote" }, "Point at a card to read it.")); return; }
   const p = on || null;
-  box.replaceChildren(el("div", { class: "card big " + colorClass(def, p ? p.colors : null) }, cardBody(def, p, true)),
+  box.replaceChildren(el("div", { class: "card big " + colorClass(def, p ? p.colors : null, p) }, cardBody(def, p, true)),
     ...blockedReasons(pointed.key).map(t => el("p", { class: "lognote" }, t)));
 }
 
@@ -1341,10 +1390,10 @@ function promptBar(p) {
       break;
     }
     case "ManaPaymentRequest":
-      ask = "Pay " + p.cost + " for " + nameOf(p.def); btns = p.options.map(o => btn(o.label, () => answer([o.i]), o.i === 0 ? "primary" : "")); break;
+      ask = "Pay " + priced(p.def, p.cost) + " for " + nameOf(p.def); btns = p.options.map(o => btn(o.label, () => answer([o.i]), o.i === 0 ? "primary" : "")); break;
     case "ManaSourcesRequest": {
       const what = p.def ? nameOf(p.def) : p.source ? objName(p.source.oid) : "it";
-      ask = "Pay " + p.cost + " for " + what + ": your pool has " + p.poolText + ". Tap mana:";
+      ask = "Pay " + (p.source ? p.cost : priced(p.def, p.cost)) + " for " + what + ": your pool has " + p.poolText + ". Tap mana:";
       hint = sel.picks.length
         ? "Using: " + countWords(sel.picks.map(i => sourceText(p, p.options[i]))) + ". Your pool will have " + poolAfter(p) + ". Press “Pay”, or click a source again to take it back."
         : "Click the glowing lands or other sources to use, then “Pay”. Or press “Tap for me” to have the lands picked for you.";
@@ -1369,11 +1418,12 @@ function promptBar(p) {
       ask = "Pay " + p.cost + " for " + objName(p.source.oid); btns = p.options.map(o => btn(o.label, () => answer([o.i]))); break;
     case "ManaChoiceRequest":
       ask = p.combinations ? "Choose the mana " + objName(p.source.oid) + " makes" : "Choose the colour of mana " + objName(p.source.oid) + " makes";
-      btns = p.options.map(o => btn(o.label, () => answer([o.i]))); break;
+      btns = searchable(p.options.map(o => btn(o.label, () => answer([o.i])))); break;
     case "EntryChoiceRequest":
       // §1 (PlayerApi 1.2.0, 614.12a): headed by the entering card; a reveal or copy option names its card and shows its text.
+      if (p.entryKind === "creatureType") { ({ ask, hint, btns } = typePicker(p, p.def)); break; }
       ask = "As " + nameOf(p.def) + " enters"; hint = plain(p.description);
-      btns = p.options.map(o => cardBtn(o.def, o.label === "None" ? NOTHING[p.entryKind] || "None" : cap(optionText(p, o)), () => answer([o.i]))); break;
+      btns = searchable(p.options.map(o => cardBtn(o.def, o.label === "None" ? NOTHING[p.entryKind] || "None" : cap(optionText(p, o)), () => answer([o.i])))); break;
     case "LibraryLookRequest": {
       ask = plain(p.sentence) || "Look at the top of your library";
       // picks: cards taken into hand; pairs: cards sent to the graveyard.
@@ -1422,7 +1472,7 @@ function promptBar(p) {
     case "GiftRequest":
       ask = "Promise a gift? (the player you promise it to draws a card)"; btns = p.options.map(o => btn(o.player !== undefined ? "Give it to " + seatName(o.player) : o.label, () => answer([o.i]))); break;
     case "ChooseXRequest":
-      ask = p.pays ? "Pay how much for " + objName(p.pays.oid) + "?" : plain(p.sentence) || "Choose X"; btns = p.options.map(o => btn(p.pays ? o.label.replace("X = ", "Pay ") : o.label, () => answer([o.i]))); break;
+      ask = p.pays ? "Pay how much for " + objName(p.pays.oid) + "?" : plain(p.sentence) || "Choose X"; btns = searchable(p.options.map(o => btn(p.pays ? o.label.replace("X = ", "Pay ") : o.label, () => answer([o.i])))); break;
     case "ChooseManaMixRequest": {
       // 106.1: one click for each mana; the answer is sent when the amount is reached.
       ask = "Choose " + p.amount + " mana in any combination of colours";
@@ -1438,17 +1488,13 @@ function promptBar(p) {
     }
     case "FreeCastRequest":
       ask = p.options.every(o => o.land || !o.def) && p.options.some(o => o.land) ? "Play this land?" : "Cast one of these without paying its mana cost?";
-      btns = p.options.map(o => cardBtn(o.def, !o.def ? o.label : (o.land ? "Play " : "") + nameOf(o.def), () => answer([o.i]))); break;
+      btns = searchable(p.options.map(o => cardBtn(o.def, !o.def ? o.label : (o.land ? "Play " : "") + nameOf(o.def), () => answer([o.i])))); break;
     case "ChooseWordRequest": {
-      ask = plain(p.sentence) || (p.wordKind === "color" ? "Choose a colour" : "Choose a creature type");
-      if (p.wordKind === "color") { btns = p.options.map(o => btn(cap(o.label), () => answer([o.i]))); break; }
-      // Several hundred creature types: those of your own creatures first, then all, in a list that scrolls.
-      const mine = new Set([...v.you.hand.flatMap(c => (facts(c.def) || {}).subtypes || []),
-        ...v.battlefield.filter(q => q.controller === v.you.seat).flatMap(q => q.subtypes)]);
-      const one = o => btn(o.label, () => answer([o.i]), mine.has(o.label) ? "primary" : "");
-      hint = "Types your own cards have come first.";
-      btns = [el("div", { class: "words" }, p.options.filter(o => mine.has(o.label)).map(one), p.options.filter(o => !mine.has(o.label)).map(one))];
-      break;
+      if (p.wordKind !== "color") {
+        ({ ask, hint, btns } = typePicker(p, v.typeChoice && v.typeChoice.def)); break;
+      }
+      ask = plain(p.sentence) || "Choose a colour";
+      btns = p.options.map(o => btn(cap(o.label), () => answer([o.i]))); break;
     }
     case "AlternativeCostRequest":
       ask = "Which cost do you pay?";
@@ -1512,7 +1558,12 @@ function promptBar(p) {
     }
     case "DeclareBlockersRequest": {
       ask = "Declare blockers";
-      const atk = countWords(p.attackers.map(a => a.label + " (attacking " + seatName(a.attacking) + ")"), "; ");
+      // The engine's "attacking" on this request is the attacker's controller: who is attacked is on the creature.
+      const atk = countWords(p.attackers.map(a => {
+        const q = v.battlefield.find(b => b.oid === a.oid);
+        const at = !q || q.attacking === null || (q.attacking === v.you.seat && !q.attackingPlaneswalker) ? "you" : attackedName(q);
+        return a.label + " (attacking " + at + ")";
+      }), "; ");
       hint = (sel.armed !== null ? "Now click the attacker " + objName(p.options[sel.armed].oid) + " blocks." : "Click a glowing creature of yours, then the attacker it blocks.") + " Attackers: " + atk + ".";
       const list = sel.pairs.map(([i, k]) => objName(p.options[i].oid) + " blocks " + objName(p.options[i].attackers[k].oid));
       if (list.length) hint += " Blocking: " + countWords(list, "; ") + ".";
@@ -1542,7 +1593,8 @@ function promptBar(p) {
   if (p.cancelable) btns = btns.concat([btn("Back", back)]);   // 0.1.12: every prompt the engine marks cancelable
   parts.push(el("span", { class: "ask" }, ask), el("span", { class: "btns" }, btns));
   if (hint) parts.push(el("span", { class: "hint" }, hint));
-  const err = refusalText(S.game.lastRejection);
+  const refused = refusalText(S.game.lastRejection);
+  const err = refused && refused + priceNote(S.game.lastRejection);
   if (err) parts.push(el("span", { class: "err", role: "alert" }, err));
   if (note) parts.push(el("span", { class: "err", role: "status" }, note));
   return el("section", { class: "prompt", "data-request": p.requestId }, parts);
@@ -1581,6 +1633,16 @@ function searchBtn(p) {
 function refusalText(r) {
   if (!r) return null;
   return r.startsWith("Can't ") ? r : "That didn’t work: " + r + " Try again.";
+}
+// A cast refused over its price also says the printed cost, when that differs. The engine doesn't say which permanent
+// changed it.
+function priceNote(r) {
+  const m = /^Can't cast (.+?): it costs ((?:\{[^}]+\})+)/.exec(r || "");
+  if (!m) return "";
+  const you = view().you;
+  const mine = view().seats.find(s => s.seat === you.seat);
+  const f = [...you.hand, ...mine.commandZone, ...view().exile].map(c => facts(c.def)).find(x => x && x.name === m[1]);
+  return f && f.cost && f.cost !== m[2] ? " Printed cost: " + f.cost + ". Price now: " + m[2] + "." : "";
 }
 // 0.1.12 (PlayerApi 1.4.0): a source used by sacrificing it reads "Sacrifice Treasure: add {W}".
 function sourceText(p, o) {
@@ -1625,10 +1687,88 @@ function scryPiles(p) {
   return el("div", { class: "scrypiles" }, pile(top, false), pile(bottom, true));
 }
 
+// ------------------------------------------------------------------ searching a long list of choices
+// A list longer than SHORT_LIST gets a search box: typing narrows it, Enter presses the best match (an empty box
+// presses nothing). With "top", only those buttons show until something is typed or "Show all" is pressed.
+const SHORT_LIST = 12, MATCHES = 12;
+function matchRank(label, q) {
+  if (label === q) return 0;
+  if (label.startsWith(q)) return 1;
+  if (label.split(/[^a-z0-9]+/).some(w => w.startsWith(q))) return 2;
+  return label.includes(q) ? 3 : -1;
+}
+function searchable(all, { top = null, showAll = "" } = {}) {
+  if (!top && all.length <= SHORT_LIST) return all;
+  const list = el("div", { class: "found" });
+  const box = el("input", { type: "search", class: "search", placeholder: "Type to search, Enter picks", "aria-label": "search the choices", autocomplete: "off", spellcheck: "false", value: sel.query });
+  let best = null;
+  const draw = () => {
+    const q = sel.query.trim().toLowerCase();
+    best = null;
+    for (const b of all) b.classList.remove("first");
+    if (q) {
+      const found = all.map((b, i) => ({ b, i, rank: matchRank((b.dataset.name || b.textContent).toLowerCase(), q), n: Number(b.dataset.count || 0) }))
+        .filter(m => m.rank >= 0).sort((x, y) => x.rank - y.rank || y.n - x.n || x.i - y.i).slice(0, top ? MATCHES : all.length).map(m => m.b);
+      best = found.find(b => !b.disabled) || null;
+      if (best) best.classList.add("first");
+      list.replaceChildren(found.length ? el("div", { class: "words" }, found) : el("span", { class: "lognote" }, "Nothing matches."));
+    } else list.replaceChildren(...[top && top.length ? el("div", { class: "likely" }, top) : null,
+      !top || sel.showAll ? el("div", { class: "words" }, all) : null].filter(Boolean));
+  };
+  box.addEventListener("input", () => { sel.query = box.value; draw(); });
+  box.addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); if (best && !e.repeat) best.click(); }
+    if (e.key === "Escape" && box.value) { e.stopPropagation(); box.value = sel.query = ""; draw(); }
+  });
+  draw();
+  const more = top ? el("button", { class: "btn quiet", "aria-pressed": sel.showAll ? "true" : "false",
+    on: { click: () => { sel.showAll = !sel.showAll; sel.query = ""; render(); } } }, sel.showAll ? "Hide the full list" : showAll) : null;
+  return [el("div", { class: "picker" }, el("div", { class: "searchrow" }, box, more), list)];
+}
+
+// ------------------------------------------------------------------ choosing a creature type
+// The types you are likeliest to want come first, counted from your own decklist and your creatures on the battlefield;
+// from the opponents' creatures instead when the card's own words are about them. The engine states no such fact, so
+// this reads the card's text; it only orders buttons, and every type stays offered.
+const LIKELY = 6;
+const chosenTypeLines = text => text.split("\n").slice(1).filter(l => /chosen (creature )?type|that (creature )?type/i.test(l) && !/^As /.test(l));
+function hitsOpponents(lines) {
+  return lines.some(l => l.split(/\. /).some(s => /chosen (creature )?type|that (creature )?type/i.test(s) && !/n['’]t |\bnot\b|\bother than\b/i.test(s)
+    && (/opponent/i.test(s) || /\b(all|each)\b[^.]*creature/i.test(s) && !/you (control|cast|own)|\byour\b/i.test(s))));
+}
+function typePicker(p, def) {
+  const v = view(), me = v.you.seat;
+  const text = (def && (facts(def) || {}).text) || "";
+  const lines = chosenTypeLines(text);
+  const theirs = hitsOpponents(lines);
+  const deck = (v.typeChoice && v.typeChoice.deck) || {};
+  const board = new Map();
+  for (const q of v.battlefield) if ((theirs ? q.controller !== me : q.controller === me) && q.types.includes("Creature"))
+    for (const t of q.subtypes) board.set(t, (board.get(t) || 0) + 1);
+  const inDeck = t => theirs ? 0 : deck[t] || 0, onBoard = t => board.get(t) || 0, score = t => inDeck(t) + onBoard(t);
+  const about = t => theirs ? onBoard(t) + " on opponents’ boards"
+    : [inDeck(t) ? inDeck(t) + " in your deck" : "", onBoard(t) ? onBoard(t) + " on your board" : ""].filter(Boolean).join(", ");
+  const typeBtn = (o, cls) => {
+    const b = el("button", { class: "btn " + cls, "data-name": o.label, "data-count": score(o.label), on: { click: () => answer([o.i]) } },
+      el("span", { class: "typename" }, o.label), score(o.label) ? el("span", { class: "typecount" }, about(o.label)) : null);
+    return b;
+  };
+  const ranked = p.options.filter(o => score(o.label)).sort((a, b) => score(b.label) - score(a.label) || a.label.localeCompare(b.label));
+  const likely = ranked.slice(0, LIKELY);
+  // Your deck's commonest type is always among them, however many tokens are on the board.
+  const main = ranked.slice().sort((a, b) => inDeck(b.label) - inDeck(a.label))[0];
+  if (main && !likely.includes(main)) likely[likely.length - 1] = main;
+  const source = def ? nameOf(def) : "";
+  const does = lines.length ? lines : text.split("\n").slice(1);
+  return { ask: (source ? source + ": " : "") + "choose a creature type",
+    hint: does.join(" ") || plain(p.sentence || p.description || ""),
+    btns: searchable(p.options.map(o => typeBtn(o, "")), { top: likely.map(o => typeBtn(o, "big")), showAll: "Show all types" }) };
+}
+
 // Every option also as a button, for options with no place on the board (and for keyboard use).
 function listButtons(p) {
-  return p.options.filter(o => !(o.target && o.target.type === "Player") && !(o.target && o.target.oid !== undefined && onScreen(o.target.oid)) && !(o.oid !== undefined && onScreen(o.oid)) && !(o.target && o.target.type === "StackItem"))
-    .map(o => cardBtn(o.def, optionText(p, o), () => toggle(o.i), sel.picks.includes(o.i) ? "picked" : ""));
+  return searchable(p.options.filter(o => !(o.target && o.target.type === "Player") && !(o.target && o.target.oid !== undefined && onScreen(o.target.oid)) && !(o.oid !== undefined && onScreen(o.oid)) && !(o.target && o.target.type === "StackItem"))
+    .map(o => cardBtn(o.def, optionText(p, o), () => { sel.query = ""; toggle(o.i); }, sel.picks.includes(o.i) ? "picked" : "")));
 }
 // A button for an option; one that names a card (§10: a searched card, §1: a revealed card) shows its text on hover or focus.
 function cardBtn(def, label, f, cls) {
