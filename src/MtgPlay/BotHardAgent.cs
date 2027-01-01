@@ -41,7 +41,7 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
     /// <summary>The choices that get more than their first worlds, bot v1's among them.</summary>
     private const int Finalists = 3;
     /// <summary>How much better, on average, a choice must score to replace bot v1's.</summary>
-    private const int Margin = 40;
+    private const int Margin = 10;
 
     public string Name => AgentName;
     public string Version => AgentVersion;
