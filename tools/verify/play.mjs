@@ -88,6 +88,7 @@ const LOOK = `(() => {
     sneak: typeof prompt_ === "function" && !!(prompt_() && (prompt_().options || []).some(o => o && o.sneak)),
     picked: list(".card.picked"),
     seats: list(".seat.offer"),
+    pile: list(".pilechooser button"),
     stack: list("button.stackitem.offer"),
     text: document.body.innerText,
     ninja: typeof S !== "undefined" && !!(S && S.view && S.view.you && (S.view.you.hand || []).some(c => c.def === "leonardo_sewer_samurai")),
@@ -134,6 +135,7 @@ async function step(rng, seen, stuck, passQuiet = false) {
     return click(nth(".prompt .btns button", pass.i), "button " + pass.text);
   }
   if (seen.popup) return click(button(".over button", "Close"), "Close (card text)");
+  if (seen.pile.length) { met("(clicked) a pile of tokens"); const one = pick(seen.pile); return click(nth(".pilechooser button", one.i), "pile chooser " + one.text); }
   if (seen.over) {   // the "take no card?" question
     return click(button(".over button", rng() < 0.7 ? "Yes" : "Back") + ' || document.querySelector(".over button")', "question box");
   }

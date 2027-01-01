@@ -11,6 +11,7 @@ namespace MtgPlay;
 /// 0.9.0 (step 2a): everything but combat. 1.0.0 (ruling PLAY-2026-12-17-bot-v1-step2b): attacks and blocks by §5
 /// through the engine's combat preview (PlayerApi 1.5.0), asked of its own seat. 1.1.0 (ruling
 /// PLAY-2026-12-17-bot-v1-vrondiss): keep-home only when it saves bot v1 (R1); a one-shot attacker is spent either way (R2).
+/// 1.10.0 (ruling PLAY-2026-12-31-screen-b-crowds): a refused attack gets the engine's suggested one (R-13).
 /// 1.9.0 (ruling PLAY-2026-12-31-fixes-engine-and-replay): names a creature type its own deck has; "you may" rows match
 /// by card; a commander with double strike counts both hits (it counted one).
 /// 1.8.0 (ruling PLAY-2026-12-31-fixes-before-friends): commander damage in blocks, removal and attacks (§20).
@@ -20,7 +21,7 @@ namespace MtgPlay;
 public sealed class BotV1Agent : IAgent, ICoverageReporter
 {
     public const string AgentName = "bot-v1";
-    public const string AgentVersion = "1.9.0";
+    public const string AgentVersion = "1.10.0";
     public string Name => AgentName;
     public string Version => AgentVersion;
     public string? Profile => _core.Profile.Id;
@@ -792,10 +793,13 @@ public sealed partial class BotV1Core
     /// <summary>
     /// A refused target (engine 0.3.40 refuses a target whose total the seat can't pay): the other options in request
     /// order, those without a ward cost first; once every option is refused, a cancelable request gets a CancelResponse
-    /// (PlayerApi 1.4.0), any other none (P5). No other follow-up: a refused block or any other answer is a P5 bug.
+    /// (PlayerApi 1.4.0), any other none (P5). A refused attack where the request has an attack group gets the engine's
+    /// Suggested (R-13, 0.3.88). No other follow-up: a refused block or any other answer is a P5 bug.
     /// </summary>
     public DecisionResponse? FollowUp(DecisionRequest r, DecisionResponse rejected, int attempt)
     {
+        if (r is DeclareAttackersRequest { MustAttackTogether: not null, Suggested: { } legal } da && rejected is DeclareAttackersResponse && attempt == 1)
+            return new DeclareAttackersResponse(da.RequestId, da.PlayerIndex, legal);
         var options = r switch { TargetSelectionRequest t => t.Options, AbilityTargetsRequest a => a.Options, _ => default };
         if (options.IsDefaultOrEmpty) return null;
         Target? refused = rejected switch

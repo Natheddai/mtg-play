@@ -15,10 +15,10 @@ namespace MtgPlay.Tests;
 /// </summary>
 public static partial class Program
 {
-    /// <summary>SHA-256 of profiles/default.json as committed for default@1.9.0 (1.9.0: optional rows match by the source card only, the engine reworded trigger descriptions; 1.8.0: the version only, for the commander damage rule; 1.7.0: summon_yojimbo trigger "removal"; 1.6.0: strionic_resonator copyTrigger, wyll_s_reversal never; 1.5.0: rows for the 0.8.0 decks; 1.4.1: Cori Mountain Monastery's ability "never", Winds of Abandon "removal"; 1.4.0: rows for Haven of the Spirit Dragon, Ossification, Return to Nature and Tyvar's Stand; 1.3.0: three protect, two removal rows) (test 22; 1.0.1 added the two Metzali rows,
+    /// <summary>SHA-256 of profiles/default.json as committed for default@1.10.0 (1.10.0: the version only, for the R-13 attack follow-up; 1.9.0: optional rows match by the source card only, the engine reworded trigger descriptions; 1.8.0: the version only, for the commander damage rule; 1.7.0: summon_yojimbo trigger "removal"; 1.6.0: strionic_resonator copyTrigger, wyll_s_reversal never; 1.5.0: rows for the 0.8.0 decks; 1.4.1: Cori Mountain Monastery's ability "never", Winds of Abandon "removal"; 1.4.0: rows for Haven of the Spirit Dragon, Ossification, Return to Nature and Tyvar's Stand; 1.3.0: three protect, two removal rows) (test 22; 1.0.1 added the two Metzali rows,
     /// decks cfe9a2f; 1.1.0 changed only the version, for bot v1.1's rules R1 and R2; 1.2.0 added rows for Cloudshift and
     /// Rile).</summary>
-    public const string DefaultProfileSha256 = "cabec92e4aebcf72d0903bca76a57dbf9188a52c140136d0265357809d4ca568";
+    public const string DefaultProfileSha256 = "ec83df905af5209f2fb842009a6d2a3213bf476756cf2a8fe5741250a686a869";
     private const int BotGamesPerSeat = 6;
 
     private static void BotV1Tests()
@@ -1092,7 +1092,7 @@ public static partial class Program
     {
         var path = Path.Combine(Root, BotProfile.DefaultPath);
         var p = BotProfile.Load(path);
-        Assert(p.Id == "default@1.9.0", p.Id);
+        Assert(p.Id == "default@1.10.0", p.Id);
         Assert(p.Sha256 == DefaultProfileSha256, $"profiles/default.json sha256 {p.Sha256}, pinned {DefaultProfileSha256}");
         var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
         foreach (var key in p.Roles.Keys)

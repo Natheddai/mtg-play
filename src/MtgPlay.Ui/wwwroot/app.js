@@ -67,17 +67,35 @@ async function load(onlyIfChanged) {
 }
 // Auto-pass: when the engine offers only Pass, mana abilities, or things it marks unpayable (the server's nothingToDo);
 // with "Only stop when something is happening" also when the server calls the moment quiet. It only ever passes.
+// Skip until my turn: the turn it was pressed in, or null. It only ever passes, and ends at the first question that
+// is not a plain priority pass, at what the server marks (skipStop), and when your next turn starts.
+let skipFrom = null, skipWhy = null;
+const skipStops = p => !p || p.kind !== "PriorityActionRequest" ? "you have a choice to make" : p.skipStop || null;
+function startSkip() { skipFrom = view().turn; skipWhy = null; render(); maybeAutoPass(); }
+function stopSkip(why) { skipFrom = null; skipWhy = why || null; render(); }
 function passesForYou(p) {
   return !!p && p.kind === "PriorityActionRequest" && ((autoPass && p.nothingToDo) || (onlyHappening && p.quiet && !note));
 }
 function maybeAutoPass() {
   const p = prompt_();
-  if (!passesForYou(p) || (S.game && (S.game.end || S.game.lastRejection))) return;
+  if (skipWhy && (!S.game || S.game.end)) skipWhy = null;
+  if (skipFrom !== null && (!S.game || S.game.end)) stopSkip();
+  if (skipFrom !== null && p) {
+    const v = view();
+    // A turn before the one it was pressed in is a new game.
+    if (v.turn < skipFrom || (v.activePlayer === v.you.seat && v.turn > skipFrom)) stopSkip();
+    else {
+      const why = S.game.lastRejection || note ? "something went wrong" : skipStops(p);
+      if (why) stopSkip("Stopped skipping: " + why + ".");
+    }
+  }
+  const passes = q => skipFrom !== null ? !skipStops(q) : passesForYou(q);
+  if (!passes(p) || (S.game && (S.game.end || S.game.lastRejection))) return;
   const pass = p.options.find(o => o.action === "Pass");
   if (!pass) return;
   setTimeout(() => {
     const q = prompt_();
-    if (passesForYou(q) && !busy && q.requestId === p.requestId) answer([pass.i]);
+    if (passes(q) && !busy && q.requestId === p.requestId) answer([pass.i]);
   }, 150);
 }
 // While the computer players play, the page says who is deciding, so that it does not look frozen.
@@ -187,17 +205,30 @@ const facts = def => (view() && view().cards[def]) || (S && S.log && S.log.cards
 const nameOf = def => (facts(def) ? facts(def).name : def);
 const seatName = i => (view() && i === view().you.seat ? "you" : deckOf(i) || "Player " + (i + 1));
 const deckOf = i => (S.game.seatDecks[i] ? DECK_TITLES[S.game.seatDecks[i]] || S.game.seatDecks[i] : "");
-function findObj(oid) {
+// Every object of the view by its id, built once per view: a board can hold thousands.
+let INDEX = null;   // dropped by render()
+function index() {
   const v = view();
-  for (const p of v.battlefield) if (p.oid === oid) return { def: p.def, perm: p };
-  for (const c of v.you.hand) if (c.oid === oid) return { def: c.def };
-  for (const s of v.seats) for (const z of [s.graveyard, s.commandZone]) for (const c of z) if (c.oid === oid) return { def: c.def };
-  for (const c of v.exile) if (c.oid === oid) return { def: c.def };
-  return null;
+  if (INDEX && INDEX.view === v) return INDEX;
+  const ix = { view: v, all: new Map(), shown: new Set() };
+  const add = (oid, o) => { if (!ix.all.has(oid)) ix.all.set(oid, o); };
+  for (const p of v.battlefield) { add(p.oid, { def: p.def, perm: p }); ix.shown.add(p.oid); }
+  for (const c of v.you.hand) { add(c.oid, { def: c.def }); ix.shown.add(c.oid); }
+  for (const c of v.seats[v.you.seat].commandZone) ix.shown.add(c.oid);
+  for (const s of v.seats) for (const z of [s.graveyard, s.commandZone]) for (const c of z) add(c.oid, { def: c.def });
+  for (const c of v.exile) add(c.oid, { def: c.def });
+  return INDEX = ix;
 }
+const findObj = oid => index().all.get(oid) || null;
 // Drawn as a card that can be clicked: the battlefield, your hand and your command zone. A card in a graveyard or in
 // exile is only a name in a list, so a choice of it needs its own button on the bar.
-const onScreen = oid => { const v = view(); return v.battlefield.some(p => p.oid === oid) || v.you.hand.some(c => c.oid === oid) || v.seats[v.you.seat].commandZone.some(c => c.oid === oid); };
+const onScreen = oid => index().shown.has(oid);
+// "Soldier ×500, Plains": names said once each, with how many.
+function countWords(names, sep) {
+  const n = new Map();
+  for (const x of names) n.set(x, (n.get(x) || 0) + 1);
+  return [...n].map(([x, k]) => k > 1 ? x + " ×" + k.toLocaleString("en-US") : x).join(sep || ", ");
+}
 // DeclareAttackers: a pair's second number is a player of the option, or past them, one of its planeswalkers.
 const attackTargets = o => o.players.length + (o.planeswalkers || []).length;
 const attackTarget = (o, k) => k < o.players.length ? seatName(o.players[k]) : objName(o.planeswalkers[k - o.players.length].oid);
@@ -464,8 +495,12 @@ function render() {
   if (!S) return;
   if (!S.game) { document.documentElement.classList.remove("playing"); return renderStart(); }
   document.documentElement.classList.add("playing");
+  INDEX = null;
   OFF = offers();
   const v = view();
+  PICKED = new Set(sel.picks);
+  PAIRED = new Map(sel.pairs.map(y => [y[0], y[1]]));
+  FAMILY = families();
   const me = v.you.seat;
   const opps = v.seats.filter(s => s.seat !== me);
   const p = prompt_();
@@ -552,14 +587,23 @@ function combatPanel() {
   if (!COMBAT_STEPS.has(v.step)) return null;
   const attackers = v.battlefield.filter(p => p.attacking !== null);
   if (!attackers.length) return el("div", { class: "panel combat" }, el("h3", {}, "Combat"), el("p", { class: "list" }, "No attackers."));
-  const blockersOf = oid => v.battlefield.filter(b => b.blocking.some(x => x.oid === oid));
+  const blockers = new Map();
+  for (const b of v.battlefield) for (const x of b.blocking) { if (!blockers.has(x.oid)) blockers.set(x.oid, []); blockers.get(x.oid).push(b); }
+  const lines = new Map();   // identical attackers, blocked alike, share a line
+  for (const a of attackers) {
+    const bl = blockers.get(a.oid) || [];
+    const key = [a.def, a.controller, attackedName(a), bl.map(b => b.def).sort().join()].join("|");
+    if (lines.has(key)) lines.get(key).n++; else lines.set(key, { a, bl, n: 1 });
+  }
+  const link = (def, label) => el("button", { class: "linkish cardref", on: { click: () => showCard(def) } }, label);
   return el("div", { class: "panel combat" }, el("h3", {}, "Combat"),
-    el("ul", { class: "list combatlist" }, attackers.map(a => {
-      const bl = blockersOf(a.oid);
+    el("ul", { class: "list combatlist" }, [...lines.values()].map(({ a, bl, n }) => {
+      const by = new Map();
+      for (const b of bl) by.set(b.def, (by.get(b.def) || 0) + 1);
       return el("li", {},
-        el("button", { class: "linkish cardref", on: { click: () => showCard(a.def) } }, nameOf(a.def)),
+        link(a.def, nameOf(a.def) + (n > 1 ? " ×" + n.toLocaleString("en-US") : "")),
         " (" + seatName(a.controller) + ") attacks ", el("b", {}, attackedName(a)),
-        bl.length ? [": blocked by ", bl.map((b, k) => [k ? ", " : "", el("button", { class: "linkish cardref", on: { click: () => showCard(b.def) } }, nameOf(b.def))])] : ": not blocked");
+        by.size ? [(n > 1 ? ": each blocked by " : ": blocked by "), [...by].map(([def, k], i) => [i ? ", " : "", link(def, nameOf(def) + (k > 1 ? " ×" + k : ""))])] : ": not blocked");
     })));
 }
 
@@ -613,13 +657,195 @@ function spots(seat) {
     on.get(p.attachedTo.oid).push(p);
   }
   const mine = all.filter(p => p.controller === seat && !(p.attachedTo && present.has(p.attachedTo.oid)));
+  const piles = pileUp(mine);
   const zones = [...SPOTS, "Other"].map(kind => {
-    const list = mine.filter(p => spotOf(p) === kind);
+    const list = piles.filter(g => spotOf(g[0]) === kind);
     if (!list.length) return null;
     return el("div", { class: "zone " + kind.toLowerCase(), "aria-label": SPOT_NAMES[kind] },
-      el("h4", {}, SPOT_NAMES[kind]), el("div", { class: "cards" }, list.map(p => permSlot(p, on))));
+      el("h4", {}, SPOT_NAMES[kind]), el("div", { class: "cards" }, list.map(g => g.length > 1 ? pileSlot(g) : permSlot(g[0], on))));
   });
   return el("div", { class: "spots" }, zones.some(Boolean) ? zones : el("p", { class: "none" }, "Nothing on the battlefield"));
+}
+
+// ------------------------------------------------------------------ token piles
+// Tokens share a pile only when everything the view says about them is equal, what points at them included (a target
+// on the stack, a blocker, a lasting effect), and the question pending treats them alike. "Family" is that without
+// what you have picked so far; a pile is a family's members picked the same way.
+let FAMILY = null;
+function families() {
+  const v = view();
+  const refs = new Map();
+  const ref = (oid, what) => { if (!refs.has(oid)) refs.set(oid, []); refs.get(oid).push(what); };
+  for (const s of v.stack) for (const t of s.targets) if (t.oid !== undefined) ref(t.oid, "t" + s.sid);
+  for (const b of v.battlefield) {
+    for (const x of b.blocking) ref(x.oid, "b" + b.oid);
+    if (b.attackingPlaneswalker) ref(b.attackingPlaneswalker.oid, "w" + b.oid);
+  }
+  (v.chosenEffects || []).forEach((e, i) => e.affected.forEach(a => ref(a.oid, "e" + i)));
+  const p = prompt_();
+  const together = new Set(p && p.mustAttackTogether ? p.mustAttackTogether.creatures.map(c => c.oid) : []);
+  const offered = oid => (OFF.byOid.get(oid) || []).map(x => {
+    const { i, oid: _, plan, attackerPick, walkerPick, target, noTarget, ...rest } = x;
+    return JSON.stringify([rest, attackerPick !== undefined, walkerPick !== undefined, target ? target.type : null, noTarget ? noTarget.reason : null]);
+  }).sort();
+  const of = new Map(), members = new Map();
+  for (const q of v.battlefield) {
+    if (!q.isToken || q.attachedTo || q.attachedHere.length) continue;
+    const { oid, ...same } = q;
+    const key = JSON.stringify([same, refs.get(oid) || null, offered(oid), together.has(oid)]);
+    of.set(oid, key);
+    if (!members.has(key)) members.set(key, []);
+    members.get(key).push(q);
+  }
+  return { of, members };
+}
+// What you have picked of one permanent so far, as the pending question counts it.
+function pickState(oid) {
+  const p = prompt_();
+  const list = p && OFF.byOid.get(oid);
+  if (!list) return "";
+  return list.filter(x => x.i !== undefined).map(x => {
+    if (p.mode === "attack" || p.mode === "block") {
+      const pair = PAIRED.get(x.i);
+      const what = pair === undefined ? "" : p.mode === "block" ? "to " + (FAMILY.of.get(x.attackers[pair].oid) || x.attackers[pair].oid) : "to " + pair;
+      return what + (sel.armed === x.i ? " armed" : "");
+    }
+    if (p.mode === "retarget") { const q = sel.pairs.find(y => y[1] === x.i); return q ? "place " + q[0] : ""; }
+    return PICKED.has(x.i) ? "picked " + (x.makes || "") : "";
+  }).filter(Boolean).join();
+}
+let PICKED = new Set(), PAIRED = new Map();
+function pileUp(list) {
+  const piles = new Map(), out = [];
+  for (const q of list) {
+    const family = FAMILY.of.get(q.oid);
+    if (family === undefined) { out.push([q]); continue; }
+    const key = family + pickState(q.oid);
+    if (!piles.has(key)) { const g = []; piles.set(key, g); out.push(g); }
+    piles.get(key).push(q);
+  }
+  return out;
+}
+const HUGE_PILE = 100;
+function pileSlot(g) {
+  const q = g[0], n = g.length, huge = n >= HUGE_PILE, count = n.toLocaleString("en-US");
+  const card = permCard(q);
+  card.classList.add("pile");
+  card.setAttribute("aria-label", count + " × " + nameOf(q.def) + (q.tapped ? ", tapped" : ""));
+  card.dataset.count = n;
+  if (huge) {
+    // A huge pile (picture 2): the number first, then the name, each one's size and what sets the pile apart.
+    const marks = [q.summoningSick && q.types.includes("Creature") ? "just arrived" : null, q.tapped ? "tapped" : null,
+      q.attacking !== null ? "attacking " + attackedName(q) : null, q.blocking.length ? "blocking" : null,
+      q.plusOne ? "+1/+1 ×" + shortText(q.plusOne) : null, ...q.counters.map(c => keywordText(c.name) + " ×" + shortText(c.count)),
+      q.damage ? "damaged" : null, card.classList.contains("picked") ? "✓ picked" : null].filter(Boolean);
+    const colors = (q.colors || []).map(c => manaSymbol(COLOR_LETTER[c] || c[0]));
+    card.replaceChildren(
+      el("span", { class: "pilemarks" }, colors), el("b", { class: "pilecount" }, count),
+      el("span", { class: "namebar" }, el("span", { class: "nm" }, nameOf(q.def))),
+      q.power !== null && q.power !== undefined ? el("span", { class: "each" }, shortText(q.power) + "/" + shortText(q.toughness) + " each") : null,
+      el("span", { class: "tags" }, marks.map(t => el("span", { class: "tag" }, t))));
+  } else card.append(el("span", { class: "count" }, "×" + count));
+  return el("div", { class: "slot pile" + (huge ? " huge" : "") + (q.tapped ? " turned" : "") }, card);
+}
+// A click on a pile: how many of it the pending question takes. Anything else acts on one of them.
+function onPileClick(oid, ev) {
+  const p = prompt_(); if (!p || busy) return;
+  const list = OFF.byOid.get(oid); if (!list) return;
+  const members = FAMILY.members.get(FAMILY.of.get(oid));
+  // A blocker is armed and an attacker pile is clicked: it blocks the one with the fewest blockers so far.
+  if (p.mode === "block" && sel.armed !== null && list.some(x => x.attackerPick !== undefined)) {
+    const k = fewestBlocked(p, p.options[sel.armed], members);
+    if (k >= 0) { sel.pairs = sel.pairs.filter(q => q[0] !== sel.armed); sel.pairs.push([sel.armed, k]); sel.armed = null; return render(); }
+  }
+  const many = (p.mode === "attack" && sel.armed === null) || p.mode === "block" || p.mode === "sources" || (p.mode === "select" && p.max !== 1);
+  if (many && members.length > 1 && list.some(x => x.i !== undefined)) return choosePile(p, members);
+  onCardClick(oid, ev);
+}
+function fewestBlocked(p, blocker, attackers, taken) {
+  const count = taken || new Map();
+  if (!taken) for (const [i, k] of sel.pairs) { const oid = p.options[i].attackers[k].oid; count.set(oid, (count.get(oid) || 0) + 1); }
+  const here = new Set(attackers.map(a => a.oid));
+  let best = -1, least = Infinity;
+  blocker.attackers.forEach((a, k) => { if (here.has(a.oid) && (count.get(a.oid) || 0) < least) { best = k; least = count.get(a.oid) || 0; } });
+  return best;
+}
+// The rows a pile can be shared among, each with how many are there now and how to put one there. The answer built
+// is the same one clicking each token builds.
+function pileRows(p, members) {
+  const option = q => (OFF.byOid.get(q.oid) || []).find(x => x.i !== undefined);
+  const first = option(members[0]);
+  if (p.mode === "attack") return Array.from({ length: attackTargets(first) }, (_, k) => ({
+    label: attackTarget(first, k),
+    has: q => sel.pairs.some(y => y[0] === option(q).i && y[1] === k),
+    put: q => sel.pairs.push([option(q).i, k]) }));
+  if (p.mode === "block") {
+    const groups = new Map();   // identical attackers are one row
+    for (const a of first.attackers) {
+      const key = FAMILY.of.get(a.oid) || a.oid;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(a);
+    }
+    const count = new Map();
+    const family = new Set(members.map(q => option(q).i));
+    for (const [i, k] of sel.pairs) if (!family.has(i)) { const oid = p.options[i].attackers[k].oid; count.set(oid, (count.get(oid) || 0) + 1); }
+    return [...groups.values()].map(g => {
+      const oids = new Set(g.map(a => a.oid));
+      return {
+        label: countWords(g.map(a => objName(a.oid))),
+        has: q => sel.pairs.some(y => y[0] === option(q).i && oids.has(p.options[y[0]].attackers[y[1]].oid)),
+        put: q => {
+          const o = option(q), k = fewestBlocked(p, o, g, count);
+          if (k < 0) return;
+          count.set(o.attackers[k].oid, (count.get(o.attackers[k].oid) || 0) + 1);
+          sel.pairs.push([o.i, k]);
+        } };
+    });
+  }
+  if (p.mode === "sources") {
+    const kinds = [...new Set((OFF.byOid.get(members[0].oid) || []).map(x => x.makes))];
+    const of = (q, m) => (OFF.byOid.get(q.oid) || []).find(x => x.makes === m);
+    return kinds.map(m => ({ label: "Tap for " + m, has: q => sel.picks.includes(of(q, m).i), put: q => sel.picks.push(of(q, m).i) }));
+  }
+  return [{ label: "How many", has: q => sel.picks.includes(option(q).i), put: q => sel.picks.push(option(q).i) }];
+}
+function choosePile(p, members) {
+  const rows = pileRows(p, members);
+  const mine = new Set(members.flatMap(q => (OFF.byOid.get(q.oid) || []).map(x => x.i)));
+  // A choice with an upper limit leaves room only for what is not picked elsewhere.
+  const room = p.mode === "select" && p.max !== null ? Math.min(members.length, p.max - sel.picks.filter(i => !mine.has(i)).length) : members.length;
+  const inputs = rows.map(r => el("input", { type: "number", min: 0, max: room, value: members.filter(r.has).length, "aria-label": r.label }));
+  const problem = el("p", { class: "err", role: "alert" });
+  const over = el("div", { class: "over pilechooser" });
+  const apply = counts => {
+    const now = prompt_();
+    over.remove();
+    if (!now || now.requestId !== p.requestId) return;
+    if (p.mode === "attack" || p.mode === "block") sel.pairs = sel.pairs.filter(y => !mine.has(y[0]));
+    else sel.picks = sel.picks.filter(i => !mine.has(i));
+    sel.armed = null;
+    let at = 0;
+    rows.forEach((r, k) => { for (let c = 0; c < counts[k]; c++) r.put(members[at++]); });
+    render();
+  };
+  const typed = () => {
+    const counts = inputs.map(i => Math.max(0, Math.floor(Number(i.value) || 0)));
+    if (counts.reduce((a, b) => a + b, 0) > room) { problem.textContent = "That is more than " + room.toLocaleString("en-US") + "."; return; }
+    apply(counts);
+  };
+  over.addEventListener("click", e => { if (e.target === over) over.remove(); });
+  over.addEventListener("keydown", e => { if (e.key === "Escape") over.remove(); if (e.key === "Enter" && e.target.tagName === "INPUT") typed(); });
+  over.append(el("div", { class: "box" },
+    el("h2", {}, members.length.toLocaleString("en-US") + " × " + nameOf(members[0].def)),
+    el("p", {}, p.mode === "attack" ? "How many attack each?" : p.mode === "block" ? "How many block each?" : "How many?"),
+    rows.map((r, k) => el("div", { class: "pilerow" }, el("span", {}, r.label), inputs[k],
+      el("button", { class: "btn all", on: { click: () => apply(rows.map((_, j) => j === k ? room : 0)) } }, room === members.length ? "All" : "All " + room))),
+    problem,
+    el("p", {}, el("button", { class: "btn primary", on: { click: typed } }, "OK"), " ",
+      el("button", { class: "btn", on: { click: () => apply(rows.map(() => 0)) } }, "None"), " ",
+      el("button", { class: "btn quiet", on: { click: () => over.remove() } }, "Cancel"))));
+  document.body.append(over);
+  inputs[0].select();
 }
 
 // The planeswalker a creature attacks, or else the player.
@@ -721,7 +947,7 @@ function cardBody(def, p, full) {
   if (p) {
     const tag = (text, kind) => tags.push(el("span", { class: "tag" + (kind ? " " + kind : "") }, text));
     if (p.attacking !== null) tag("attacking " + attackedName(p), "atk");
-    if (p.blocking.length) tag("blocking " + p.blocking.map(b => objName(b.oid)).join(", "), "blk");
+    if (p.blocking.length) tag("blocking " + countWords(p.blocking.map(b => objName(b.oid))), "blk");
     if (p.tapped && full) tag("tapped");
     if (p.summoningSick && types.includes("Creature")) tag("summoning sick", "sick");
     if (p.loyalty !== undefined) tag(["loyalty ", short(p.loyalty)]);
@@ -735,9 +961,9 @@ function cardBody(def, p, full) {
     for (const c of p.counters) tag(c.name === "lore" && subs.includes("Saga") ? "chapter " + roman(c.count) : [keywordText(c.name) + " counter ×", short(c.count)]);
     if (p.prepared) tag("prepared: " + (preparedCopy(p.prepared.oid) ? "can cast " + nameOf(preparedCopy(p.prepared.oid).def) : "has a spell to cast"));
     if (p.attachedTo) tag("on " + objName(p.attachedTo.oid));
-    if (p.attachedHere.length) tag("with " + p.attachedHere.map(a => objName(a.oid)).join(", "));
+    if (p.attachedHere.length) tag("with " + countWords(p.attachedHere.map(a => objName(a.oid))));
     if (p.ward) tag("ward " + p.ward);
-    if (p.chosen) tag("Chosen: " + p.chosen);
+    if (p.chosen) tag("Chosen: " + (COLOR_WORDS[p.chosen] || p.chosen));
     if (p.transformed) tag("back face up");
     if (p.damage && full) tag(["damage marked: ", short(p.damage)], "atk");
   }
@@ -788,7 +1014,8 @@ function permCard(p, extra) {
     class: cardClasses(p.oid, p.def, p.colors) + (p.tapped ? " tapped" : "") + (p.attacking !== null ? " attacker" : "") + (p.blocking.length ? " blocker" : "") + (extra || ""),
     tabindex: clickable ? null : "0",
     "aria-label": nameOf(p.def) + (p.tapped ? ", tapped" : ""), "data-oid": p.oid, title: blockedReasons(p.oid).join("\n") || null,
-    on: { click: e => { e.stopPropagation(); onCardClick(p.oid, e); }, ...cardEvents(p.def, p, p.oid) },
+    on: { click: e => { e.stopPropagation(); if (e.currentTarget.classList.contains("pile")) onPileClick(p.oid, e); else onCardClick(p.oid, e); },
+      ...cardEvents(p.def, p, p.oid) },
   }, cardBody(p.def, p));
 }
 
@@ -815,8 +1042,61 @@ function handCard(c) {
     class: cardClasses(c.oid, c.def),
     tabindex: clickable ? null : "0",
     "aria-label": nameOf(c.def), "data-oid": c.oid, title: blockedReasons(c.oid).join("\n") || null,
-    on: { click: e => onCardClick(c.oid, e), ...cardEvents(c.def, null, c.oid) },
+    draggable: handSort === "custom" ? "true" : null,
+    on: { click: e => onCardClick(c.oid, e), ...cardEvents(c.def, null, c.oid), ...(handSort === "custom" ? dragEvents(c.oid) : {}) },
   }, cardBody(c.def));
+}
+
+// ------------------------------------------------------------------ the order of your hand (on the screen only)
+const SORTS = { type: "Type", cost: "Cost", custom: "Custom" };
+let handSort = SORTS[localStorage.getItem("handSort")] ? localStorage.getItem("handSort") : "type";
+let handOrder = null;   // Custom: the ids as you last arranged them; a new card goes to the right
+try { handOrder = JSON.parse(localStorage.getItem("handOrder")); } catch { handOrder = null; }
+const HAND_TYPES = ["Creature", "Planeswalker", "Battle", "Instant", "Sorcery", "Artifact", "Enchantment"];
+function sortedHand(hand) {
+  const f = c => facts(c.def) || {};
+  const types = c => f(c).types || [];
+  const land = c => types(c).includes("Land");
+  const value = c => f(c).manaValue || 0;
+  const typeRank = c => { if (land(c)) return HAND_TYPES.length + 1; const i = HAND_TYPES.findIndex(t => types(c).includes(t)); return i < 0 ? HAND_TYPES.length : i; };
+  const then = (a, b) => value(a) - value(b) || nameOf(a.def).localeCompare(nameOf(b.def)) || a.oid - b.oid;
+  if (handSort === "type") return [...hand].sort((a, b) => typeRank(a) - typeRank(b) || then(a, b));
+  if (handSort === "cost") return [...hand].sort((a, b) => land(b) - land(a) || then(a, b));
+  const at = new Map((handOrder || []).map((oid, i) => [oid, i]));
+  const out = [...hand].sort((a, b) => (at.has(a.oid) ? at.get(a.oid) : Infinity) - (at.has(b.oid) ? at.get(b.oid) : Infinity) || 0);
+  keepOrder(out.map(c => c.oid));
+  return out;
+}
+function keepOrder(oids) { handOrder = oids; localStorage.setItem("handOrder", JSON.stringify(oids)); }
+function setHandSort(kind) {
+  // Custom starts from the order on the screen, so nothing jumps.
+  if (kind === "custom" && handSort !== "custom") keepOrder(sortedHand(view().you.hand).map(c => c.oid));
+  handSort = kind; localStorage.setItem("handSort", kind); render();
+}
+// Custom: a card dragged onto another goes before it, or after it when dropped on its right half.
+function dropCard(oid, before) {
+  const order = sortedHand(view().you.hand).map(c => c.oid).filter(x => x !== oid);
+  const at = before === null ? order.length : order.indexOf(before.oid) + (before.after ? 1 : 0);
+  order.splice(at, 0, oid);
+  keepOrder(order); render();
+}
+function dragEvents(oid) {
+  return {
+    dragstart: e => { e.dataTransfer.setData("text/x-card", String(oid)); e.dataTransfer.effectAllowed = "move"; },
+    dragover: e => e.preventDefault(),
+    drop: e => {
+      e.preventDefault(); e.stopPropagation();
+      const from = Number(e.dataTransfer.getData("text/x-card") || NaN);
+      if (Number.isNaN(from) || from === oid) return;
+      const r = e.currentTarget.getBoundingClientRect();
+      dropCard(from, { oid, after: e.clientX > r.left + r.width / 2 });
+    },
+  };
+}
+function handSortControl() {
+  return el("div", { class: "handsort", role: "group", "aria-label": "sort your hand" }, el("span", {}, "Sort hand by"),
+    Object.entries(SORTS).map(([k, label]) => el("button", { class: "btn" + (handSort === k ? " picked" : ""), "aria-pressed": String(handSort === k),
+      title: k === "custom" ? "Drag cards into your own order" : null, on: { click: () => setHandSort(k) } }, (handSort === k ? "✓ " : "") + label)));
 }
 
 // The card pointed at, whole, in the right column. It stays until another card is pointed at.
@@ -858,7 +1138,7 @@ function effectsPanel() {
     el("ul", { class: "list" }, list.map(e => el("li", {},
       el("button", { class: "linkish cardref", on: { click: () => showCard(e.def) } }, nameOf(e.def)),
       ": " + (e.kind === "color" ? (MANA_NAMES[e.chosen] || e.chosen).replace(" mana", "") : e.chosen) + " chosen by " + (e.controller === view().you.seat ? "you" : seatName(e.controller)),
-      e.affected.length ? ", on " + e.affected.map(a => objName(a.oid)).join(", ") : "",
+      e.affected.length ? ", on " + countWords(e.affected.map(a => objName(a.oid))) : "",
       e.until ? ", " + e.until.replace(/([A-Z])/g, " $1").toLowerCase() : ""))));
 }
 
@@ -899,7 +1179,10 @@ function youRow(v) {
       loose.length ? el("div", { class: "btns" }, loose.map(a => el("button", { class: "btn", on: { click: e => openActions([a], e.currentTarget) } }, actionLabel(a)))) : null),
     me.commandZone.some(c => OFF.byOid.has(c.oid)) ? el("div", { class: "command", "aria-label": "command zone" },
       me.commandZone.map(c => OFF.byOid.has(c.oid) ? el("button", { class: cardClasses(c.oid, c.def), "data-oid": c.oid, "aria-label": nameOf(c.def) + ", command zone", on: { click: e => onCardClick(c.oid, e), ...cardEvents(c.def, null, c.oid) } }, cardBody(c.def)) : null)) : null,
-    el("div", { class: "hand", "aria-label": "your hand" }, v.you.hand.length ? v.you.hand.map(handCard) : el("span", { class: "who" }, "Your hand is empty")));
+    el("div", { class: "hand", "aria-label": "your hand",
+      on: handSort === "custom" ? { dragover: e => e.preventDefault(), drop: e => { e.preventDefault(); const from = Number(e.dataTransfer.getData("text/x-card") || NaN); if (!Number.isNaN(from)) dropCard(from, null); } } : {} },
+      v.you.hand.length ? sortedHand(v.you.hand).map(handCard) : el("span", { class: "who" }, "Your hand is empty")),
+    handSortControl());
 }
 
 // ------------------------------------------------------------------ the prompt line
@@ -931,6 +1214,8 @@ function promptBar(p) {
       if (p.nothingToDo && autoPass) hint = "Nothing you can do: passing for you.";
       else if (passesForYou(p)) hint = "Nothing is happening: passing for you.";
       btns = pass ? [btn(passLabel(), () => answer([pass.i]), "primary")] : [];
+      if (skipFrom !== null) { hint = "Skipping until your turn."; btns.push(btn("Stop skipping", () => stopSkip(), "picked")); }
+      else { if (skipWhy) hint = skipWhy + " " + hint; btns.push(btn("Skip until my turn", startSkip)); }
       btns.push(el("label", { class: "autopass" }, el("input", { type: "checkbox", checked: autoPass, on: { change: e => {
         autoPass = e.target.checked; localStorage.setItem("autoPass", autoPass ? "on" : "off"); render(); maybeAutoPass(); } } }),
         " Auto-pass when I can’t do anything"));
@@ -959,7 +1244,7 @@ function promptBar(p) {
       ask = p.kind === "ChooseCopyTargetsRequest" ? "Choose new targets for " + copy : "Choose targets for " + what;
       if (p.sentence) ask = plain(p.sentence);   // §8 (1.3.0): the engine's sentence heads the prompt
       hint = (p.description && !p.sentence ? plain(p.description) + " " : "") + "Click the highlighted cards or players." + (p.kind === "ChooseCopyTargetsRequest" ? " Choose none to keep the old targets." : "");
-      if (sel.picks.length) hint = "Picked: " + sel.picks.map(i => optionText(p, p.options[i])).join(", ") + ". Press “Confirm targets” to go on, or click a pick again to take it back.";
+      if (sel.picks.length) hint = "Picked: " + countWords(sel.picks.map(i => optionText(p, p.options[i]))) + ". Press “Confirm targets” to go on, or click a pick again to take it back.";
       btns = [confirmBtn(p, p.kind === "ChooseCopyTargetsRequest" && !sel.picks.length ? "Keep the old targets" : "Confirm targets")].concat(listButtons(p));
       break;
     }
@@ -969,7 +1254,7 @@ function promptBar(p) {
       const what = p.def ? nameOf(p.def) : p.source ? objName(p.source.oid) : "it";
       ask = "Pay " + p.cost + " for " + what + ": your pool has " + p.poolText + ". Tap mana:";
       hint = sel.picks.length
-        ? "Using: " + sel.picks.map(i => sourceText(p, p.options[i])).join(", ") + ". Your pool will have " + poolAfter(p) + ". Press “Pay”, or click a source again to take it back."
+        ? "Using: " + countWords(sel.picks.map(i => sourceText(p, p.options[i]))) + ". Your pool will have " + poolAfter(p) + ". Press “Pay”, or click a source again to take it back."
         : "Click the glowing lands or other sources to use, then “Pay”. Or press “Tap for me” to have the lands picked for you.";
       btns = [btn("Tap for me", () => answer(p.suggested.slice()), "primary"),
         btn("Pay" + (sel.picks.length ? " (" + sel.picks.length + ")" : ""), () => answer(sel.picks.slice()), "", !sel.picks.length)]
@@ -979,7 +1264,15 @@ function promptBar(p) {
     case "AbilityCostChoiceRequest":
       ask = ({ sacrifice: "Choose what to sacrifice for ", discard: "Choose what to discard for ", tap: "Choose what to tap for ", exile: "Choose what to exile for ", return: "Return which attacker to its owner’s hand? Paying for " }[String(p.costKind).toLowerCase()]
         || "Choose how to pay the cost of ") + objName(p.source.oid);
-      btns = p.options.map(o => btn(o.cards.map(c => c.def ? nameOf(c.def) : objName(c.oid)).join(", ") || "Nothing", () => answer([o.i]))); break;
+    {
+      // Options that give up identical tokens read the same and are the same: one button each.
+      const seen = new Set();
+      btns = p.options.filter(o => {
+        const key = o.cards.map(c => FAMILY.of.get(c.oid) || c.oid).sort().join("|");
+        return !seen.has(key) && seen.add(key);
+      }).map(o => btn(countWords(o.cards.map(c => c.def ? nameOf(c.def) : objName(c.oid))) || "Nothing", () => answer([o.i])));
+      break;
+    }
     case "AbilityManaPaymentRequest":
       ask = "Pay " + p.cost + " for " + objName(p.source.oid); btns = p.options.map(o => btn(o.label, () => answer([o.i]))); break;
     case "ManaChoiceRequest":
@@ -1102,7 +1395,7 @@ function promptBar(p) {
       btns = [confirmBtn(p, "Confirm")].concat(listButtons(p)); break;
     case "AttackCostRequest":
       ask = "Pay " + p.cost + " to attack: your pool has " + p.poolText + ". Tap mana:";
-      hint = sel.picks.length ? "Using: " + sel.picks.map(i => sourceText(p, p.options[i])).join(", ") + ". Press “Pay”."
+      hint = sel.picks.length ? "Using: " + countWords(sel.picks.map(i => sourceText(p, p.options[i]))) + ". Press “Pay”."
         : "Click the glowing sources, then “Pay”, or press “Tap for me”. “Back” lets you declare attackers again.";
       btns = [btn("Tap for me", () => answer(p.suggested.slice()), "primary"),
         btn("Pay" + (sel.picks.length ? " (" + sel.picks.length + ")" : ""), () => answer(sel.picks.slice()), "", !sel.picks.length)]
@@ -1116,10 +1409,10 @@ function promptBar(p) {
       hint = sel.armed !== null ? "Now click the player" + (walkers ? " or planeswalker " : " ") + objName(p.options[sel.armed].oid) + " attacks."
         : "Click a glowing creature, then the player it attacks. Click it again to take it back.";
       const list = sel.pairs.map(([i, k]) => objName(p.options[i].oid) + " → " + attackTarget(p.options[i], k));
-      if (list.length) hint += " Attacking: " + list.join("; ") + ".";
+      if (list.length) hint += " Attacking: " + countWords(list, "; ") + ".";
       const must = p.options.filter(o => o.mustAttack).map(o => objName(o.oid));
-      if (must.length) hint += " Must attack if able: " + must.join(", ") + ".";
-      if (p.mustAttackTogether) hint += " At least " + p.mustAttackTogether.count + " of " + p.mustAttackTogether.creatures.map(c => objName(c.oid)).join(", ") + " must attack.";
+      if (must.length) hint += " Must attack if able: " + countWords(must) + ".";
+      if (p.mustAttackTogether) hint += " At least " + p.mustAttackTogether.count + " of " + countWords(p.mustAttackTogether.creatures.map(c => objName(c.oid))) + " must attack.";
       // With a suggestion, some creature has to attack: "No attacks" is not on offer.
       btns = [btn(sel.pairs.length ? "Attack" : "No attacks", () => answer([], sel.pairs), "primary", !sel.pairs.length && !!p.suggested)];
       if (p.suggested) btns.push(btn("Use the suggested attack", () => { sel.pairs = p.suggested.map(q => q.slice()); sel.armed = null; render(); }));
@@ -1127,10 +1420,10 @@ function promptBar(p) {
     }
     case "DeclareBlockersRequest": {
       ask = "Declare blockers";
-      const atk = p.attackers.map(a => a.label + " (attacking " + seatName(a.attacking) + ")").join("; ");
+      const atk = countWords(p.attackers.map(a => a.label + " (attacking " + seatName(a.attacking) + ")"), "; ");
       hint = (sel.armed !== null ? "Now click the attacker " + objName(p.options[sel.armed].oid) + " blocks." : "Click a glowing creature of yours, then the attacker it blocks.") + " Attackers: " + atk + ".";
       const list = sel.pairs.map(([i, k]) => objName(p.options[i].oid) + " blocks " + objName(p.options[i].attackers[k].oid));
-      if (list.length) hint += " Blocking: " + list.join("; ") + ".";
+      if (list.length) hint += " Blocking: " + countWords(list, "; ") + ".";
       btns = [btn(sel.pairs.length ? "Block" : "No blocks", () => answer([], sel.pairs), "primary")];
       if (p.mustObey) {
         hint += " A card requires blocks here (at least " + p.mustObey + ").";
