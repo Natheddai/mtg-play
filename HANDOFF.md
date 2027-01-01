@@ -4,12 +4,12 @@
 Replaced each slice. Full text of older items: `docs/archive/handoff-archive.md`, block "2026-12-27 trim".
 
 ## State <!-- budget 1100 -->
-- **Version:** play 0.13.0 (engine 0.3.87: why a card has no target, public choices, `--replay` for a bug report;
-  no friends zip until all planned work is in).
-- **Pins:** engine 0.3.87 (`engine/0.3.87/PLAYER_API.md`); decks compiler `af253b9`, 303 of 305 lines (two banding
+- **Version:** play 0.14.0 (screen B: token piles, attack by number, hand sorting, "Skip until my turn"; no friends zip
+  until all planned work is in).
+- **Pins:** engine 0.3.88 (`engine/0.3.88/PLAYER_API.md`); decks compiler `af253b9`, 303 of 305 lines (two banding
   lands are basics).
-- **Agents:** random-1 and random-2 1.7.0; bot-v1 1.9.0, `default@1.9.0` (`docs/BOT_V1.md` §21), is what the page plays.
-  Mulligan keeps 7 with 2-6 lands and a spell while decks have many stand-ins (user, 2026-12-05).
+- **Agents:** random-1 and random-2 1.8.0; bot-v1 1.10.0, `default@1.10.0` (`docs/BOT_V1.md` §22), is what the page
+  plays. Mulligan keeps 7 with 2-6 lands and a spell while decks have many stand-ins (user, 2026-12-05).
 - **Seeds:** 2000-2999 practice; 0-999 and 5000-16999 used by judging; name a fresh range (17000 on) next time.
 - **CI parts:** `rest`, `games` (slow real games and the 100-game run), `bot`, `menus`, `coverage`.
 - **Records:** play-record/2, play-summary/4, play-join/1 (`docs/RECORD.md`); goldens in `tests/golden/`.
@@ -19,6 +19,7 @@ Replaced each slice. Full text of older items: `docs/archive/handoff-archive.md`
 ## Open items <!-- budget 2900 -->
 - Fix what the user finds in the test build (bug-report files) first.
 - Screen: check a change with `tools/verify/screen.mjs`. Left for screen C: opponents' mana, "In effect now".
+  Skip stops at any opponent spell with no target until the engine says which effects are board-wide.
 - **O-14** A saved game without a bug report can't be replayed (record holds no decisions). A bug report from before
   0.13.0 can only be replayed by hand.
 - **O-12** Engine asks: (a) what other players did between your decisions, (c) a target count on target requests.
