@@ -212,6 +212,34 @@ function pointedCut(which) {
   return { cut: Math.round(over), height: Math.round(r.height), facts: document.querySelector("#detail .over-info").textContent };
 }
 
+// Runs in the page: 1,000 identical triggers wait on top of the stack; with ask, the pop-up is up.
+function madeRun(ask) {
+  const me = view().you.seat;
+  const out = (resolved, life) => ({ resolved, complete: true, reasons: [], gained: [], lost: [], counters: [], waiting: [],
+    players: [{ seat: me, life: [27, life], poison: [0, 0], hand: [0, 0], library: [0, 0] }] });
+  S.run = { def: "x0", controller: me, kind: "TriggeredAbility", count: 1000, always: false, ids: [900001], each: out(1, 28), all: out(1000, 1027) };
+  view().prompt = { requestId: 999970, kind: "PriorityActionRequest", mode: "priority", options: [{ i: 0, action: "Pass" }] };
+  popFor = -1; popForced = ask; render();
+}
+
+// Runs in the page: how much of the run line and its switch the stack list hides.
+function runLineCut() {
+  const line = document.querySelector(".runline").getBoundingClientRect();
+  const list = document.querySelector(".runline").closest(".sidelist").getBoundingClientRect();
+  return Math.round(Math.max(list.top - line.top, line.bottom - list.bottom, 0));
+}
+
+// Runs in the page: three identical triggers of yours and one other are waiting to be ordered.
+function orderQuestion() {
+  const same = { label: "Soul Warden", text: "Whenever another creature enters, you gain 1 life." };
+  view().prompt = { requestId: 999969, kind: "TriggerOrderRequest", mode: "order",
+    options: [{ i: 0, ...same }, { i: 1, label: "Impact Tremors", text: "Impact Tremors deals 1 damage to each opponent." }, { i: 2, ...same }, { i: 3, ...same }] };
+  sel = fresh(999969);
+  window.sent = [];
+  answer = (pick, pairs) => window.sent.push({ pick, pairs });
+  render();
+}
+
 // Runs in the page: what is wrong with what is drawn.
 function inspect(minName) {
   const bad = [];
@@ -329,9 +357,50 @@ try {
     console.log(label + name + ": " + r.cards + " cards in sight, card width " + r.width);
     for (const b of r.bad) fault(label + name, b);
     await page.screenshot(shot(name));
+    // "Resolve all": the pop-up fits and reads, and the stack list keeps its one line when it is closed.
+    const before = await page.eval("view().prompt");
+    await page.eval("(" + madeRun + ")(true)");
+    await sleep(200);
+    const box = await page.eval(`(() => { const b = document.querySelector(".resolveover .box"); if (!b) return null; const r = b.getBoundingClientRect();
+      return { fits: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, says: b.querySelector("h2").textContent, result: b.querySelector(".result").textContent }; })()`);
+    if (!box || !box.fits || !box.says.endsWith("triggered 1,000 times") || !box.result.includes("27 to 1,027 life")) fault(label + name, "resolve pop-up: " + JSON.stringify(box));
+    for (const b of (await page.eval("(" + inspect + ")(" + min + ")")).bad) fault(label + name + ", resolve pop-up", b);
+    await page.screenshot(shot("resolve-" + name));
+    await page.eval("(" + madeRun + ")(false)");
+    await sleep(200);
+    await page.eval(`document.querySelector(".resolveover .oneatatime")?.click()`);
+    await sleep(200);
+    const line = await page.eval(`document.querySelector(".runline")?.textContent`);
+    if (!line || !line.includes("×1,000")) fault(label + name, "the stack list has no run line: " + line);
+    await page.eval("delete S.run; popForced = false; view().prompt = " + JSON.stringify(before) + "; render()");
   }
   await page.eval("if (largeText) toggleLarge()");
   await sleep(200);
+
+  // A stop because you must act first holds the run: "Always" and skipping would start it again without end.
+  {
+    const before = await page.eval("view().prompt");
+    await page.eval("(" + madeRun + ")(false)");
+    const held = await page.eval(`(() => { const real = startResolve; let started = 0; startResolve = () => started++;
+      S.run.always = true; S.stopped = { why: "must", def: "x0", done: 1 }; skipFrom = view().turn;
+      noteResolve(); maybeAutoPass(); const r = { started, skipping: skipFrom !== null };
+      startResolve = real; delete S.run; delete S.stopped; heldRun = new Set(); dismissed = new Set(); return r; })()`);
+    if (held.started || held.skipping) fault(label + "resolve", "a forced action does not hold the run: " + JSON.stringify(held));
+    await page.eval("view().prompt = " + JSON.stringify(before) + "; render()");
+  }
+
+  // The order question: identical triggers are one line, and it moves them as a block.
+  {
+    const before = await page.eval("({ prompt: view().prompt, answer: 0 }).prompt");
+    await page.eval("window.realAnswer = answer; (" + orderQuestion + ")()");
+    const rows = await page.eval(`[...document.querySelectorAll(".orderrow strong")].map(e => e.textContent)`);
+    if (rows.length !== 2 || rows[0] !== "3 × Soul Warden") fault(label + "order", "rows: " + JSON.stringify(rows));
+    await page.eval(`document.querySelectorAll(".orderrow")[1].click()`);
+    await page.eval(`document.querySelectorAll(".orderrow")[0].click()`);
+    const sent = await page.eval("JSON.stringify(window.sent.map(s => s.pick))");
+    if (sent !== "[[1,0,2,3]]") fault(label + "order", "sent " + sent);
+    await page.eval("answer = window.realAnswer; view().prompt = " + JSON.stringify(before) + "; render()");
+  }
 
   // The card pointed at: its picture whole, the artist line with it, also in a window the height of a real browser's.
   if (withArt) {
@@ -345,6 +414,14 @@ try {
         if (r.cut > 1 || r.height < 360) fault("pointed card", where + ": " + r.cut + "px of the picture is cut off, drawn " + r.height + "px high");
         if (which === "gained facts" && !r.facts.includes("has haste")) fault("pointed card", where + ": no gained fact shown: " + r.facts);
       }
+      const before = await page.eval("view().prompt");
+      await page.eval("(" + madeRun + ")(false)");
+      await page.eval(`(() => { for (const i of S.run.ids) dismissed.add(i); render(); })()`);
+      await sleep(200);
+      await page.eval("(" + pointedCut + ")('hand')");
+      const hidden = await page.eval("(" + runLineCut + ")()");
+      if (hidden > 1) fault("pointed card", "1920x" + height + (large ? " large" : "") + ": " + hidden + "px of the stack's run line is hidden");
+      await page.eval("delete S.run; view().prompt = " + JSON.stringify(before) + "; render()");
       await page.screenshot(shot("pointed-" + height + (large ? "-large" : "")));
     }
     await page.send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });

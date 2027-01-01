@@ -32,7 +32,7 @@ public static class Prompts
         nameof(EntryChoiceRequest), nameof(ScryRequest), nameof(AttackCostRequest), nameof(ChooseSourceRequest),
         nameof(ChooseObjectsRequest), nameof(LibraryLookRequest), nameof(ChooseWordRequest),
         nameof(AlternativeCostRequest), nameof(ProliferateRequest), nameof(ChooseModesRequest), nameof(GiftRequest),
-        nameof(ChooseXRequest), nameof(FreeCastRequest), nameof(ChooseManaMixRequest));
+        nameof(ChooseXRequest), nameof(FreeCastRequest), nameof(ChooseManaMixRequest), nameof(LoopAnswerRequest));
 
     public static string ModeOf(DecisionRequest r) => r switch
     {
@@ -52,6 +52,7 @@ public static class Prompts
         DeclareBlockersRequest => "block",
         ManaSourcesRequest or AttackCostRequest => "sources",
         ScryRequest => "scry",
+        LoopAnswerRequest => "loop",
         LibraryLookRequest => "look",
         _ => "unsupported",
     };
@@ -316,6 +317,9 @@ public static class Prompts
             case TriggerOrderRequest t:
                 for (int i = 0; i < t.TriggerIds.Length; i++) OrderOption(w, i, $"Trigger {i + 1}", t.Items);
                 break;
+            case LoopAnswerRequest la:
+                for (int i = 0; i < la.Places.Length; i++) Opt(w, i, la.Places[i].Text);
+                break;
             case ReplacementOrderRequest rr:
                 for (int i = 0; i < rr.CandidateReplacementIds.Length; i++) OrderOption(w, i, $"Replacement {i + 1}", rr.Items);
                 break;
@@ -572,6 +576,16 @@ public static class Prompts
                 w.WriteString("description", e.Description);
                 break;
             case TriggerOrderRequest t: w.WriteString("description", t.Description); break;
+            case LoopAnswerRequest la:
+                // 733.2b: who proposes what, as the engine's sentences; where this seat could stop it.
+                w.WriteNumber("proposer", la.Proposer);
+                w.WriteNumber("times", la.Times);
+                // A stop must be earlier than one asked for before it: the last round it may name.
+                w.WriteNumber("lastRound", la.End?.Round ?? la.Times);
+                w.WriteStartArray("steps");
+                foreach (var step in la.Steps) { w.WriteStartObject(); w.WriteString("t", step); w.WriteEndObject(); }
+                w.WriteEndArray();
+                break;
             case ReplacementOrderRequest rr: w.WriteString("description", rr.Description); break;
             case ChooseManaMixRequest mix: w.WriteNumber("amount", mix.Amount); break;
             case OrderBlockersRequest ob:
@@ -923,6 +937,15 @@ public static class Prompts
         int count = OptionCount(r);
         if (pick.Any(i => i < 0 || i >= count)) { error = "an index names no listed option"; return null; }
         if (pick.Distinct().Count() != pick.Length) { error = "an option is named twice"; return null; }
+        if (r is LoopAnswerRequest loop)
+        {
+            // Nothing named accepts the loop; one pair (round, place) stops it there.
+            if (pairs.Length == 0) return new LoopAnswerResponse(id, p);
+            if (pairs.Length != 1 || pairs[0].Length != 2 || pairs[0][0] < 1 || pairs[0][0] > (loop.End?.Round ?? loop.Times)
+                || pairs[0][1] < 0 || pairs[0][1] >= loop.Places.Length)
+            { error = "a stop names a round of the loop and a listed place"; return null; }
+            return new LoopAnswerResponse(id, p, pairs[0][0], loop.Places[pairs[0][1]].Place);
+        }
         if (r is ChooseSourceRequest && pick.Length != 1) { error = "choose exactly one"; return null; }
         if (mode == "choice" && pick.Length != 1) { error = "choose exactly one option"; return null; }
         if (mode == "order" && pick.Length != count) { error = "order every option"; return null; }
@@ -1082,6 +1105,7 @@ public static class Prompts
         ChooseXRequest cx => cx.Most - cx.Least + 1,
         FreeCastRequest fc => fc.Options.Length + 1,
         ScryRequest sc => sc.Cards.Length,
+        LoopAnswerRequest la => la.Places.Length,
         ChooseSourceRequest cs => cs.Options.Length,
         ChooseObjectsRequest co => co.Options.Length,
         LibraryLookRequest ll => ll.Cards.Length + (ll.Destinations is { } places && places.Length > 1 ? places.Length : 0),

@@ -50,7 +50,7 @@ public enum RequestCheck { None = 0, Host = 1, Origin = 2, ContentType = 4 }
 /// only. The page reads only GET /api/state (seat 0's <see cref="HumanSeatView"/> plus the game's id and seed) and
 /// writes only POST /api/answer and POST /api/concede (and POST /api/new to start a game from the start page).
 /// </summary>
-public sealed class UiServer : IAsyncDisposable
+public sealed partial class UiServer : IAsyncDisposable
 {
     public const int HumanSeat = 0;
     public const string DefaultOpponents = BotV1Agent.AgentName;
@@ -127,6 +127,8 @@ public sealed class UiServer : IAsyncDisposable
         // "New game" on the end screen: the finished game is forgotten, so a reload shows the start page (O-27).
         app.MapPost("/api/leave", () => Json(Leave()));
         app.MapPost("/api/answer", async (HttpRequest rq) => Json(AnswerReq(await ReadBody(rq))));
+        app.MapPost("/api/resolve", async (HttpRequest rq) => Json(ResolveCall(await ReadBody(rq))));
+        app.MapPost("/api/always", async (HttpRequest rq) => Json(AlwaysCall(await ReadBody(rq))));
         app.MapPost("/api/concede", () => Json(Concede()));
         app.MapPost("/api/report", () => Json(Report()));
         app.MapGet("/api/missing", () => Json(Missing()));
@@ -296,6 +298,7 @@ public sealed class UiServer : IAsyncDisposable
             _result = null;
             _recordError = null;
             _answers.Clear();
+            ForgetResolve();
             _problem = null;
             return Guard(Advance);
         }
@@ -309,6 +312,7 @@ public sealed class UiServer : IAsyncDisposable
             if (_game.EndedBy == null && _problem == null) return Error("the game is still in progress");
             _game = null;
             _log = null;
+            ForgetResolve();
             return Ok();
         }
     }
@@ -337,29 +341,40 @@ public sealed class UiServer : IAsyncDisposable
                 var seat = _game.SeatHandle(HumanSeat);
                 rest = CardPicker.Rest(look, CardPicker.SourceText(look, seat.View(), SeatFacts.For(seat)));
             }
-            // Kept before the engine sees it, so a report after an error holds the answer that caused it.
-            _answers.Add(new HumanAnswer(requestId, pick, pairs, Cancel: back));
-            _moves.Begin(Watching(body), _game.SeatHandle(HumanSeat));
-            string? rejected = null;
-            var done = Guard(() =>
-            {
-                _o.DebugFault?.Invoke();
-                var result = _game.SubmitExternal(HumanSeat, resp);
-                if (!result.Ok)
-                {
-                    // P5, human seat: the engine's reason is shown and the request asked again; counted in the record.
-                    rejected = _lastRejection = result.Rejection?.Reason ?? "(no reason)";
-                    return;
-                }
-                _lastRejection = null;
-                var took = back ? null : Taking(req, pick, pairs, rest);
-                if (took != null) _log!.Took(_game.SeatHandle(HumanSeat), took);
-                Observe(_game, _log!);
-                if (req is SearchLibraryRequest && !back && pick.Length == 0) _log!.EmptySearch();
-                Advance();
-            });
-            return rejected != null ? Rejected(rejected) : done;
+            // A hand answer ends a resolve and clears why it stopped.
+            _resolving = null;
+            _stopped = null;
+            bool ok = true;
+            return Take(req, resp, pick, pairs, back, Watching(body), rest, ref ok);
         }
+    }
+
+    /// <summary>One answer to the engine's question, and the game on until the next: a click, or a resolve's pass.</summary>
+    private string Take(DecisionRequest req, DecisionResponse resp, int[] pick, int[][] pairs, bool back, bool watch, string? rest, ref bool ok)
+    {
+        // Kept before the engine sees it, so a report after an error holds the answer that caused it.
+        _answers.Add(new HumanAnswer(req.RequestId, pick, pairs, Cancel: back));
+        _moves.Begin(watch, _game!.SeatHandle(HumanSeat));
+        string? rejected = null;
+        var done = Guard(() =>
+        {
+            _o.DebugFault?.Invoke();
+            var result = _game.SubmitExternal(HumanSeat, resp);
+            if (!result.Ok)
+            {
+                // P5, human seat: the engine's reason is shown and the request asked again; counted in the record.
+                rejected = _lastRejection = result.Rejection?.Reason ?? "(no reason)";
+                return;
+            }
+            _lastRejection = null;
+            var took = back ? null : Taking(req, pick, pairs, rest);
+            if (took != null) _log!.Took(_game.SeatHandle(HumanSeat), took);
+            Observe(_game, _log!);
+            if (req is SearchLibraryRequest && !back && pick.Length == 0) _log!.EmptySearch();
+            Advance();
+        });
+        ok = rejected == null && done == Ok();
+        return rejected != null ? Rejected(rejected) : done;
     }
 
     // The log's words for an accepted answer to a look or a search (null when there is nothing to add).
@@ -398,6 +413,8 @@ public sealed class UiServer : IAsyncDisposable
         lock (_lock)
         {
             if (_game == null || _game.EndedBy != null) return Error("no game in progress");
+            _resolving = null;
+            _stopped = null;
             _answers.Add(new HumanAnswer(-1, Array.Empty<int>(), Array.Empty<int[]>(), Concede: true));
             _moves.Begin(false);   // the rest of the game is not played back
             return Guard(() =>
@@ -602,6 +619,7 @@ public sealed class UiServer : IAsyncDisposable
                 HumanSeatView.Write(w, _game.SeatHandle(HumanSeat));
                 HumanSeatView.WriteTypeChoice(w, _game.SeatHandle(HumanSeat), _ownDeck);
                 w.WriteEndObject();
+                if (_result == null && _problem == null) WriteResolve(w, _game.SeatHandle(HumanSeat));
                 _log!.Write(w);
                 _moves.Write(w);
                 if (_o.DebugExtra != null)

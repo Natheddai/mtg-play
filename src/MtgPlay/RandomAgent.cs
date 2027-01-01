@@ -197,6 +197,10 @@ public abstract class RandomTable : IAgent
                 return new EntryChoiceResponse(id, p, k < r.Options.Length ? r.Options[k] : NoneChoice);
             }
 
+            case LoopAnswerRequest:
+                // 733.2b: accept the proposed loop as it is, the plainest answer; no draw.
+                return new LoopAnswerResponse(id, p);
+
             case TriggerOrderRequest r:
                 // Draws: Permutation (n-1 draws).
                 return new TriggerOrderResponse(id, p, rng.Permutation(r.TriggerIds).ToImmutableArray());
@@ -439,7 +443,7 @@ public sealed class RandomAgent : RandomTable
 {
     public const string AgentName = "random-1";
     public override string Name => AgentName;
-    public override string Version => "1.9.0";
+    public override string Version => "1.10.0";
 
     protected override DecisionResponse Priority(PriorityActionRequest r, AgentContext ctx)
     {

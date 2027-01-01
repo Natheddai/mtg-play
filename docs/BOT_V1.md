@@ -545,3 +545,8 @@ by double strike), at most 21: nothing below 7, 4 at 14, 11 at 21.
 - **Refused new targets of a copy** (`ChooseCopyTargets`, e.g. "only one target for each opponent") are answered once
   with an empty list, which keeps the old targets. `random-1` and `random-2` do the same (1.9.0). Counted with the
   refused targets that were retried.
+
+## 24. 1.12.0 (play 0.20.0: engine 0.3.95)
+
+- **A proposed loop** (`LoopAnswer`, CR 733.2b) is accepted as it is: neither a round nor a place to stop at. The bot
+  never proposes one. `random-1` and `random-2` do the same (1.10.0), and draw nothing for it.

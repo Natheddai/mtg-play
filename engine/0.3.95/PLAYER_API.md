@@ -1,4 +1,4 @@
-# Player surface (`PlayerApi` 1.38.0)
+# Player surface (`PlayerApi` 1.44.0)
 
 Status: **built in engine 0.3.32** (rulings f6a4b8c and f6653ff; DECISIONS D64). This file is the surface's documentation
 and ships in `dist/engine-player-<engine version>/`. Step 1 (the walkthrough, `f6653ff`) was approved with the additions of
@@ -759,15 +759,65 @@ permanents. An ability that would cost the player their last life isn't usable (
 
 **`SeatView.MoreMana`** (`MoreManaView`): the most mana the player's permanents could still make, on top of the pool; null when none.
 - `Total`: mana paid to make mana is taken off, so a Signet beside a land adds one. Mana with a limit on its use counts.
-- `White` to `Colorless`: each colour by itself. A land that makes white or blue counts under both, so the colours add up to more than `Total`.
-- `AtLeast` (`Total`) and `ColorsAtLeast` (the colours): the number is certain, and more may be possible: a die is rolled for it, something is given up for it, life runs short, or an ability
+- `White` to `Colorless`: each colour by itself, as "up to". A land that makes white or blue counts under both, so the colours add up to more than `Total`; and a source paid for with another's mana
+  may leave fewer of a colour than it says (Plateau and Boros Signet: white 2, and one of them pays for the Signet). Never too low without `ColorsAtLeast`.
+- `AtLeast` (`Total`) and `ColorsAtLeast` (the colours): the number is certain, and more may be possible: a die is rolled for it, something is given up for it, life runs short, mana comes with life that could pay for more (0.3.90), or an ability
   can be used again and again. Show such a number as "at least".
 - Not counted: cards in hand (nobody else knows them), spells, and an ability that isn't a mana ability. The number says nothing about what a card in hand could be cast with.
 
 **`StackItemView.HitsAllCreaturesOf`, `HitsAllPermanentsOf`**: the seats whose creatures, or whose permanents, the spell or ability on the stack hits all of as it is written: it destroys, exiles, or returns
-all of them, takes control of them, deals damage to each, gives each −N/−N, or has them all sacrificed. Null: nobody's. The modes chosen count, the others don't; so does overload.
+all of them, takes control of them, deals damage to each, gives each less toughness (−N/−N, not −2/−0), or has them all sacrificed. Null: nobody's. The modes chosen count, the others don't; so does overload.
 "Each creature you don't control" names the opponents. A group that leaves some out by what they are ("without flying", "with power 4 or greater", "artifacts") isn't all. "All nonland permanents" counts as all creatures
 and not as all permanents. It says what the card reads, not what will happen: a creature may be indestructible or tougher than the damage, and a table result counts before the roll.
+
+## 4zh. Do it again, N times (1.39.0; D126)
+Engine 0.3.90, ruling ENGINE-2026-12-31-repeat-a-loop (733.2). A player does something once by hand, then proposes to repeat it. **One new request** (`LoopAnswerRequest`), one new action, one flag on a request.
+
+**1. Look.** `PlayerSeat.PreviewLoop()` → `LoopsPreview(Loops, WhyNone)`, for the seat that has priority. Ask when the player opens "Repeat", not at every view: it plays three more rounds on a private copy (I24). Each `LoopOption`:
+- `Loop`: its number, for the proposal. `Steps`: what one round does, as sentences. `WhyNot`: null, or why it can't be repeated (shown; proposing it is refused with the same words). Those that can come first, the shortest first.
+- `PerRound`: a `LoopSeatChange` for each player that one round changes something for: `Life`, `CardsDrawn` (a number, nobody knows the cards), `Poison`, `Mana` (left over) and `Permanents` by name (`Number`, `Counters`, `Power`, `Toughness`, each as a change in all). `Steady`: the next three rounds do the same by the same amounts.
+
+Something can be repeated when it began and ended at the same place: the same step, the same player with priority, the same things on the stack. Not when a die, a coin, a shuffle, a random choice or a look into a library is in it, or a choice by another player; nor when not even one more round is possible. **1.40.0:** with room for only one or two more, `Most` is 1 or 2 and `MostWhy` says why (shown; proposing more is refused with the same words); `Most` null: up to 10,000.
+
+**2. Propose.** `PriorityActionResponse(…, PriorityActionType.ProposeLoop) { Loop = …, Times = 1 to 10,000 }` (`GameEngine.MaxLoopTimes`). Never in `Available`, so no bot picks it.
+
+**3. Answer.** Each other living player in turn order gets a `LoopAnswerRequest`: `Proposer`, `Times`, `Steps`, `PerRound`, `Places` (where in a round this player gets priority: `Place`, and `Text`, "Blood Artist's triggered ability is on the stack.") and
+`End` (where a player asked before stopped it, or null). `LoopAnswerResponse` with neither `Round` nor `Place` accepts, **which is always legal and what a bot answers**. With both, the loop goes to that place in that round (from 1) and no further; it must be earlier than `End`. The player needn't say what they will do. Not cancelable.
+
+**4. It runs** inside the submit of the last answer: each choice is made again through the ordinary paths, so the log, the view and `PublicChoices` are as if it was done by hand. 1,000 rounds on a small board take about a second; 1,000 that each use up a Treasure, with 1,000 in play, minutes. Show that it is working.
+It ends after `Times` rounds, at the named place, or at the first thing that differs: another question, something else on the stack, a choice that can't be made again, a player who left, or (1.40.0) a die, coin, shuffle, random choice or look into a library that wasn't in the recorded round. The log says so in a `LoopEndedEvent` (`Rounds` done whole, `Reason`, `StoppedBy`); `LoopProposedEvent` marks its start.
+
+**5. Who stopped it must act** (733.2c): their `PriorityActionRequest` has `MustAct`, and a pass is refused until they have done something. A cast they take back doesn't count. It isn't set when they could do nothing. A bot that stops loops must look at it.
+
+An answer the loop gave has `DecisionLoggedEvent.ByLoop`, and of a list of options its request keeps those chosen. A replay that feeds answers to a new game leaves these out: the last acceptance makes them again.
+
+
+## 4zi. Play ahead on guessed cards (1.41.0; D128)
+For a bot that tries things out. `PlayerSeat.Imagine(Guess)` → `ImagineResult(Game, Refused)`: a game of its own that goes on from here by the full rules, with the cards this seat can't see as the guess says. The real game isn't changed (I24), and nothing the seat doesn't see shows in it (I26).
+- **When:** this seat has priority, declares attackers or declares blockers, and it is its own question. Not inside a cast or a resolution: play into those in the imagined game.
+- **`Guess(Definitions, Seed, Seats)`.** `Definitions`: a `CardDatabase` in which the names are looked up. `Seed`: what shuffles, dice and coins bring. `Seats`: a `SeatGuess(Seat, Hand, Library, FaceDownExile)` for each seat it says something of: definition ids, the library's top card first, one entry for every card of the zone (`SeatView.HandSize`, `LibrarySize`; for a card face down in exile **`CardView.Owner`** is new), or the list left out (`default`).
+  A null entry is a blank card: it can be drawn, held and discarded, and nobody can play it. An entry for a card the seat sees already changes nothing.
+  **Guess your own library too:** you know which cards are left in it, not their order. A card you have put on top or on the bottom is yours to put in its place.
+- **Refused** with a sentence: not your question, a list of the wrong length, a seat named twice, a name that is neither in `Definitions` nor a card you can see (the same sentence whether or not the real game has such a card), or a card that your `Definitions` hold as one the engine doesn't support (1.42.0; leave it blank).
+- **`ImaginedGame`:** `Pending` (any seat's question: you answer for everybody), `Submit`, `View(seat)`, `CardFacts(id)`, `IsOver`, `Winner`. Every kind of request can come up; answer each as in a real game. Your hand and everything public keep their ids, hidden cards have new ones. No log, and no loops to propose (§4zh).
+- A hidden commander is the first card of that name in its owner's guess (hand, then library), or nowhere. Who the commanders are stays known (903.3).
+- The same position, guess and answers give the same game. Imagining takes about 0.3 ms.
+- **`ImaginedGame.Copy()`** (1.42.0; D129): a second game that stands where this one does, **at any question**, in the middle of a cast or a resolution too. Imagine once for a guess, then copy for every line you try: a copy takes a few microseconds. The two go on apart: the same answers bring the same in both, shuffles and dice too, and nothing done in one shows in the other. To try other luck, imagine again with another `Seed`.
+- **Several threads** (1.43.0; D130): play each copy on a thread of its own, as many at once as you like, copies of one game or of several. The results are those of one thread.
+  One game is never used by two threads at once, not even to read `Pending` or `View`. The one exception is `Copy()`: several threads may copy a game that nobody is playing just then. So keep the imagined game as it is and let every thread copy it.
+  `Imagine` itself reads the real game: call it where you answer the real game's questions.
+- **What it costs** (release build, four players at turn 24, 50 answers a try, 4 cores; 0.3.95): a copy 0.003 ms; an answer 0.03 to 0.04 ms on one thread, 0.010 to 0.011 ms with four together, so about 1,800 to 2,000 tries a second; 20 to 24 KB an answer. A `View` isn't in it.
+
+## 4zj. What is on the stack, all at once (1.44.0; D131)
+`PlayerSeat.PreviewStack(int count)` → `StackPreview`: how many items from the top down are the same, and what the first `count` of them do **if nobody responds**. The game isn't changed (I24). Any seat may ask while any player has priority; the answer holds only what that seat may see (P2).
+- **`Run`**: the same ability of the same card, under the same controller, with the same targets, doing the same thing. What set them off may differ. Never more than `Run` are resolved, however large `count` is.
+- **`Resolved`**: how many the numbers stand for. **`Complete`**: all that were asked for, and every number is certain. If not, `Reasons` says why in plain sentences ("P1 has a choice to make: a target.", "Cards are drawn, and which ones isn't known.", "P2 loses the game. 2 of 3 can be told."), and the numbers are those after `Resolved` items (0: nothing can be told, before equals after).
+- **`Players`**: life, poison, hand and library size before and after, and `LoseReason` where that player loses by then (704.5). **`Gained`, `Lost`**: permanents by name, controller and count. **`Counters`**: permanents whose counters change, those that change alike in one entry with their ids.
+- **`Waiting`**: abilities these set off, by name and count. They are not resolved and in no number. When one would come before the last item asked for, `Complete` is false: in the game it goes on top of the rest and resolves first.
+- Not told: anything else that changes, such as tapped permanents, damage, power or mana.
+- Refused (`Legal` false) with a sentence: nobody has priority, an empty stack, a `count` below 1, the middle of a cast.
+- 1,000 identical triggers take about 0.2 s, four players with 1,000 tokens.
+- The wording of `Reasons` and of `WaitingAbility.Text` may change.
 
 ## 5. Runner checks without `State`
 ```csharp
@@ -807,6 +857,7 @@ its submit path says about an object id the caller sends that the seat may not s
 |---|---|---|---|
 | `MulliganRequest` | own hand ids, mulligans taken | yes (own hand) | no ids taken |
 | `BottomCardsRequest` | own hand ids, count | yes | "Card object N is not in your hand." (id only) |
+| `LoopAnswerRequest` | who proposes what, how often; one round as sentences and numbers; the places where this seat gets priority | yes: what was just played before everyone, in names of public objects only; drawn or discarded cards as a number | Round and Place only from `Places`; nothing else named |
 | `PriorityActionRequest` | step; each action's object id and definition id: own hand cards, own permanents, own command-zone cards, exiled cards it may play | yes (own or public) | **fixed:** an action not on offer naming an object the seat may not see gets one generic message, `Illegal action <action> for card <id>: not available now (wrong step, tapped, or already used).`, built without looking the object up. Before 0.3.32 `WhyCannotActivate` (`"<Name> #id is not in your hand."`, or whether the card has ability #i) and the cast branch (`"<Name> cannot be cast now…"`, `"…needs a legal target…"`) read the hidden card's definition. |
 | `TargetSelectionRequest` | the card being cast (id, definition), legal targets: permanents, players, stack items, each with ward cost | yes: the spell is announced (601.2a) and every option is public | `ValidateTarget` checks the battlefield (or the stack) first: "Target permanent N is no longer on the battlefield." (id only) |
 | `ChooseCopyTargetsRequest` | the copied spell, public options | yes | as `TargetSelectionRequest` |

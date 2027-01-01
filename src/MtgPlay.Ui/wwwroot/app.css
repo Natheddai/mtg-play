@@ -367,3 +367,18 @@ button.card { font-family: inherit; }
 .artbox .btns { display: flex; gap: .6rem; margin-top: .8rem; }
 .artbox progress { width: 100%; }
 .artbox .err { color: var(--danger); }
+
+/* Resolve all: the run's one line in the stack, and the pop-up (ruling PLAY-2027-01-01-resolve-all). */
+.runline { flex: none; }
+.runline .runtools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; }
+.runline .runtools label { white-space: nowrap; user-select: none; font-size: var(--small); }
+.runline .btn.runopen { padding: 0 .6rem; font-size: var(--small); }
+.resolveover .box { background: var(--mat-2); border: 2px solid var(--offer); max-width: 760px; width: min(760px, 92vw); max-height: 88vh; overflow: auto; }
+.resolveover .whose { margin-top: -.3rem; }
+.resolveover p { color: var(--ink); }
+.resolveover .result { font-weight: 600; }
+.resolveover .btns { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 1rem 0 .6rem; }
+.resolveover .resolvenumber { width: 7em; padding: .45rem; font: inherit; }
+.resolveover .alwaysbox { display: block; margin: .3rem 0; }
+.loopstop input { width: 6em; }
+.loopstop select { max-width: 24rem; }

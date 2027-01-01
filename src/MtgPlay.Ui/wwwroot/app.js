@@ -65,8 +65,9 @@ async function load(onlyIfChanged) {
     if (p && p.mode === "scry") sel.pairs = p.options.map(o => [o.i]);
     if (p && p.mode === "attack" && p.suggested) sel.pairs = p.suggested.map(q => q.slice());
   }
+  noteResolve();
   if (moves.length) return startPlaying(moves);
-  render();
+  if (!resolvingOnScreen()) render();
   maybeAutoPass();
 }
 // The engine's words call the players "P0" to "P3" (the seat): the page says the deck's name, or "you". Only what is shown
@@ -104,6 +105,7 @@ function passesForYou(p) {
 }
 function maybeAutoPass() {
   if (playing || paused) return;
+  if (S.resolving) return pumpResolve();
   const p = prompt_();
   if (skipWhy && (!S.game || S.game.end)) skipWhy = null;
   if (skipFrom !== null && (!S.game || S.game.end)) stopSkip();
@@ -119,6 +121,14 @@ function maybeAutoPass() {
       }
     }
   }
+  // A run on top (ruling PLAY-2027-01-01-resolve-all): never passed one by one for you. "Always" and skipping resolve it
+  // with the same stops; otherwise the pop-up, or your own passes.
+  if (S.run && p && p.kind === "PriorityActionRequest") {
+    const held = S.run.ids.some(i => heldRun.has(i));
+    if (S.game && !S.game.end && !S.game.lastRejection && (skipFrom !== null ? !skipStops(p) : S.run.always && !held && !popForced))
+      startResolve(S.run.count);
+    return;
+  }
   const passes = q => skipFrom !== null ? !skipStops(q) : passesForYou(q);
   if (!passes(p) || (S.game && (S.game.end || S.game.lastRejection))) return;
   const pass = p.options.find(o => o.action === "Pass");
@@ -128,6 +138,151 @@ function maybeAutoPass() {
     if (passes(q) && !busy && !paused && q.requestId === p.requestId) answer([pass.i]);
   }, 150);
 }
+// ------------------------------------------------------------------ resolve all (ruling PLAY-2027-01-01-resolve-all)
+// The program passes for you, a slice at a time, and says why it stopped; the page only asks it to go on, and Stop.
+let resolveStop = false, resolveTimer = null;
+let dismissed = new Set(), heldRun = new Set(), popForced = false;   // stack ids: "one at a time", and stopped by you
+let popNumber = "", popAlways = false, popFor = -1, resolveGame = null;
+function noteResolve() {
+  if (!S.game) return;
+  if (resolveGame !== S.game.id) { resolveGame = S.game.id; dismissed = new Set(); heldRun = new Set(); popForced = false; resolveStop = false; }
+  const why = S.stopped && S.stopped.why;
+  // Stopped by you, at the number you asked for, or where you must act first: the rest waits, also under "always".
+  if (why === "must") skipFrom = null;   // or skipping would start the same run again, without end
+  if (S.run && (why === "stop" || why === "done" || why === "must")) for (const i of S.run.ids) { dismissed.add(i); heldRun.add(i); }
+}
+// While a run resolves the table stays as it is and only the counts move: a redraw would replace the Stop button between
+// your press and your release, and no click would happen.
+function resolvingOnScreen() {
+  const bar = app.querySelector(".prompt.resolving");
+  if (!bar || !S.resolving || !S.game || bar.dataset.run !== S.game.id + " " + S.resolving.def) return false;
+  INDEX = null;
+  bar.querySelector(".hint").textContent = resolvedSoFar();
+  const line = app.querySelector(".runline .nm");
+  if (line && S.run) line.textContent = nameOf(S.run.def) + " ×" + big(S.run.count);
+  return true;
+}
+const resolvedSoFar = () => big(S.resolving.done) + " of " + big(S.resolving.count) + " done.";
+async function resolveCall(body) {
+  if (busy) return;
+  busy = true; note = null;
+  try {
+    const res = await post("/api/resolve", body);
+    if (!res.ok && res.error) note = "The page sent something it should not have: " + res.error;
+    if (res.stale) note = STALE;
+    if (res.crashed) note = CRASHED;
+    await load();
+  } finally { busy = false; }
+  maybeAutoPass();
+}
+function pumpResolve() {
+  if (resolveTimer) return;
+  resolveTimer = setTimeout(() => {
+    resolveTimer = null;
+    if (!S.resolving || paused) return;
+    const body = resolveStop ? { stop: true } : {};
+    resolveStop = false;
+    resolveCall(body);
+  }, 0);
+}
+function startResolve(n, always) {
+  const p = prompt_();
+  popForced = false;
+  resolveStop = false;
+  resolveCall({ requestId: p.requestId, count: n, always: !!always });
+}
+async function setAlways(def, on) {
+  await post("/api/always", { def, on });
+  await load();
+}
+const big = n => n.toLocaleString("en-US");
+const whose = c => c === view().you.seat ? "your" : seatName(c) + "’s";
+function popDue(p) {
+  return !!S.run && !!S.run.all && !S.resolving && !playing && !S.game.end && !S.game.lastRejection && skipFrom === null
+    && !!p && p.kind === "PriorityActionRequest" && (popForced || (!S.run.always && S.run.ids.some(i => !dismissed.has(i))));
+}
+// The engine's preview in sentences. Only the numbers it gives; nothing is worked out here.
+function outcomeLines(o) {
+  const me = view().you.seat;
+  const lines = [];
+  const who = s => s === me ? "you" : seatName(s);
+  const does = (s, mine, theirs) => s === me ? "you " + mine : seatName(s) + " " + theirs;
+  for (const x of o.players) {
+    const own = x.seat === me ? "your" : seatName(x.seat) + "’s";
+    if (x.life[0] !== x.life[1]) lines.push(does(x.seat, "go", "goes") + " from " + big(x.life[0]) + " to " + big(x.life[1]) + " life");
+    if (x.poison[0] !== x.poison[1]) lines.push(does(x.seat, "go", "goes") + " from " + big(x.poison[0]) + " to " + big(x.poison[1]) + " poison counters");
+    if (x.hand[0] !== x.hand[1]) lines.push(own + " hand goes from " + big(x.hand[0]) + " to " + big(x.hand[1]) + " cards");
+    if (x.library[0] !== x.library[1]) lines.push(own + " library goes from " + big(x.library[0]) + " to " + big(x.library[1]) + " cards");
+    if (x.lose) lines.push(does(x.seat, "lose", "loses") + " the game (" + x.lose + ")");
+  }
+  for (const g of o.gained) lines.push(does(g.controller, "get", "gets") + " " + big(g.count) + " × " + g.name + (g.token ? " (token)" : ""));
+  for (const g of o.lost) lines.push(big(g.count) + " × " + g.name + " of " + who(g.controller) + (g.count === 1 ? " leaves" : " leave") + " the battlefield");
+  for (const c of o.counters) lines.push((c.count > 1 ? big(c.count) + " × " : "") + c.name + " (" + whose(c.controller) + "): " + c.kind + " counters go from " + big(c.n[0]) + " to " + big(c.n[1]) + (c.count > 1 ? " on each" : ""));
+  return lines;
+}
+function resolvePopup() {
+  const run = S.run, p = prompt_(), name = nameOf(run.def);
+  if (popFor !== p.requestId) { popFor = p.requestId; popNumber = String(Math.min(10, run.count)); popAlways = run.always; }
+  const trigger = run.kind === "TriggeredAbility";
+  const each = run.each.complete ? outcomeLines(run.each) : [];
+  const top = view().stack[view().stack.length - 1];
+  const all = outcomeLines(run.all);
+  const waiting = run.all.waiting.map(w => w.name + " ×" + big(w.count) + " (" + whose(w.controller) + ")");
+  const total = [];
+  if (run.all.complete) total.push(el("p", { class: "result" }, "If they all resolve: " + (all.length ? all.join("; ") + "." : "no change to anyone’s life, cards, permanents or counters.")));
+  else {
+    total.push(el("p", { class: "result warnline" }, "⚠ The full result can’t be worked out. " + run.all.reasons.map(r => r.t).join(" ")));
+    if (run.all.resolved > 0) total.push(el("p", { class: "result" }, "Counting the first " + big(run.all.resolved) + " only: " + (all.length ? all.join("; ") + "." : "no change to anyone’s life, cards, permanents or counters.")));
+  }
+  if (waiting.length) total.push(el("p", {}, "Sets off more, not counted above: " + waiting.join(", ") + "."));
+  const close = () => { popForced = false; for (const i of run.ids) dismissed.add(i); render(); maybeAutoPass(); };
+  const go = n => { for (const i of run.ids) dismissed.add(i); startResolve(n, popAlways); };
+  const some = () => { const n = Math.floor(Number(popNumber)); if (n >= 1) go(Math.min(n, run.count)); };
+  return el("div", { class: "over resolveover", role: "dialog", "aria-modal": "true", "aria-label": "resolve all",
+      on: { keydown: e => { if (e.key === "Escape") close(); } } },
+    el("div", { class: "box" },
+      el("h2", {}, name + (trigger ? " triggered " + big(run.count) + " times" : " is on the stack " + big(run.count) + " times")),
+      el("p", { class: "whose" }, cap(whose(run.controller)) + (trigger ? " triggers" : " spells or abilities")),
+      el("p", {}, "Each one: " + (each.length ? each.join("; ") + "." : top && top.description ? plain(top.description) : "see the card.")),
+      total,
+      el("div", { class: "btns" },
+        el("button", { class: "btn primary resolveall", on: { click: () => go(run.count) } }, "Resolve all " + big(run.count)),
+        el("button", { class: "btn oneatatime", on: { click: close } }, "One at a time"),
+        el("input", { type: "number", class: "resolvenumber", min: 1, max: run.count, value: popNumber, "aria-label": "how many to resolve",
+          on: { input: e => { popNumber = e.target.value; }, keydown: e => { if (e.key === "Enter") some(); } } }),
+        el("button", { class: "btn resolvesome", on: { click: some } }, "Resolve this many")),
+      el("label", { class: "alwaysbox" }, el("input", { type: "checkbox", checked: popAlways, on: { change: e => { popAlways = e.target.checked; } } }),
+        " Always resolve all for " + name + " this game"),
+      el("p", { class: "lognote" }, "Stops by itself if someone responds or you have a choice to make.")));
+}
+// Why the last resolve ended, for the prompt line.
+function stoppedLine() {
+  const s = S.stopped;
+  if (!s) return "";
+  const name = nameOf(s.def), done = " Resolved " + big(s.done) + " of " + name + ".";
+  switch (s.why) {
+    case "new": return "Stopped: " + nameOf(s.newDef) + " (" + whose(s.newController) + ") went on the stack." + done;
+    case "choice": return "Stopped: you have a choice to make." + done;
+    case "stop": return "Stopped, as you asked." + done;
+    case "must": return "Stopped: you must do something before you can pass." + done;
+    case "refused": return "Stopped: the game refused a pass." + done;
+    case "over": return "";
+    default: return "Done." + done;
+  }
+}
+function runLine() {
+  const run = S.run, name = nameOf(run.def), p = prompt_();
+  const trigger = run.kind === "TriggeredAbility";
+  return el("div", { class: "stackitem runline " + colorClass(run.def), on: { mouseenter: () => pointAt(run.def, null, null) } },
+    el("div", { class: "nm" }, name + " ×" + big(run.count)),
+    el("div", { class: "sub" }, cap(whose(run.controller)) + (trigger ? " triggers" : " spells or abilities")),
+    el("div", { class: "runtools" },
+      el("label", {}, el("input", { type: "checkbox", class: "runalways", checked: run.always,
+        on: { change: e => setAlways(run.def, e.target.checked) } }), " Always resolve all"),
+      !S.resolving && run.all && p && p.kind === "PriorityActionRequest"
+        ? el("button", { class: "btn runopen", on: { click: () => { popForced = true; popFor = -1; render(); } } }, "Resolve…") : null));
+}
+
 // ------------------------------------------------------------------ play speed: the computer players' moves, one at a time
 // Screen only: the program has already played them when they arrive, and each move carries what your seat could see
 // then. How long each speed holds a move, in milliseconds, is said here and nowhere else.
@@ -509,7 +664,7 @@ function el(tag, attrs, ...kids) {
 function offers() {
   const p = prompt_();
   const o = { byOid: new Map(), bySeat: new Map(), bySid: new Map(), loose: [] };
-  if (!p) return o;
+  if (!p || S.resolving) return o;   // while a run resolves, nothing on the table is offered
   const add = (map, key, entry) => { if (!map.has(key)) map.set(key, []); map.get(key).push(entry); };
   if (p.kind === "PriorityActionRequest") {
     for (const a of p.options) {
@@ -805,7 +960,12 @@ function render() {
     sel.focused = true;
   }
   if (playing) { markMove(); app.querySelector(".prompt .next").focus(); }
+  else if (S.resolving && !S.game.end) app.querySelector(".resolvestop").focus();   // Enter stops
   if (S.game.end && !playing) app.append(endOverlay());
+  else if (popDue(p)) {
+    app.append(resolvePopup());
+    if (!app.querySelector(".resolveover :focus")) app.querySelector(".resolveall").focus();
+  }
 }
 
 const pointedPanel = () => el("div", { class: "panel pointedpanel" }, el("h3", {}, "Card you point at"), el("div", { id: "detail" }));
@@ -1501,8 +1661,10 @@ function drawPointed() {
 }
 
 function stackList() {
-  const st = view().stack;
+  let st = view().stack;
   if (!st.length) return el("p", { class: "list" }, "Empty");
+  const line = S.run ? runLine() : null;
+  if (line) { const ids = new Set(S.run.ids); st = st.filter(s => !ids.has(s.sid)); }
   return el("div", { class: "stack" }, st.map(s => {
     const offered = OFF.bySid.has(s.sid);
     const picked = offered && OFF.bySid.get(s.sid).some(o => sel.picks.includes(o.i));
@@ -1514,7 +1676,7 @@ function stackList() {
       s.description ? el("div", { class: "sub" }, s.description) : null,
       s.x !== undefined && !(s.description || "").includes("X = ") ? el("div", { class: "sub" }, "X = " + s.x) : null,
       s.targets.length ? el("div", { class: "sub" }, "Targets: " + s.targets.map(targetText).join(", ")) : null);
-  }));
+  }), line);
 }
 
 // What is in effect: a line for each permanent with a choice made as it entered (equal lines grouped), then the effects
@@ -1592,6 +1754,9 @@ function promptBar(p) {
   const parts = [];
   if (S.game.end) return el("section", { class: "prompt waiting" }, "The game is over.");
   if (!p) return el("section", { class: "prompt waiting" }, "Waiting for the other players…");
+  if (S.resolving) return el("section", { class: "prompt resolving", "data-run": S.game.id + " " + S.resolving.def },
+    el("div", {}, el("b", {}, "Resolving " + nameOf(S.resolving.def)), el("p", { class: "hint" }, resolvedSoFar())),
+    el("div", { class: "btns" }, el("button", { class: "btn primary resolvestop", on: { click: () => { resolveStop = true; skipFrom = null; } } }, "Stop")));
   const btn = (label, f, cls, dis) => el("button", { class: "btn " + (cls || ""), disabled: dis, on: { click: f } }, label);
   let ask = "", hint = "", btns = [];
   switch (p.kind) {
@@ -1609,7 +1774,8 @@ function promptBar(p) {
       const n = p.options.filter(o => o.action !== "Pass").length;
       hint = n ? "Glowing cards can be played or used. Dim ones are offered but you may lack the mana." : "Nothing to play right now.";
       const pass = p.options.find(o => o.action === "Pass");
-      if (p.nothingToDo && autoPass) hint = "Nothing you can do: passing for you.";
+      if (S.run) hint = "Pass resolves one of " + nameOf(S.run.def) + " ×" + big(S.run.count) + ".";
+      else if (p.nothingToDo && autoPass) hint = "Nothing you can do: passing for you.";
       else if (passesForYou(p)) hint = "Nothing is happening: passing for you.";
       btns = pass ? [btn(passLabel(), () => answer([pass.i]), "primary")] : [];
       if (skipFrom !== null) { hint = "Skipping until your turn."; btns.push(btn("Stop skipping", () => stopSkip(), "picked")); }
@@ -1805,11 +1971,25 @@ function promptBar(p) {
       hint = (p.description ? plain(p.description) + " " : "")
         + (p.kind === "TriggerOrderRequest" ? "The first one you click resolves last. " : p.kind === "ReplacementOrderRequest" ? "The first one you click applies first. " : p.kind === "ArrangeLibraryTopRequest" ? "The first one you click ends up on top. " : "") + "Click them in the order you want, or keep the order shown.";
       btns = orderButtons(p); break;
+    case "LoopAnswerRequest": {
+      // 733.2b: another player repeats what they did; you let it happen, or name where it stops.
+      ask = cap(seatName(p.proposer)) + " wants to repeat this " + big(p.times) + " times";
+      hint = "Each time: " + p.steps.map(x => x.t).join(" ") + " You can let it happen, or stop it at a moment when you may act.";
+      btns = [btn("Let it happen", () => answer([], []), "primary")];
+      if (p.options.length) {
+        const round = el("input", { type: "number", class: "looproundn", min: 1, max: p.lastRound, value: 1, "aria-label": "stop at this time" });
+        const place = el("select", { class: "loopplace", "aria-label": "stop when" }, p.options.map(o => el("option", { value: o.i }, o.label)));
+        btns.push(el("span", { class: "loopstop" }, "Stop at time ", round, " when ", place, " ",
+          btn("Stop it there", () => answer([], [[Math.floor(Number(round.value) || 0), Number(place.value)]]))));
+      }
+      break;
+    }
     default:
       ask = "The game asked a question this page cannot answer yet.";
       hint = "You can concede; the other players then finish the game.";
       btns = [btn("Concede", concede, "warn")];
   }
+  if (S.stopped) hint = stoppedLine() + " " + hint;
   if (p.cancelable) btns = btns.concat([btn("Back", back)]);   // 0.1.12: every prompt the engine marks cancelable
   // The picker is a row of its own, under the question, its buttons and its hint.
   const picker = btns.filter(b => b.classList.contains("cardpicker"));
@@ -2208,12 +2388,27 @@ function cardBtn(def, label, f, cls) {
   if (def) Object.assign(on, cardEvents(def, null, null));
   return el("button", { class: "btn" + (cls ? " " + cls : ""), on }, label);
 }
+// 603.3b: your identical triggers are one line, moved as a block. Other orders list every item.
+function orderBlocks(p) {
+  const blocks = new Map();
+  for (const o of p.options) {
+    const key = p.kind === "TriggerOrderRequest" && o.text !== undefined ? JSON.stringify([o.label, o.text, o.cause || ""]) : o.i;
+    if (!blocks.has(key)) blocks.set(key, []);
+    blocks.get(key).push(o);
+  }
+  return [...blocks.values()];
+}
 function orderButtons(p) {
   const out = [];
-  for (const o of p.options) {
-    const at = sel.picks.indexOf(o.i);
+  const blocks = orderBlocks(p);
+  const picked = new Set(sel.picks);
+  const order = blocks.filter(b => picked.has(b[0].i)).sort((a, b) => sel.picks.indexOf(a[0].i) - sel.picks.indexOf(b[0].i));
+  for (const block of blocks) {
+    const o = block[0];
+    const at = order.indexOf(block);
     const pickIt = () => {
-      if (at >= 0) sel.picks.splice(at, 1); else sel.picks.push(o.i);
+      if (at >= 0) { const mine = new Set(block.map(x => x.i)); sel.picks = sel.picks.filter(i => !mine.has(i)); }
+      else sel.picks = sel.picks.concat(block.map(x => x.i));
       if (sel.picks.length === p.options.length) return answer(sel.picks.slice());
       render();
     };
@@ -2221,10 +2416,10 @@ function orderButtons(p) {
     if (o.text === undefined) out.push(cardBtn(o.def, place + optionText(p, o), pickIt, at >= 0 ? "picked" : ""));
     // Rows are numbered as listed, so two that read the same can still be told apart.
     else out.push(el("button", { class: "btn orderrow" + (at >= 0 ? " picked" : ""), on: { click: pickIt } },
-      el("strong", {}, place + o.label + " (" + (o.i + 1) + ")"), el("span", { class: "abtext" }, o.text),
+      el("strong", {}, place + (block.length > 1 ? big(block.length) + " × " + o.label : o.label + " (" + (o.i + 1) + ")")), el("span", { class: "abtext" }, o.text),
       o.cause ? el("span", { class: "lognote" }, "Because: " + o.cause) : null));
   }
-  out.push(el("button", { class: "btn primary", on: { click: () => answer(p.options.map(o => o.i)) } }, "Keep this order"));
+  out.push(el("button", { class: "btn primary", on: { click: () => answer(blocks.flatMap(b => b.map(o => o.i))) } }, "Keep this order"));
   return out;
 }
 
