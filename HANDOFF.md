@@ -5,7 +5,8 @@ Replaced each slice. Full text of older items: `docs/archive/handoff-archive.md`
 
 ## State <!-- budget 1100 -->
 - **Version:** play 0.19.0 (optional card art; no friends zip until all planned work is in).
-- **Card art:** `CardArt.cs`; pictures only in local app data; P7's one exception (`ArtTests.cs`).
+- **Card art:** `CardArt.cs`; pictures only in local app data; P7's one exception (`ArtTests.cs`). Review fix (PR 40):
+  the pointed picture shows whole (`screen.mjs`).
 - **Pins:** engine 0.3.89 (`engine/0.3.89/PLAYER_API.md`); decks compiler `af253b9`, 303 of 305 lines (two banding
   lands are basics).
 - **Agents:** random-1 and random-2 1.9.0; bot-v1 1.11.0, `default@1.11.0` (`docs/BOT_V1.md` §23), is what the page
