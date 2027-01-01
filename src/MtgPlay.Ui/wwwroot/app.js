@@ -67,7 +67,7 @@ async function load(onlyIfChanged) {
   }
   noteResolve();
   if (moves.length) return startPlaying(moves);
-  render();
+  if (!resolvingOnScreen()) render();
   maybeAutoPass();
 }
 // The engine's words call the players "P0" to "P3" (the seat): the page says the deck's name, or "you". Only what is shown
@@ -147,9 +147,22 @@ function noteResolve() {
   if (!S.game) return;
   if (resolveGame !== S.game.id) { resolveGame = S.game.id; dismissed = new Set(); heldRun = new Set(); popForced = false; resolveStop = false; }
   const why = S.stopped && S.stopped.why;
-  // Stopped by you, or at the number you asked for: the rest waits, also under "always".
-  if (S.run && (why === "stop" || why === "done")) for (const i of S.run.ids) { dismissed.add(i); heldRun.add(i); }
+  // Stopped by you, at the number you asked for, or where you must act first: the rest waits, also under "always".
+  if (why === "must") skipFrom = null;   // or skipping would start the same run again, without end
+  if (S.run && (why === "stop" || why === "done" || why === "must")) for (const i of S.run.ids) { dismissed.add(i); heldRun.add(i); }
 }
+// While a run resolves the table stays as it is and only the counts move: a redraw would replace the Stop button between
+// your press and your release, and no click would happen.
+function resolvingOnScreen() {
+  const bar = app.querySelector(".prompt.resolving");
+  if (!bar || !S.resolving || !S.game || bar.dataset.run !== S.game.id + " " + S.resolving.def) return false;
+  INDEX = null;
+  bar.querySelector(".hint").textContent = resolvedSoFar();
+  const line = app.querySelector(".runline .nm");
+  if (line && S.run) line.textContent = nameOf(S.run.def) + " ×" + big(S.run.count);
+  return true;
+}
+const resolvedSoFar = () => big(S.resolving.done) + " of " + big(S.resolving.count) + " done.";
 async function resolveCall(body) {
   if (busy) return;
   busy = true; note = null;
@@ -651,7 +664,7 @@ function el(tag, attrs, ...kids) {
 function offers() {
   const p = prompt_();
   const o = { byOid: new Map(), bySeat: new Map(), bySid: new Map(), loose: [] };
-  if (!p) return o;
+  if (!p || S.resolving) return o;   // while a run resolves, nothing on the table is offered
   const add = (map, key, entry) => { if (!map.has(key)) map.set(key, []); map.get(key).push(entry); };
   if (p.kind === "PriorityActionRequest") {
     for (const a of p.options) {
@@ -947,6 +960,7 @@ function render() {
     sel.focused = true;
   }
   if (playing) { markMove(); app.querySelector(".prompt .next").focus(); }
+  else if (S.resolving && !S.game.end) app.querySelector(".resolvestop").focus();   // Enter stops
   if (S.game.end && !playing) app.append(endOverlay());
   else if (popDue(p)) {
     app.append(resolvePopup());
@@ -1740,8 +1754,8 @@ function promptBar(p) {
   const parts = [];
   if (S.game.end) return el("section", { class: "prompt waiting" }, "The game is over.");
   if (!p) return el("section", { class: "prompt waiting" }, "Waiting for the other players…");
-  if (S.resolving) return el("section", { class: "prompt resolving" },
-    el("div", {}, el("b", {}, "Resolving " + nameOf(S.resolving.def)), el("p", { class: "hint" }, big(S.resolving.done) + " of " + big(S.resolving.count) + " done.")),
+  if (S.resolving) return el("section", { class: "prompt resolving", "data-run": S.game.id + " " + S.resolving.def },
+    el("div", {}, el("b", {}, "Resolving " + nameOf(S.resolving.def)), el("p", { class: "hint" }, resolvedSoFar())),
     el("div", { class: "btns" }, el("button", { class: "btn primary resolvestop", on: { click: () => { resolveStop = true; skipFrom = null; } } }, "Stop")));
   const btn = (label, f, cls, dis) => el("button", { class: "btn " + (cls || ""), disabled: dis, on: { click: f } }, label);
   let ask = "", hint = "", btns = [];
@@ -1958,7 +1972,7 @@ function promptBar(p) {
         + (p.kind === "TriggerOrderRequest" ? "The first one you click resolves last. " : p.kind === "ReplacementOrderRequest" ? "The first one you click applies first. " : p.kind === "ArrangeLibraryTopRequest" ? "The first one you click ends up on top. " : "") + "Click them in the order you want, or keep the order shown.";
       btns = orderButtons(p); break;
     case "LoopAnswerRequest": {
-      // 732.2b: another player repeats what they did; you let it happen, or name where it stops.
+      // 733.2b: another player repeats what they did; you let it happen, or name where it stops.
       ask = cap(seatName(p.proposer)) + " wants to repeat this " + big(p.times) + " times";
       hint = "Each time: " + p.steps.map(x => x.t).join(" ") + " You can let it happen, or stop it at a moment when you may act.";
       btns = [btn("Let it happen", () => answer([], []), "primary")];

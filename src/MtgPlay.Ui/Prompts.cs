@@ -577,7 +577,7 @@ public static class Prompts
                 break;
             case TriggerOrderRequest t: w.WriteString("description", t.Description); break;
             case LoopAnswerRequest la:
-                // 732.2b: who proposes what, as the engine's sentences; where this seat could stop it.
+                // 733.2b: who proposes what, as the engine's sentences; where this seat could stop it.
                 w.WriteNumber("proposer", la.Proposer);
                 w.WriteNumber("times", la.Times);
                 // A stop must be earlier than one asked for before it: the last round it may name.

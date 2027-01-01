@@ -16,6 +16,7 @@ public static partial class Program
         Test("resolve all: stops at a response", ResolveResponse);
         Test("resolve all: Always starts by itself and can be turned off", ResolveAlways);
         Test("resolve all: 1,000 identical triggers, four seats", ResolveThousand);
+        Test("resolve all: Stop takes the first press, held by the mouse or Enter, in a browser", ResolveStopPress);
     }
 
     private const string Life = """{"node": "gainLife", "target": {"controller": "you", "of": "player"}, "amount": 1}""";
@@ -234,5 +235,20 @@ public static partial class Program
         Eq(StoppedAt(state), ("done", 1000), "all of them");
         Eq(OnlyPasses(ui, from), 1000, "one pass each");
         Console.WriteLine($"    1,000 triggers: the state with the pop-up {show:0.00} s, Resolve all {took:0.0} s");
+    }
+
+    private static void ResolveStopPress()
+    {
+        using var ui = new Ui(UiOpts(transform: ResolveBoard(false, Warden(), Army(1000))));
+        ToRun(ui, new[] { "test_warden" }, 1000);
+        var script = Path.Combine(Directory.GetParent(DecksDir)!.FullName, "tools", "verify", "stop.mjs");
+        var start = new ProcessStartInfo("node") { RedirectStandardOutput = true, RedirectStandardError = true };
+        start.ArgumentList.Add(script);
+        start.ArgumentList.Add(ui.Server.Url);
+        using var node = Process.Start(start)!;
+        var errors = node.StandardError.ReadToEndAsync();
+        var said = node.StandardOutput.ReadToEndAsync();
+        if (!node.WaitForExit(120_000)) { node.Kill(true); throw new Exception("stop.mjs did not finish"); }
+        Assert(node.ExitCode == 0, said.Result + errors.Result);
     }
 }

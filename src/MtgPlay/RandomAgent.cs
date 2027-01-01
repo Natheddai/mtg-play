@@ -198,7 +198,7 @@ public abstract class RandomTable : IAgent
             }
 
             case LoopAnswerRequest:
-                // 732.2b: accept the proposed loop as it is, the plainest answer; no draw.
+                // 733.2b: accept the proposed loop as it is, the plainest answer; no draw.
                 return new LoopAnswerResponse(id, p);
 
             case TriggerOrderRequest r:

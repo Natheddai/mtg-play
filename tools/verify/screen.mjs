@@ -377,6 +377,18 @@ try {
   await page.eval("if (largeText) toggleLarge()");
   await sleep(200);
 
+  // A stop because you must act first holds the run: "Always" and skipping would start it again without end.
+  {
+    const before = await page.eval("view().prompt");
+    await page.eval("(" + madeRun + ")(false)");
+    const held = await page.eval(`(() => { const real = startResolve; let started = 0; startResolve = () => started++;
+      S.run.always = true; S.stopped = { why: "must", def: "x0", done: 1 }; skipFrom = view().turn;
+      noteResolve(); maybeAutoPass(); const r = { started, skipping: skipFrom !== null };
+      startResolve = real; delete S.run; delete S.stopped; heldRun = new Set(); dismissed = new Set(); return r; })()`);
+    if (held.started || held.skipping) fault(label + "resolve", "a forced action does not hold the run: " + JSON.stringify(held));
+    await page.eval("view().prompt = " + JSON.stringify(before) + "; render()");
+  }
+
   // The order question: identical triggers are one line, and it moves them as a block.
   {
     const before = await page.eval("({ prompt: view().prompt, answer: 0 }).prompt");

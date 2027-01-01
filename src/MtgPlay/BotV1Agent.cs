@@ -224,7 +224,7 @@ public sealed partial class BotV1Core
                 if (r.EntryKind == "creatureType" && !r.Options.IsDefaultOrEmpty) mine = OwnType(r.Options);
                 return new EntryChoiceResponse(id, p, mine ?? (r.Options.IsDefaultOrEmpty ? RandomTable.NoneChoice : r.Options[0]));
             case LoopAnswerRequest:
-                // 732.2b: accept a proposed loop as it is (§24).
+                // 733.2b: accept a proposed loop as it is (§24).
                 return new LoopAnswerResponse(id, p);
             case TriggerOrderRequest r:
                 return new TriggerOrderResponse(id, p, r.TriggerIds);
