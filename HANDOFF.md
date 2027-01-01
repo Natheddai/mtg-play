@@ -5,7 +5,7 @@ Replaced each slice. Full text of older items: `docs/archive/handoff-archive.md`
 
 ## State <!-- budget 1100 -->
 - **Version:** play 0.20.0 ("Resolve all"; no friends zip until all planned work is in).
-- **Resolve all:** `Resolve.cs` (only Pass, stops listed there; `ResolveTests.cs`); a run is the engine's `PreviewStack`.
+- **Resolve all:** `Resolve.cs` (only Pass, stops listed there; `ResolveTests.cs`); a run is the engine's `PreviewStack`; the table is not redrawn during a run, so Stop keeps its click (`tools/verify/stop.mjs`).
 - **Card art:** `CardArt.cs`; pictures only in local app data; P7 exception (`ArtTests.cs`).
 - **Pins:** engine 0.3.95 (`engine/0.3.95/PLAYER_API.md`); decks compiler `af253b9`, 303 of 305 lines (two banding
   lands are basics).
