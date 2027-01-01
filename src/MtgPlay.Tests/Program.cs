@@ -124,6 +124,7 @@ public static partial class Program
         ScreenBTests();
         ScreenCTests();
         CardPickerTests();
+        SpeedTests();
         TriggerTargetTests();
         P6Tests();
         BugReportTests();

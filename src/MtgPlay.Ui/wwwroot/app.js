@@ -47,13 +47,15 @@ async function load(onlyIfChanged) {
   const r = await fetch("/api/state", { cache: "no-store" });
   const text = await r.text();
   if (gone) return;   // Quit was pressed while this was on its way: keep the last page
-  if (onlyIfChanged && (text === shown || busy)) return;   // nothing new: leave the page, and an open menu, alone
+  if (onlyIfChanged && (text === shown || busy || playing)) return;   // nothing new: leave the page, and an open menu, alone
   if (onlyIfChanged) hideMenu();
   shown = text;
   const before = S && S.play;
   S = JSON.parse(text);
   // Another version took over the address while this window stayed open: load its page.
   if (before && S.play !== before) return location.reload();
+  stopPlaying();
+  const moves = takeMoves();
   const p = prompt_();
   if (!p || p.requestId !== sel.requestId) {
     sel = fresh(p ? p.requestId : -1);
@@ -62,6 +64,7 @@ async function load(onlyIfChanged) {
     if (p && p.mode === "scry") sel.pairs = p.options.map(o => [o.i]);
     if (p && p.mode === "attack" && p.suggested) sel.pairs = p.suggested.map(q => q.slice());
   }
+  if (moves.length) return startPlaying(moves);
   render();
   maybeAutoPass();
 }
@@ -79,6 +82,7 @@ function passesForYou(p) {
   return !!p && p.kind === "PriorityActionRequest" && ((autoPass && p.nothingToDo) || (onlyHappening && p.quiet && !note));
 }
 function maybeAutoPass() {
+  if (playing || paused) return;
   const p = prompt_();
   if (skipWhy && (!S.game || S.game.end)) skipWhy = null;
   if (skipFrom !== null && (!S.game || S.game.end)) stopSkip();
@@ -100,8 +104,131 @@ function maybeAutoPass() {
   if (!pass) return;
   setTimeout(() => {
     const q = prompt_();
-    if (passes(q) && !busy && q.requestId === p.requestId) answer([pass.i]);
+    if (passes(q) && !busy && !paused && q.requestId === p.requestId) answer([pass.i]);
   }, 150);
+}
+// ------------------------------------------------------------------ play speed: the computer players' moves, one at a time
+// Screen only: the program has already played them when they arrive, and each move carries what your seat could see
+// then. How long each speed holds a move, in milliseconds, is said here and nowhere else.
+const SPEEDS = { instant: ["Instant", 0], fast: ["Fast", 700], normal: ["Normal", 1600], slow: ["Slow", 3500], step: ["Step", Infinity] };
+let speed = SPEEDS[localStorage.getItem("speed")] ? localStorage.getItem("speed") : "instant";
+let paused = false;      // holds the moves and the passing made for you, at any speed
+let playing = null;      // { moves, i, view, timer } while moves are being shown
+let seenMove = null;     // the last move already taken up; null until the page has loaded once
+let lastMoveKey = null;  // identical triggers count as one move, also across your passes
+
+const watching = () => speed !== "instant" && skipFrom === null;
+function takeMoves() {
+  const moves = S.moves || [];
+  const unseen = seenMove === null ? [] : moves.filter(m => m.seq > seenMove);
+  seenMove = S.moveSeq || 0;
+  return S.game && watching() ? unseen : [];
+}
+function stopPlaying() { if (playing) { clearTimeout(playing.timer); playing = null; } }
+function startPlaying(moves) {
+  playing = { moves, i: -1, view: null, timer: null };
+  nextMove();
+}
+function nextMove() {
+  if (!playing) return;
+  clearTimeout(playing.timer);
+  let m;
+  do { m = playing.moves[++playing.i]; } while (m && m.key && m.key === lastMoveKey);
+  if (!m) { endPlaying(); return; }
+  lastMoveKey = m.key || null;
+  // A move without its own picture (a very large table) keeps the one before it.
+  playing.view = { ...(m.view || playing.view || S.view), prompt: null };
+  render();
+  holdMove();
+}
+function holdMove() {
+  if (!playing) return;
+  clearTimeout(playing.timer);
+  const ms = SPEEDS[speed][1];
+  if (!paused && ms !== Infinity) playing.timer = setTimeout(nextMove, ms);
+}
+function endPlaying() { stopPlaying(); render(); maybeAutoPass(); }
+function setSpeed(k) {
+  speed = k;
+  localStorage.setItem("speed", k);
+  if (playing && k === "instant") return endPlaying();
+  render();
+  holdMove();
+}
+function togglePause() {
+  paused = !paused;
+  render();
+  if (playing) holdMove(); else maybeAutoPass();
+}
+function speedControl() {
+  return el("span", { class: "speeds", role: "group", "aria-label": "how fast the computer players’ moves are shown" }, el("span", {}, "Speed"),
+    Object.entries(SPEEDS).map(([k, [title]]) => el("button", { class: "btn quiet speed" + (speed === k ? " picked" : ""), "data-speed": k,
+      "aria-pressed": speed === k ? "true" : "false", on: { click: () => setSpeed(k) } }, (speed === k ? "✓ " : "") + title)),
+    el("button", { class: "btn quiet pause" + (paused ? " picked" : ""), "aria-pressed": paused ? "true" : "false", on: { click: togglePause } }, paused ? "Resume" : "Pause"));
+}
+
+const currentMove = () => playing && playing.moves[playing.i];
+const times = n => n > 1 ? " ×" + n.toLocaleString("en-US") : "";
+const moveTargets = m => {
+  const seen = new Map();
+  for (const i of m.items) for (const t of i.targets) seen.set(t.type + (t.seat ?? t.sid ?? t.oid), t);
+  return [...seen.values()];
+};
+const moveTargetName = t => t.type === "Player" ? seatName(t.seat) : t.def ? nameOf(t.def) : targetText(t);
+function moveHeadline(m) {
+  const who = deckOf(m.seat) || "Player " + (m.seat + 1), card = nameOf(m.items[0].def) + times(m.items[0].n);
+  switch (m.kind) {
+    case "land": return who + ": " + card + " comes into play";
+    case "spell": return who + " casts " + card;
+    case "copy": return who + ": a copy of " + card + " is put on the stack";
+    case "ability": return who + " activates " + card;
+    case "trigger": return who + ": a trigger of " + card + " finishes";
+    case "attack": return who + " attacks " + [...new Set(moveTargets(m).map(moveTargetName))].join(" and ");
+    default: return who + " blocks";
+  }
+}
+function movePanel() {
+  const m = currentMove();
+  const board = new Map(view().battlefield.map(p => [p.oid, p]));
+  const big = (def, p, cls) => el("div", { class: "card big " + colorClass(def, p ? p.colors : null, p) + (cls || "") }, cardBody(def, p || null, true));
+  const targets = moveTargets(m);
+  const combat = m.kind === "attack" || m.kind === "block";
+  return el("div", { class: "panel movepanel", role: "status", "data-scroll": "move" + m.seq },
+    el("h3", {}, moveHeadline(m)),
+    m.description ? el("p", { class: "what" }, plain(m.description)) : null,
+    m.items.map(i => [
+      combat ? el("p", { class: "what" }, nameOf(i.def) + times(i.n) + (m.kind === "attack" ? " attacks " : " blocks ") + countWords(i.targets.map(moveTargetName))) : null,
+      big(i.def, board.get(i.oids[0])),
+    ]),
+    targets.length && !combat ? el("p", { class: "what targetline" }, "Targets: ", el("b", {}, countWords(targets.map(moveTargetName)))) : null,
+    m.kind === "attack" ? null : targets.filter(t => t.def).slice(0, 4).map(t => big(t.def, board.get(t.oid), " movetarget")));
+}
+function playBar() {
+  const m = currentMove();
+  return el("section", { class: "prompt playing" },
+    el("span", { class: "ask" }, moveHeadline(m)),
+    el("div", { class: "btns" },
+      el("button", { class: "btn primary next", on: { click: nextMove } }, "Next"),
+      el("button", { class: "btn", on: { click: () => { stopPlaying(); startSkip(); } } }, "Skip until my turn")),
+    el("span", { class: "hint" }, "Move " + (playing.i + 1) + " of " + playing.moves.length + ". " +
+      (paused ? "Paused." : speed === "step" ? "Press Next for the next one." : "Your buttons come back when the moves are shown.")));
+}
+// The move's targets, and what makes it, marked on the table itself.
+function markMove() {
+  const m = currentMove();
+  if (!m) return;
+  const card = oid => {
+    let e = app.querySelector('.main [data-oid="' + oid + '"]');
+    const family = !e && FAMILY.of.get(oid);
+    if (family !== undefined && family !== false) for (const other of FAMILY.members.get(family)) if ((e = app.querySelector('.main [data-oid="' + other + '"]'))) break;
+    return e;
+  };
+  const me = view().you.seat;
+  for (const i of m.items) if (m.kind === "land" || m.kind === "attack" || m.kind === "block") for (const oid of i.oids) card(oid)?.classList.add("movesource");
+  for (const t of moveTargets(m)) {
+    if (t.type === "Player") app.querySelector(t.seat === me ? ".mine" : '.seat[data-seat="' + t.seat + '"]')?.classList.add("movetarget");
+    else if (t.type !== "StackItem") card(t.oid)?.classList.add("movetarget");
+  }
 }
 // While the computer players play, the page says who is deciding, so that it does not look frozen.
 async function whileTheyPlay(work) {
@@ -123,6 +250,7 @@ async function whileTheyPlay(work) {
   try { return await work(); } finally { over = true; banner.remove(); }
 }
 async function post(path, body) {
+  if (path === "/api/answer" || path === "/api/new") body = { ...body, watch: watching() };   // whether to keep the others' moves
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
   return r.json();
 }
@@ -206,8 +334,9 @@ async function back() {
 }
 
 // ------------------------------------------------------------------ lookups (display only)
-const view = () => S && S.view;
-const prompt_ = () => (S && S.view && S.view.prompt) || null;
+// While moves are being shown, the table is the one of the move, and nothing is asked of you.
+const view = () => playing ? playing.view : S && S.view;
+const prompt_ = () => (!playing && S && S.view && S.view.prompt) || null;
 const facts = def => (view() && view().cards[def]) || (S && S.log && S.log.cards[def]) || null;
 const nameOf = def => (facts(def) ? facts(def).name : def);
 const seatName = i => (view() && i === view().you.seat ? "you" : deckOf(i) || "Player " + (i + 1));
@@ -553,6 +682,7 @@ function render() {
       el("span", { class: "spacer" }),
       el("span", { class: "meta" }, "Game " + S.game.id + ", seed " + S.game.seed + " · " + buildText()),
       el("nav", { class: "menubar", "aria-label": "menu" },
+        speedControl(),
         el("button", { class: "btn", on: { click: reportBug } }, "Report a bug"),
         el("button", { class: "btn quiet", on: { click: showMissing } }, "Known problems"),
         el("button", { class: "btn quiet" + (largeText ? " picked" : ""), "aria-pressed": largeText ? "true" : "false", on: { click: toggleLarge } }, "Large text" + (largeText ? ": on" : "")),
@@ -563,9 +693,9 @@ function render() {
       el("div", { class: "mine" + (OFF.bySeat.has(me) ? " seat offer" : "") + (sel.picks.some(i => isSeatPick(i, me)) ? " seat picked" : "") + (v.battlefield.some(q => q.attacking === me) ? " attacked" : ""),
         "data-scroll": "mine", on: { click: e => { if (!e.target.closest(".card,.linkish")) onSeatClick(me); } } },
         spots(me)),
-      Object.assign(promptBar(p), { id: "prompt" }),
+      Object.assign(playing ? playBar() : promptBar(p), { id: "prompt" }),
       youRow(v)),
-    el("aside", { class: "side" },
+    playing ? el("aside", { class: "side" }, movePanel()) : el("aside", { class: "side" },
       el("div", { class: "sidelist", "data-scroll": "side" },
         combatPanel(),
         el("div", { class: "panel" }, el("h3", {}, "The stack"), stackList()),
@@ -590,7 +720,8 @@ function render() {
     search.setSelectionRange(at, at);
     sel.focused = true;
   }
-  if (S.game.end) app.append(endOverlay());
+  if (playing) { markMove(); app.querySelector(".prompt .next").focus(); }
+  if (S.game.end && !playing) app.append(endOverlay());
 }
 
 // One size for every card on the table: the largest at which all of your own cards are on screen.
@@ -1534,16 +1665,19 @@ function promptBar(p) {
       }
       break;
     }
+    case "AssignFoundCardsRequest":
+      ask = "Choose where the cards you found go";
+      hint = "Click the card for " + placeName(p.slots[0]) + " first" + (p.options.length > 1 ? ", then the next." : ".");
+      btns = [assignChoice(p)]; break;
     case "TriggerOrderRequest":
     case "ReplacementOrderRequest":
     case "OrderBlockersRequest":
     case "ArrangeLibraryTopRequest":
-    case "AssignFoundCardsRequest":
       ask = { TriggerOrderRequest: "Put your triggers on the stack in an order", ReplacementOrderRequest: "Choose the order of the replacement effects",
         OrderBlockersRequest: "Order the blockers of " + (p.attacker ? objName(p.attacker.oid) : "the attacker"),
-        ArrangeLibraryTopRequest: "Arrange the top of your library", AssignFoundCardsRequest: "Assign the cards you found" }[p.kind];
+        ArrangeLibraryTopRequest: "Arrange the top of your library" }[p.kind];
       hint = (p.description ? plain(p.description) + " " : "")
-        + (p.kind === "TriggerOrderRequest" ? "The first one you click resolves last. " : p.kind === "ReplacementOrderRequest" ? "The first one you click applies first. " : p.kind === "ArrangeLibraryTopRequest" ? "The first one you click ends up on top. " : "") + (p.slots ? "Slots, in order: " + p.slots.join(", ") + ". " : "") + "Click them in the order you want, or keep the order shown.";
+        + (p.kind === "TriggerOrderRequest" ? "The first one you click resolves last. " : p.kind === "ReplacementOrderRequest" ? "The first one you click applies first. " : p.kind === "ArrangeLibraryTopRequest" ? "The first one you click ends up on top. " : "") + "Click them in the order you want, or keep the order shown.";
       btns = orderButtons(p); break;
     default:
       ask = "The game asked a question this page cannot answer yet.";
@@ -1791,14 +1925,59 @@ const fullNote = max => sel.full ? el("span", { class: "pickfull", role: "alert"
 
 // A search, a graveyard or any other choice of cards that are not on the table.
 function cardChoice(p, options) {
+  if (p.kind === "SearchLibraryRequest") return searchChoice(p, options);
   const again = p.mode === "retarget";   // new targets: sel.pairs is (place, option), so a click goes through retarget
   const names = sel.picks.map(i => optionText(p, p.options[i]));
   const title = again ? "New target" : "Picked" + (p.max > 1 ? " (" + sel.picks.length + " of " + p.max + ")" : "");
-  return pickerBox([slot(title, names), again ? null : fullNote(p.max), p.kind === "SearchLibraryRequest" ? el("span", { class: "lognote" }, "The others stay in your library.") : null],
+  return pickerBox([slot(title, names), again ? null : fullNote(p.max)],
     options.map(o => {
       const def = cardOf(o), text = optionText(p, o);
       return pickTile(def, sel.picks.includes(o.i), true, text, () => again ? toggle(o.i) : pickCard(o.i, p.max), text === nameOf(def) ? null : el("span", { class: "under" }, text));
     }));
+}
+
+// Copies of one card in a library are alike, so a search shows each card once with how many there are. With one to
+// choose a click picks it and a second click puts it back; with more, each click takes one more copy.
+function searchChoice(p, options) {
+  const groups = new Map();
+  for (const o of options) {
+    const key = cardOf(o) + "|" + optionText(p, o);
+    groups.set(key, (groups.get(key) || []).concat(o));
+  }
+  const title = "Picked" + (p.max > 1 ? " (" + sel.picks.length + " of " + p.max + ")" : "");
+  return pickerBox([slot(title, sel.picks.map(i => optionText(p, p.options[i]))), fullNote(p.max), el("span", { class: "lognote" }, "The others stay in your library.")],
+    [...groups.values()].map(copies => {
+      const o = copies[0], def = cardOf(o), text = optionText(p, o);
+      const picked = copies.filter(c => sel.picks.includes(c.i)), next = copies.find(c => !sel.picks.includes(c.i));
+      const take = () => {
+        if (p.max === 1) return pickCard(picked.length ? picked[0].i : o.i, 1);
+        if (next) return pickCard(next.i, p.max);
+        sel.full = false; sel.picks = sel.picks.filter(i => !copies.some(c => c.i === i)); render();
+      };
+      const under = [copies.length > 1 ? el("span", { class: "under" }, copies.length + " copies" + (picked.length ? ", " + picked.length + " picked" : "")) : null,
+        p.max > 1 && copies.length > 1 && picked.length ? el("button", { class: "btn", on: { click: () => pickCard(picked[picked.length - 1].i, p.max) } }, "Put one back") : null,
+        text === nameOf(def) ? null : el("span", { class: "under" }, text)];
+      return pickTile(def, picked.length > 0, true, text + (copies.length > 1 ? ", " + copies.length + " copies" : ""), take, under);
+    }));
+}
+
+// Cards found by one search that go to different places (Cultivate): the first card clicked takes the first place.
+const PLACES = { battlefield: "the battlefield", battlefieldTapped: "the battlefield tapped", hand: "your hand", graveyard: "your graveyard", exile: "exile" };
+const placeName = s => PLACES[s] || String(s).replace(/([A-Z])/g, " $1").toLowerCase();
+function assignChoice(p) {
+  const slots = p.options.map((o, k) => {
+    const i = sel.picks[k];
+    return slot("To " + placeName(p.slots[k]), i === undefined ? [] : [optionText(p, p.options[i])]);
+  });
+  const keep = el("button", { class: "btn primary", on: { click: () => answer(p.options.map(o => o.i)) } }, "Keep this order");
+  return pickerBox(slots.concat(keep), p.options.map(o => {
+    const at = sel.picks.indexOf(o.i);
+    return pickTile(o.def, at >= 0, true, optionText(p, o), () => {
+      if (at >= 0) sel.picks.splice(at, 1); else sel.picks.push(o.i);
+      if (sel.picks.length === p.options.length) return answer(sel.picks.slice());
+      render();
+    }, at >= 0 ? el("span", { class: "under" }, "To " + placeName(p.slots[at])) : null);
+  }));
 }
 
 // Kinds of card, one of each at most (701.20a, "a creature card and/or a land card"): which pick stands for which kind,

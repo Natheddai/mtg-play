@@ -3,7 +3,7 @@
 // name is under 12px (16px Large), when text is under 4.5:1, or when a too-full opponent area does not scroll itself.
 // Your lands: every name can be seen and every land picked; the four mana displays show the view's numbers; "In effect
 // now" lists the choices. Then a crowd of 1,000 identical tokens: one pile, attacking with all of them in three clicks; your hand sorted; and
-// "Skip until my turn" sending only Pass.
+// "Skip until my turn" sending only Pass; a computer player's move shown large with its targets marked.
 //   node tools/verify/screen.mjs --app out/ui/MtgPlay.Ui.exe [--out out/verify] [--headed]
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -374,11 +374,64 @@ try {
   is("a new target among cards is sent", await page.eval("window.sent"), [{ pick: [], pairs: [[0, 1]] }]);
   // A long list of cards: typing narrows it, Enter picks.
   await page.eval(`(${cardQuestion})("search")`);
-  await page.eval(`(() => { const p = view().prompt; p.options = Array.from({ length: 30 }, (_, i) => ({ i, oid: 30000 + i, def: i === 17 ? "x11" : "x0" })); sel = fresh(p.requestId); render(); })()`);
-  const found = await page.eval(`(() => { const s = document.querySelector(".prompt .search"); s.value = nameOf("x11"); s.dispatchEvent(new Event("input", { bubbles: true }));
+  await page.eval(`(() => { const v = view(), p = v.prompt; for (let i = 0; i < 30; i++) v.cards["y" + i] = { ...v.cards.x0, name: "Library card number " + i };
+    p.options = Array.from({ length: 30 }, (_, i) => ({ i, oid: 30000 + i, def: "y" + i })); sel = fresh(p.requestId); render(); })()`);
+  const found = await page.eval(`(() => { const s = document.querySelector(".prompt .search"); s.value = nameOf("y17"); s.dispatchEvent(new Event("input", { bubbles: true }));
     const shown = document.querySelectorAll(".pickgrid .pickcard").length; s.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     return { shown, picked: sel.picks }; })()`);
   is("search a long list of cards", found, { shown: 1, picked: [17] });
+
+  // Copies of one card are shown once: each click takes one more, and one can be put back.
+  await page.eval(`(${cardQuestion})("search")`);
+  await page.eval(`(() => { const p = view().prompt; p.options = Array.from({ length: 31 }, (_, i) => ({ i, oid: 30000 + i, def: i === 30 ? "x11" : "x0" })); sel = fresh(p.requestId); render(); })()`);
+  const copies = () => page.eval(`({ shown: document.querySelectorAll(".pickgrid .pickcard").length, picked: sel.picks.length, says: document.querySelector(".pickgrid .under").textContent })`);
+  await tile(0); await tile(0);
+  is("two copies of one card", await copies(), { shown: 2, picked: 2, says: "30 copies, 2 picked" });
+  await page.click(`[...document.querySelectorAll(".pickgrid .btn")].find(b => b.textContent === "Put one back")`, "Put one back");
+  is("one copy put back", await copies(), { shown: 2, picked: 1, says: "30 copies, 1 picked" });
+
+  // Cards that go to different places are shown as cards: the first click takes the first place.
+  await page.eval(`(() => { ${cardQuestion.toString()}; cardQuestion("search");
+    const v = view(); v.prompt = { requestId: 999960, kind: "AssignFoundCardsRequest", mode: "order", slots: ["battlefieldTapped", "hand"],
+      options: [{ i: 0, oid: 30000, def: "x11" }, { i: 1, oid: 30001, def: "x12" }] };
+    sel = fresh(999960); render(); })()`);
+  await tile(1);
+  const places = await page.eval(`[...document.querySelectorAll(".pickslot")].map(e => e.textContent)`);
+  is("the first place is taken", places, ["To the battlefield tapped: " + await page.eval(`nameOf("x12")`), "To your hand: none yet"]);
+  for (const b of (await page.eval("(" + inspect + ")(12)")).bad.filter(x => !x.startsWith("the full opponent"))) fault("places", b);
+  await tile(0);
+  is("the places are sent in order", await page.eval("window.sent"), [{ pick: [1, 0] }]);
+
+  // The other ordering questions draw their own words and take the order clicked.
+  for (const kind of ["TriggerOrderRequest", "ReplacementOrderRequest", "OrderBlockersRequest", "ArrangeLibraryTopRequest"]) {
+    const ask = await page.eval(`(() => { ${cardQuestion.toString()}; cardQuestion("search");
+      view().prompt = { requestId: 999950, kind: "${kind}", mode: "order", options: [{ i: 0, label: "the first" }, { i: 1, label: "the second" }] };
+      try { sel = fresh(999950); render(); } catch (e) { return String(e); }
+      return document.querySelector(".prompt .ask").textContent; })()`);
+    if (!/order|Arrange/i.test(ask)) fault("ordering question", kind + ": " + ask);
+  }
+
+  // A computer player's move being shown: who, the card large, its targets marked, Next, and no answer buttons.
+  await page.eval(`(() => { ${cardQuestion.toString()}; cardQuestion("search"); const v = view(); v.prompt = null;
+    const them = v.seats[1].seat, mine = v.battlefield.find(p => p.controller === v.you.seat && p.types.includes("Creature"));
+    const theirs = v.battlefield.find(p => p.controller === them);
+    speed = "step";
+    startPlaying([{ seq: 1, seat: them, kind: "spell", items: [{ def: "x2", n: 1, oids: [theirs.oid],
+      targets: [{ type: "Permanent", oid: mine.oid, def: mine.def }, { type: "Player", seat: v.you.seat }] }], view: v },
+      { seq: 2, seat: them, kind: "attack", items: [{ def: theirs.def, n: 3, oids: [theirs.oid], targets: [{ type: "Player", seat: v.you.seat }] }] }]); })()`);
+  await sleep(200);
+  const shown = () => page.eval(`({ head: document.querySelector(".movepanel h3")?.textContent || "", big: document.querySelectorAll(".movepanel .card.big").length,
+    marked: document.querySelectorAll(".main .movetarget").length, buttons: [...document.querySelectorAll(".prompt .btn")].map(b => b.textContent) })`);
+  let move = await shown();
+  if (!move.head.includes("casts") || move.big < 2 || move.marked < 2 || move.buttons.join() !== "Next,Skip until my turn") fault("move shown", JSON.stringify(move));
+  await page.screenshot(join(OUT, "screen-move.png"));
+  for (const b of (await page.eval("(" + inspect + ")(12)")).bad.filter(x => !x.startsWith("the full opponent"))) fault("move shown", b);
+  await page.click(`document.querySelector(".prompt .next")`, "Next");
+  move = await shown();
+  if (!move.head.includes("attacks") || !move.head.includes("×") && !(await page.eval(`document.querySelector(".movepanel").textContent.includes("×3")`))) fault("move shown", "the attack: " + JSON.stringify(move));
+  await page.click(`document.querySelector(".prompt .next")`, "Next");
+  if ((await shown()).head) fault("move shown", "the last move was not put away");
+  await page.eval(`speed = "instant"; render()`);
 
   // Skip until my turn: on a priority question it sends Pass and nothing else, and stops at a stop reason.
   await page.eval(`(() => { window.sent = []; view().activePlayer = (view().you.seat + 1) % 4;

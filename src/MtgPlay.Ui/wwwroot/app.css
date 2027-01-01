@@ -313,3 +313,16 @@ button.card { font-family: inherit; }
 .words .typecount { margin-left: .4rem; }
 .btn.first { outline: 3px solid var(--offer); outline-offset: 1px; }
 .btn.first::after { content: " ↵"; }
+
+/* ---------- play speed ---------- */
+.speeds { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; font-size: var(--small); color: var(--ink-dim); margin-right: .6rem; }
+.speeds .btn.picked { font-weight: 700; }
+.movepanel { flex: 1 1 auto; min-height: 0; overflow: auto; border: 3px solid var(--offer); }
+.movepanel h3 { font-size: 1.25rem; }
+.movepanel .what { margin: .35rem 0; font-size: var(--name); }
+.movepanel .card.big { font-size: calc(var(--name) + 2px); margin-bottom: 8px; min-height: 0; flex: none; }
+.movetarget { outline: 5px dashed var(--picked) !important; outline-offset: 2px; }
+.card.movetarget::after { content: "◎ TARGET"; position: absolute; left: 0; bottom: 0; right: 0; background: #06373c; color: #fff; font-weight: 800; text-align: center; }
+.card.big.movetarget::after { position: static; display: block; margin-top: 4px; }
+.card.movesource { outline: 5px solid var(--offer); outline-offset: 2px; }
+.prompt.playing { border-left-color: var(--picked); }

@@ -202,7 +202,11 @@ class Page {
       await this.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y });
       await sleep(20);
       under = await this.eval(`(() => { const e = (${find}); const h = document.elementFromPoint(${at.x}, ${at.y});
-        return !!e && !!h && (h === e || e.contains(h)) ? "" : h ? h.tagName.toLowerCase() + "." + h.className : "nothing"; })()`);
+        if (!!e && !!h && (h === e || e.contains(h))) return "";
+        const box = x => { const r = x.getBoundingClientRect(); return Math.round(r.left) + "," + Math.round(r.top) + " size " + Math.round(r.width) + "x" + Math.round(r.height); };
+        const card = h && h.closest(".card");
+        return (h ? h.tagName.toLowerCase() + "." + h.className : "nothing") + (card ? " of " + card.getAttribute("aria-label") + " at " + box(card) : h ? " at " + box(h) : "")
+          + (e ? "; wanted at " + box(e) : "; wanted gone"); })()`);
       if (!under) break;
       if (tries === 3) { if (!quiet) this.faults("moves away from the pointer", what + " (then under it: " + under + ")"); return false; }
       await sleep(60);

@@ -294,6 +294,53 @@ async function newGame(deck, seed, { twice = false } = {}) {
   return true;
 }
 
+// Play speed: at Step, until the computer players have moved; Next, Pause, Resume, a reload, then back to Instant.
+const MOVES = `(() => {
+  const bar = document.querySelector(".prompt.playing");
+  const m = bar && bar.querySelector(".hint").textContent.match(/Move (\\d+) of (\\d+)/);
+  return { at: m ? +m[1] : 0, of: m ? +m[2] : 0, answers: document.querySelectorAll(".card.offer, .seat.offer, button.stackitem.offer").length,
+    speed: (document.querySelector(".speed.picked") || {}).dataset?.speed || null, stored: localStorage.getItem("speed") };
+})()`;
+async function speeds(rng) {
+  const press = async (sel, what) => { await page.click(`document.querySelector(${JSON.stringify(sel)})`, what); await page.settle(200); };
+  await press('button[data-speed="step"]', "Step");
+  let at = null;
+  for (let i = 0; i < 300 && !at; i++) {
+    const m = await page.eval(MOVES);
+    if (m.of - m.at >= 1) { at = m; break; }   // the moves between two questions are often only two
+    if (m.of) { await press(".prompt .next", "Next"); continue; }
+    const seen = await page.eval(LOOK);
+    if (ENDED.test(seen.over)) break;
+    if (seen.request) await step(rng, seen, 0); else await sleep(100);
+    await page.settle(200);
+  }
+  if (!at) fault("play speed", "no run of computer moves was shown at Step");
+  else {
+    met("(clicked) the play speed, with moves shown");
+    readText(await page.eval(LOOK));
+    await page.screenshot(join(OUT, "move-shown.png"));
+    if (at.answers) fault("play speed", at.answers + " answer buttons are on while a move is shown");
+    await sleep(5000);
+    if ((await page.eval(MOVES)).at !== at.at) fault("play speed", "Step moved on without Next");
+    await press(".prompt .next", "Next");
+    const next = await page.eval(MOVES);
+    if (next.at <= at.at) fault("play speed", "Next did not show the next move: " + at.at + " then " + next.at);
+    await press("button.pause", "Pause");
+    await press('button[data-speed="fast"]', "Fast");
+    await sleep(3000);
+    if ((await page.eval(MOVES)).at !== next.at) fault("play speed", "Pause did not hold the move");
+    await press("button.pause", "Resume");
+    await sleep(2000);
+    if ((await page.eval(MOVES)).at === next.at) fault("play speed", "Fast did not move on after Resume");
+  }
+  await press('button[data-speed="slow"]', "Slow");
+  await page.reload();
+  const after = await page.eval(MOVES);
+  if (after.speed !== "slow") fault("play speed", "the choice was not remembered over a reload: " + after.speed + ", stored " + after.stored);
+  await press('button[data-speed="instant"]', "Instant");
+  if ((await page.eval(MOVES)).of) fault("play speed", "Instant still shows moves");
+}
+
 // ------------------------------------------------------------------ trying to break it
 async function reportButton(label) {
   const before = page.dialogs.length;
@@ -397,7 +444,8 @@ async function breaks(browser) {
         fault("reload changed the game", "the table differs after a reload in: " + keys.join(", ") + "; turn " + before.turn + " then " + after.turn);
       }
     }
-    if (n === 60) { where = "clicking everywhere"; await mash(rng, 250); }
+    if (n === 60) { where = "clicking everywhere"; await mash(rng, 250); await page.eval(`if (typeof setSpeed === "function") { if (paused) togglePause(); setSpeed("instant"); }`); }
+    if (n === 75) { where = "play speed"; await speeds(rng); }
     if (n === 90) {
       where = "double clicks";
       for (let i = 0; i < 8; i++) {
