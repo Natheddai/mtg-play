@@ -187,9 +187,13 @@ public sealed class CardArt : IDisposable
         static string Norm(string s) => new(s.ToLowerInvariant().Where(char.IsLetter).ToArray());
         static bool Set(IEnumerable<string> a, IEnumerable<string>? b) =>
             a.Select(Norm).ToHashSet().SetEquals((b ?? Array.Empty<string>()).Select(Norm));
+        // The engine's colours are letters ("R"); the index keeps words.
+        static string Colour(string c) => c switch { "W" => "White", "U" => "Blue", "B" => "Black", "R" => "Red", "G" => "Green", _ => c };
         return Norm(name) == Norm(f.Name) && Set(types, f.Types.IsDefault ? null : f.Types)
-            && Set(subtypes, f.Subtypes.IsDefault ? null : f.Subtypes) && Set(colors, f.Colors.IsDefault ? null : f.Colors)
-            && power == f.Power && toughness == f.Toughness && Set(keywords, f.Keywords.IsDefault ? null : f.Keywords);
+            && Set(subtypes, f.Subtypes.IsDefault ? null : f.Subtypes) && Set(colors.Select(Colour), f.Colors.IsDefault ? null : f.Colors.Select(Colour))
+            && power == f.Power && toughness == f.Toughness
+            // Scryfall lists "Equip" as a keyword; to the engine it is the token's ability.
+            && Set(keywords.Where(k => k != "Equip"), f.Keywords.IsDefault ? null : f.Keywords);
     }
 
     /// <summary>The download panel's facts. Reading them asks nothing of the network.</summary>

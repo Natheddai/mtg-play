@@ -104,7 +104,7 @@ public static partial class Program
                     var card = _cards[oracle];
                     object Uris(int face) => new { normal = PictureAt?.Invoke(oracle) ?? new Uri(Images, $"/normal/{oracle}-{face}.jpg").ToString() };
                     // Every card links the same Treasure, so one token is asked for once.
-                    var parts = new[] { new { component = "token", id = "t-treasure" } };
+                    var parts = new[] { new { component = "token", id = "t-treasure" }, new { component = "token", id = "t-dragon" } };
                     data.Add(card.Faces == 1
                         ? new { id = "c-" + oracle, oracle_id = oracle, image_uris = Uris(0), all_parts = parts }
                         : new { id = "c-" + oracle, oracle_id = oracle, card_faces = new[] { new { image_uris = Uris(0) }, new { image_uris = Uris(1) } }, all_parts = parts });
@@ -113,7 +113,14 @@ public static partial class Program
                 {
                     string token = id.GetProperty("id").GetString()!;
                     Ids.Enqueue(token);
-                    data.Add(new
+                    if (token == "t-dragon")
+                        data.Add(new
+                        {
+                            id = token, oracle_id = "o-dragon", name = "Dragon", type_line = "Token Creature — Dragon", power = "5", toughness = "5",
+                            colors = new[] { "R" }, keywords = new[] { "Equip" }, // not a keyword to the engine
+                            image_uris = new { normal = new Uri(Images, $"/normal/{token}.jpg").ToString() },
+                        });
+                    else data.Add(new
                     {
                         id = token, oracle_id = "o-treasure", name = "Treasure", type_line = "Token Artifact — Treasure",
                         colors = Array.Empty<string>(), keywords = Array.Empty<string>(),
@@ -224,8 +231,8 @@ public static partial class Program
         Assert(fake.Asked.Where(a => a.StartsWith("image ", StringComparison.Ordinal)).All(a => !complete.Any(f => a.EndsWith(f!.Replace("c-", ""), StringComparison.Ordinal))),
             "no picture that is here is fetched again");
         Assert(fake.Asked.Where(a => a.StartsWith("api ", StringComparison.Ordinal)).All(a => a == "api /cards/collection"), "only the card list");
-        Eq(fake.Ids.Distinct().Single(), "t-treasure", "only the tokens the cards link");
-        Eq(Directory.GetFiles(dir, "*.jpg").Length, cards.Values.Sum(c => c.Faces) + 1, "every card face and the token");
+        Eq(string.Join(" ", fake.Ids.Distinct().OrderBy(x => x, StringComparer.Ordinal)), "t-dragon t-treasure", "only the tokens the cards link");
+        Eq(Directory.GetFiles(dir, "*.jpg").Length, cards.Values.Sum(c => c.Faces) + 2, "every card face and the two tokens");
         var status = Written(second.WriteStatus);
         Eq(status.GetProperty("missing").GetInt32(), 0, "nothing missing");
         Eq(status.GetProperty("plain").GetArrayLength(), 0, "nothing left plain");
@@ -248,12 +255,14 @@ public static partial class Program
         {
             [card + "::token::0"] = Facts(card + "::token::0", "Treasure", new[] { "Artifact" }, new[] { "Treasure" }, Array.Empty<string>()),
             [card + "::token::1"] = Facts(card + "::token::1", "Treasure", new[] { "Creature" }, new[] { "Treasure" }, Array.Empty<string>(), 1),
-            [card + "::token::2"] = Facts(card + "::token::2", "Treasure", new[] { "Artifact" }, new[] { "Treasure" }, new[] { "Red" }),
+            [card + "::token::2"] = Facts(card + "::token::2", "Treasure", new[] { "Artifact" }, new[] { "Treasure" }, new[] { "R" }),
+            [card + "::token::3"] = Facts(card + "::token::3", "Dragon", new[] { "Creature" }, new[] { "Dragon" }, new[] { "R" }, 5),
         };
         var pictures = Written(w => art.WritePictures(w, seen)).GetProperty("art");
         Eq(pictures.GetProperty(card + "::token::0")[0].GetString(), "/art/t-treasure-0.jpg", "the token that fits");
         Assert(!pictures.TryGetProperty(card + "::token::1", out _), "other types: plain, never the card's own picture");
         Assert(!pictures.TryGetProperty(card + "::token::2", out _), "another colour: plain");
+        Eq(pictures.GetProperty(card + "::token::3")[0].GetString(), "/art/t-dragon-0.jpg", "the engine's colour letters match Scryfall's");
     }
 
     private static void ArtPlainAndOffHost()
