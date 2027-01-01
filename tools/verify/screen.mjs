@@ -3,7 +3,8 @@
 // name is under 12px (16px Large), when text is under 4.5:1, or when a too-full opponent area does not scroll itself.
 // Your lands: every name can be seen and every land picked; the four mana displays show the view's numbers; "In effect
 // now" lists the choices. Then a crowd of 1,000 identical tokens: one pile, attacking with all of them in three clicks; your hand sorted; and
-// "Skip until my turn" sending only Pass; a computer player's move shown large with its targets marked.
+// "Skip until my turn" sending only Pass; a computer player's move shown large with its targets marked. All of it
+// twice: with the plain cards, and with card pictures (whose artist line nothing may cover).
 //   node tools/verify/screen.mjs --app out/ui/MtgPlay.Ui.exe [--out out/verify] [--headed]
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -175,6 +176,25 @@ function landLook() {
   render();
 }
 
+// Runs in the page: gives every card a made-up picture the size of a Scryfall one, its artist line at the foot, as if the
+// art had been downloaded.
+function pictures() {
+  const made = {};
+  const draw = def => made[def] || (made[def] = (() => {
+    const c = document.createElement("canvas"); c.width = 488; c.height = 680;
+    const g = c.getContext("2d");
+    g.fillStyle = "#111"; g.fillRect(0, 0, 488, 680);
+    g.fillStyle = "#d9d2c0"; g.fillRect(20, 20, 448, 70);
+    g.fillStyle = "#5b7f95"; g.fillRect(36, 100, 416, 300);
+    g.fillStyle = "#eee8da"; g.fillRect(36, 430, 416, 190);
+    g.fillStyle = "#222"; g.font = "bold 40px sans-serif"; g.fillText(view().cards[def].name.slice(0, 20), 34, 68);
+    g.fillStyle = "#fff"; g.font = "28px sans-serif"; g.fillText("Illus. Some Artist  (c) owner", 34, 658);
+    return c.toDataURL("image/jpeg", 0.8);
+  })());
+  S.art = new Proxy({}, { get: (_, def) => typeof def === "string" && view().cards[def] ? [draw(def)] : undefined });
+  render();
+}
+
 // Runs in the page: what is wrong with what is drawn.
 function inspect(minName) {
   const bad = [];
@@ -239,6 +259,28 @@ function inspect(minName) {
     }
   }
   for (const x of [...low.values()].slice(0, 8)) bad.push("text under 4.5:1: " + x);
+  // A picture keeps its foot, where the artist and copyright are: nothing of its own card lies over it.
+  // (Measured with tapped cards stood upright again.)
+  const covered = [];
+  const upright = document.head.appendChild(document.createElement("style"));
+  upright.textContent = ".card { transform: none !important; }";
+  for (const img of document.querySelectorAll(".card > img.face")) {
+    const r = rect(img);
+    if (!r.width || img.closest(".sideways")) continue;
+    const h = Math.min(r.height, r.width * 680 / 488), foot = r.bottom - h * 0.07;
+    for (const e of img.parentElement.children) {   // a child that clips its own content stands for all in it
+      if (e.tagName === "IMG") continue;
+      const o = rect(e);
+      if (o.width && o.height && o.bottom > foot + 1 && o.top < r.bottom - 1 && o.right > r.left + 1 && o.left < r.right - 1) { covered.push(what(img.parentElement) + " by " + e.className); break; }
+    }
+  }
+  const lost = [...document.querySelectorAll(".card:not(.tucked) > .over-info > .pt")].filter(e => {
+    const o = rect(e), c = rect(e.parentElement);
+    return o.width && (o.bottom > c.bottom + 1 || o.top < c.top - 1 || o.left < c.left - 1 || o.right > c.right + 1);
+  });
+  upright.remove();
+  if (lost.length) bad.push("the size now is cut off: " + lost.length + ", first " + what(lost[0].closest(".card")));
+  if (covered.length) bad.push("the artist line is covered: " + covered.length + ", first " + covered[0]);
   const full = document.querySelector(".seat");   // the first opponent has far more cards than fit
   if (!(full.scrollHeight > full.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(full).overflowY))) bad.push("the full opponent area does not scroll by itself: " + full.scrollHeight + " in " + full.clientHeight);
   return { bad, cards: cards.length, width: getComputedStyle(document.querySelector(".table")).getPropertyValue("--cw") };
@@ -253,14 +295,23 @@ try {
   const page = await browser.page(URL_, fault);
   if (!await page.click(`[...document.querySelectorAll(".start button")].find(b => b.textContent.startsWith("Start the game"))`, "Start the game")) throw new Error("no start button");
   for (let i = 0; i < 300 && !await page.eval("!!(S && S.view && S.view.prompt)"); i++) await sleep(100);
+  // The whole check twice: the plain cards, then with pictures downloaded.
+  for (const withArt of [false, true]) {
+  const label = withArt ? "with art, " : "";
+  const shot = name => join(OUT, "screen-" + (withArt ? "art-" : "") + name + ".png");
+  if (withArt) {
+    await page.eval("window.old = true; location.reload()");
+    for (let i = 0; i < 300 && !await page.eval("!window.old && !!(window.document.querySelector('.table') && S && S.view && S.view.prompt)"); i++) await sleep(100);
+  }
   await page.eval("(" + madeUp + ")()");
+  if (withArt) await page.eval("(" + pictures + ")()");
   for (const [name, large, min] of [["normal", false, 12], ["large", true, 16]]) {
     await page.eval(`if (largeText !== ${large}) toggleLarge()`);
     await sleep(200);
     const r = await page.eval("(" + inspect + ")(" + min + ")");
-    console.log(name + ": " + r.cards + " cards in sight, card width " + r.width);
-    for (const b of r.bad) fault(name, b);
-    await page.screenshot(join(OUT, "screen-" + name + ".png"));
+    console.log(label + name + ": " + r.cards + " cards in sight, card width " + r.width);
+    for (const b of r.bad) fault(label + name, b);
+    await page.screenshot(shot(name));
   }
   await page.eval("if (largeText) toggleLarge()");
   await sleep(200);
@@ -302,11 +353,11 @@ try {
   console.log("drawing 1,000 tokens: " + await page.eval("(() => { const t = performance.now(); render(); return Math.round(performance.now() - t); })()") + " ms");
   const slots = await page.eval(`[...document.querySelectorAll(".mine .card")].filter(c => c.getAttribute("aria-label").includes("Soldier")).map(c => c.dataset.count || "1")`);
   if (slots.sort().join() !== "1,1,1,1000") fault("piles", "expected one pile of 1,000 and three tokens apart, got " + slots.join());
-  await page.screenshot(join(OUT, "screen-crowd.png"));
+  await page.screenshot(shot("crowd"));
   const r = await page.eval("(" + inspect + ")(12)");
   for (const b of r.bad.filter(x => !x.startsWith("the full opponent"))) fault("crowd", b);
   await page.click(`document.querySelector(".mine .slot.huge .card")`, "the pile");
-  await page.screenshot(join(OUT, "screen-pile.png"));
+  await page.screenshot(shot("pile"));
   await page.click(`document.querySelector(".pilechooser .pilerow .all")`, "All");
   await page.click(`[...document.querySelectorAll(".prompt .btn")].find(b => b.textContent.startsWith("Attack"))`, "Attack");
   const sent = await page.eval("window.sent");
@@ -353,7 +404,7 @@ try {
   await tile(1);
   now = await pickerState();
   is("a second creature keeps the land", [now.slots, now.on], [["Creature: " + await nameOfTile(1), "Land: " + await nameOfTile(2)], 2]);
-  await page.screenshot(join(OUT, "screen-picker.png"));
+  await page.screenshot(shot("picker"));
   for (const b of (await page.eval("(" + inspect + ")(12)")).bad.filter(x => !x.startsWith("the full opponent"))) fault("picker", b);
   await page.click(`document.querySelector(".prompt .pickdone")`, "onto the battlefield");
   is("the answer", await page.eval("window.sent"), [{ pick: [2, 1, 7], pairs: [] }]);
@@ -424,7 +475,7 @@ try {
     marked: document.querySelectorAll(".main .movetarget").length, buttons: [...document.querySelectorAll(".prompt .btn")].map(b => b.textContent) })`);
   let move = await shown();
   if (!move.head.includes("casts") || move.big < 2 || move.marked < 2 || move.buttons.join() !== "Next,Skip until my turn") fault("move shown", JSON.stringify(move));
-  await page.screenshot(join(OUT, "screen-move.png"));
+  await page.screenshot(shot("move"));
   for (const b of (await page.eval("(" + inspect + ")(12)")).bad.filter(x => !x.startsWith("the full opponent"))) fault("move shown", b);
   await page.click(`document.querySelector(".prompt .next")`, "Next");
   move = await shown();
@@ -482,7 +533,7 @@ try {
   const picker = await page.eval(`({ first: [...document.querySelectorAll(".prompt .likely .btn")].map(b => b.textContent), focus: document.activeElement.className, all: !!document.querySelector(".prompt .words"), ask: document.querySelector(".prompt .ask").textContent })`);
   // The 1,000 Soldier tokens of the step above are still on your board: they lead, and your deck's Dragons follow.
   if (!picker.first[0]?.startsWith("Soldier") || !picker.first[1]?.startsWith("Dragon14 in your deck") || picker.first.length > 6 || picker.focus !== "search" || picker.all || !picker.ask.startsWith("Patchwork Banner: choose")) fault("type picker", JSON.stringify(picker));
-  await page.screenshot(join(OUT, "screen-types.png"));
+  await page.screenshot(shot("types"));
   for (const b of (await page.eval("(" + inspect + ")(12)")).bad.filter(x => !x.startsWith("the full opponent"))) fault("type picker", b);
   const typed = await page.eval(`(() => { const s = document.querySelector(".prompt .search"); s.value = "gob"; s.dispatchEvent(new Event("input"));
     s.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); return { sent: window.sent, found: [...document.querySelectorAll(".prompt .words .btn")].map(b => b.textContent) }; })()`);
@@ -492,22 +543,28 @@ try {
   await page.eval("(" + dragonSpirit + ")()");
   await sleep(200);
   const corner = await page.eval(`(() => { const c = document.querySelector('.mine .card[data-oid="30000"]'); return c && { cost: !!c.querySelector(".cost"), words: c.querySelector(".colorwords")?.textContent }; })()`);
-  if (!corner || corner.cost || corner.words !== "Red Green") fault("no cost", JSON.stringify(corner));
-  await page.screenshot(join(OUT, "screen-token.png"));
+  if (!withArt && (!corner || corner.cost || corner.words !== "Red Green")) fault("no cost", JSON.stringify(corner));
+  await page.screenshot(shot("token"));
 
   // Lands: coloured by what they make, with the symbols large in the art and never a cost.
   await page.eval("(" + landLook + ")()");
   await sleep(200);
   const looks = await page.eval(`[".mine .card", ".hand .card"].map(q => [...document.querySelectorAll(q)].filter(c => /^3[12]/.test(c.dataset.oid)).map(c =>
     ["cG", "cR", "cM", "cL", "c2"].filter(k => c.classList.contains(k)).join("") + ":" + c.querySelectorAll(".landmana .mana").length + (c.querySelector(".cost") ? "$" : "")).sort().join(" "))`);
-  if (looks.some(l => l !== "c2:2 cG:1 cL:0 cL:1 cM:5 cR:1")) fault("land look", looks.join(" | "));
-  await page.screenshot(join(OUT, "screen-lands.png"));
+  if (!withArt && looks.some(l => l !== "c2:2 cG:1 cL:0 cL:1 cM:5 cR:1")) fault("land look", looks.join(" | "));
+  await page.screenshot(shot("lands"));
+
+  // The engine's "P0" to "P3" are seats: shown as "you" and the deck names, in what is shown only.
+  const named = await page.eval(`(() => { const state = { game: S.game, view: { you: { seat: 0 }, stack: [{ description: "P0 cast Boots. P1 gained life, P0's too.", def: "P1" }] } };
+    nameSeats(state); const s = state.view.stack[0]; return { words: s.description, def: s.def, one: DECK_TITLES[S.game.seatDecks[1]] }; })()`);
+  if (named.words !== "You cast Boots. " + named.one + " gained life, your too." || named.def !== "P1") fault("seat names", JSON.stringify(named));
 
   // A price that changed: shown with the printed cost while paying and when the cast is refused.
   const price = await page.eval(`(() => { view().cards.x0.cost = "{14}{G}"; view().you.hand[0].def = "x0";
     const r = "Can't cast " + view().cards.x0.name + ": it costs {8}{G}, your pool is empty.";
     return refusalText(r) + priceNote(r) + " | " + priced("x0", "{8}{G}"); })()`);
   if (!price.includes("Printed cost: {14}{G}. Price now: {8}{G}.") || !price.endsWith("{8}{G} (printed {14}{G})")) fault("price", price);
+  }
 } catch (e) {
   fault("check", e.message);
 } finally {

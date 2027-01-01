@@ -136,6 +136,7 @@ public static partial class Program
         OrderTests();
         QuietStopTests();
         WindowTests();
+        ArtTests();
 
         if (_list) return 0;
         Console.WriteLine($"RESULT: {_pass} passed, {_fail} failed");

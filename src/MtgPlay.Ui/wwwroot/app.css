@@ -326,3 +326,40 @@ button.card { font-family: inherit; }
 .card.big.movetarget::after { position: static; display: block; margin-top: 4px; }
 .card.movesource { outline: 5px solid var(--offer); outline-offset: 2px; }
 .prompt.playing { border-left-color: var(--picked); }
+
+/* ---------- card art ---------- */
+/* The picture is whole (contain, never cropped or stretched) under the name strip, which covers only the printed name.
+   What the game adds sits near the top, never over the artist and copyright line at the foot. */
+.card:has(> img.face) { padding: 0; background: #0d1014; }
+.card:has(> img.face) > .namebar { position: absolute; left: 0; right: 0; top: 0; z-index: 2; height: var(--strip); align-items: center; padding: 0 3px; background: var(--C); }
+.card.cW > .namebar { background: var(--W) !important; } .card.cU > .namebar { background: var(--U) !important; }
+.card.cB > .namebar { background: var(--B) !important; } .card.cR > .namebar { background: var(--R) !important; }
+.card.cG > .namebar { background: var(--G) !important; } .card.cM > .namebar { background: var(--M) !important; }
+.card.cA > .namebar { background: var(--A) !important; } .card.cL > .namebar { background: var(--L) !important; }
+.card.c2:has(> img.face) > .namebar { background: linear-gradient(105deg, var(--c1) 46%, var(--c2) 54%); }
+.card > img.face { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; object-position: center bottom; }
+.over-info { position: absolute; left: 2px; right: 2px; top: calc(var(--strip) + 2px); max-height: 58%; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; pointer-events: none; }
+.over-info .tags { margin: 0; flex: 0 1 auto; min-height: 0; overflow: hidden; }
+.over-info .pt, .card.big .over-info .pt { position: static; flex: none; align-self: flex-end; margin: 0; max-width: 100%; white-space: normal; text-align: right; }
+.over-info .tag { max-width: 100%; overflow-wrap: anywhere; }
+.card.notarget:has(> img.face) { opacity: 1; }
+.card.notarget:has(> img.face) .over-info::before { content: "✕ not a target"; padding: 0 3px; border-radius: 3px; background: #3a3f45; color: #fff; font-weight: 700; }
+.card.picked:has(> img.face) .over-info::before { content: "✓ picked"; padding: 0 3px; border-radius: 3px; background: #06373c; color: #fff; font-weight: 700; }
+.card.movetarget:has(> img.face):not(.big)::after { bottom: auto; top: 45%; }
+.card.tucked:has(> img.face) { padding: 0; }
+.card.tucked > img.face, .card.tucked > .over-info { display: none; }
+.slot.pile > .card:has(> img.face) > .count { z-index: 2; top: calc(var(--strip) + 2px); }
+.slot.pile:not(.huge) > .card:has(> img.face) .over-info { right: 40%; }
+.slot.huge > .card:has(> img.face) { text-align: center; }
+.slot.huge .over-info { align-items: center; max-height: 70%; }
+.slot.huge .over-info .pilecount, .slot.huge .over-info .each { background: #111418; color: #fff; padding: 0 6px; border-radius: 5px; }
+/* A tapped pile of lands lies sideways with its names level: the picture is turned under the strip, still whole. */
+.landpile.sideways > .card:has(> img.face) > img.face { position: absolute; left: 50%; top: calc(50% + var(--strip) / 2); width: calc(var(--cw) - var(--strip)); height: var(--ch); max-width: none; transform: translate(-50%, -50%) rotate(90deg); object-position: center; }
+.card.big:has(> img.face) { background: none; border: 0; min-height: 0; gap: 4px; }
+.card.big:has(> img.face) > .namebar { position: static; height: auto; padding: 2px 6px; border-radius: 6px; }
+.card.big > img.face { width: 100%; max-width: 268px; height: auto; max-height: 52vh; align-self: center; flex: none; }
+.card.big .over-info { position: static; max-height: none; overflow: visible; color: var(--ink); }
+.card.big .over-info .kw { white-space: pre-wrap; display: block; }
+.artbox .btns { display: flex; gap: .6rem; margin-top: .8rem; }
+.artbox progress { width: 100%; }
+.artbox .err { color: var(--danger); }
