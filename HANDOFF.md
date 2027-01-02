@@ -11,7 +11,7 @@ Replaced each slice. Full text of older items: `docs/archive/handoff-archive.md`
   lands are basics).
 - **Agents:** random-1 and random-2 1.10.0; bot-v1 1.12.0, `default@1.12.0` (`docs/BOT_V1.md` §24), is what the page
   plays as Normal; bot-hard 1.1.0 (`docs/BOT_HARD.md`) as Hard. Mulligan: 7 with 2-6 lands and a spell (user).
-- **Seeds:** 2000-2999 practice; 0-999, 5000-18999, 100000-100999 and 101000-101999 used by judging; `ci.yml` starts the next run at 19000.
+- **Seeds:** 2000-2999 practice; judging used 0-999, 5000-18999, 100000-101999; `ci.yml` next 19000.
 - **CI parts:** `rest`, `games`, `bot`, `menus`, `coverage`.
 - **Records:** play-record/2, play-summary/4, play-join/1 (`docs/RECORD.md`); goldens `tests/golden/`.
 - **Windows build:** artifact `mtg-play-<version>-windows`, only when all `verify-windows` jobs pass
