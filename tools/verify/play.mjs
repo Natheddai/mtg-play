@@ -453,15 +453,16 @@ async function breaks(browser) {
   let repeatTried = false;
   const meddle = async (n, seen) => {
     // Repeat, from a priority: the pop-up opens, says what can be repeated or why nothing can, and closes with nothing changed.
-    if (!repeatTried && n >= 30 && await page.eval(`!!document.querySelector(".prompt .repeat") && !document.querySelector(".over")`)) {
+    // Not where a pass is about to be made for you: closing the pop-up would then rightly pass and change the table.
+    if (!repeatTried && n >= 30 && await page.eval(`!!document.querySelector(".prompt .repeat") && !document.querySelector(".over") && !/passing for you/.test(document.querySelector(".prompt .hint")?.textContent || "")`)) {
       repeatTried = true;
       where = "the repeat button";
       const before = (await state()).view;
       await page.click(`document.querySelector(".prompt .repeat")`, "Repeat");
-      await page.settle(500);
+      for (let i = 0; i < 20; i++) { await page.settle(500); if (await page.eval(`!!document.querySelector(".loopover")`)) break; }
       const head = await page.eval(`document.querySelector(".loopover h2")?.textContent || ""`);
       readText(await page.eval(LOOK));
-      if (!head) fault("repeat", "pressing Repeat opened nothing");
+      if (!head) fault("repeat", "pressing Repeat opened nothing; the prompt says: " + (await page.eval(`document.querySelector(".prompt")?.textContent || ""`)));
       else {
         note("repeat pop-up: " + head);
         await page.click(`document.querySelector(".loopover .loopclose")`, "Close the repeat pop-up");

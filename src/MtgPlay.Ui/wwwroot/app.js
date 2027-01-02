@@ -135,7 +135,7 @@ function maybeAutoPass() {
   if (!pass) return;
   setTimeout(() => {
     const q = prompt_();
-    if (passes(q) && !busy && !paused && q.requestId === p.requestId) answer([pass.i]);
+    if (passes(q) && !busy && !paused && !loopOpen(q) && q.requestId === p.requestId) answer([pass.i]);
   }, 150);
 }
 // ------------------------------------------------------------------ resolve all (ruling PLAY-2027-01-01-resolve-all)

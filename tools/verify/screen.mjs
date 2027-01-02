@@ -236,6 +236,17 @@ function madeLoops(noneCan) {
   render();
 }
 
+// Runs in the page: "Repeat" pressed in the moment before a pass is made for you.
+function repeatBeforeAutoPass() {
+  view().prompt = { requestId: 999958, kind: "PriorityActionRequest", mode: "priority", nothingToDo: true, options: [{ i: 0, action: "Pass" }] };
+  window.realPost = post; window.realAnswer = answer; window.sent = [];
+  post = async () => ({ ok: true, whyNone: { t: "Nothing was repeated." }, loops: [] });
+  answer = () => window.sent.push(1);
+  render();
+  maybeAutoPass();
+  openLoops();
+}
+
 // Runs in the page: how much of the run line and its switch the stack list hides.
 function runLineCut() {
   const line = document.querySelector(".runline").getBoundingClientRect();
@@ -418,6 +429,16 @@ try {
       startResolve = real; delete S.run; delete S.stopped; heldRun = new Set(); dismissed = new Set(); return r; })()`);
     if (held.started || held.skipping) fault(label + "resolve", "a forced action does not hold the run: " + JSON.stringify(held));
     await page.eval("view().prompt = " + JSON.stringify(before) + "; render()");
+  }
+
+  // "Repeat" pressed just before an automatic pass holds the pass and keeps the pop-up.
+  {
+    const before = await page.eval("view().prompt");
+    await page.eval("(" + repeatBeforeAutoPass + ")()");
+    await sleep(500);
+    const got = await page.eval(`({ passed: window.sent.length, open: !!document.querySelector(".loopover") })`);
+    if (got.passed || !got.open) fault(label + "repeat", "an automatic pass went ahead of Repeat: " + JSON.stringify(got));
+    await page.eval("post = window.realPost; answer = window.realAnswer; looping = null; view().prompt = " + JSON.stringify(before) + "; render()");
   }
 
   // The order question: identical triggers are one line, and it moves them as a block.
