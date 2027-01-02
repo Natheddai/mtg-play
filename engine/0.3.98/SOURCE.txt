@@ -1,0 +1,1 @@
+engine dist/engine-player-0.3.98/ at 888db540696603cf54d4d7562bd650e00aa5be61 (the merge of engine PR 79; engine 0.3.98, Card DSL 0.53, PlayerApi 1.44.0; new since 0.3.97: each mode of a "choose one" spell takes what a spell takes; no new request), copied byte-for-byte; reviewer checked SHA256SUMS (every file)

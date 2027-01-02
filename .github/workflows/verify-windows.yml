@@ -41,12 +41,30 @@ jobs:
             -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -p:DebugSymbols=false -p:IsTransformWebConfigDisabled=true
           cp -r decks out/ui/decks
           printf '%s\r\n' \
-            '1. Unzip this whole folder (right-click the zip, Extract All).' \
-            '2. Double-click MtgPlay.Ui.exe. Nothing needs installing. The game opens in its own window.' \
-            '   If Windows says it protected your PC: More info, then Run anyway.' \
-            '3. To stop, press Quit on the page. If you only close the window, the game stops by itself a few minutes later.' \
-            '4. Something wrong? Press Report a bug, then send the file from the bug-reports folder next to the game.' \
-            '"Known problems" lists what goes wrong and the deck cards that play as basic lands for now.' \
+            'Magic: Commander for one player against three computer players.' \
+            '' \
+            'Start' \
+            '1. Right-click the zip and choose Extract All. Do not run it from inside the zip.' \
+            '2. Open the unzipped folder and double-click MtgPlay.Ui.exe. Nothing needs installing.' \
+            '   The game opens in its own window (Microsoft Edge), or else in your web browser.' \
+            '3. If Windows says it protected your PC: click More info, then Run anyway.' \
+            '' \
+            'Stop' \
+            'Press Quit. A game in progress is not saved. If you only close the window, the program' \
+            'stops by itself a few minutes later.' \
+            '' \
+            'Something wrong?' \
+            'Press Report a bug while the game is on screen. It saves a file in the bug-reports' \
+            'folder next to MtgPlay.Ui.exe. Send that file with a few words about what went wrong.' \
+            '' \
+            'Card art (optional)' \
+            'Press Card art to download the real card pictures from Scryfall (scryfall.com). The box' \
+            'says how many and how large, and nothing is downloaded until you press Download.' \
+            'The game works without them. They are kept on your PC, outside this folder.' \
+            '' \
+            'Known problems' \
+            'Press Known problems to see what still goes wrong, including the deck cards that play' \
+            'as a basic land for now.' \
             > "out/ui/READ ME.txt"
           # The folder and the download carry the version, so two of them can never be taken for one another.
           version="$(grep -oP 'Current = "\K[0-9.]+' src/MtgPlay/Agents.cs)"

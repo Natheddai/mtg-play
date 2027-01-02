@@ -590,9 +590,9 @@ const KNOWN_FAULTS = [
   "Crucible of the Spirit Dragon: a Dragon that only the mana from its storage counters can pay for is not offered until that mana is made. Use the land first, then cast.",
   "The game log does not say when another player’s search found nothing.",
   "The screen is made for 1920x1080. On a smaller screen, or with Windows display scaling such as 150%, some of your cards can be cut off.",
-  "A spell that would cost less aimed at a certain target may show dimmed. Press it anyway: it casts if you can pay for it with that target.",
   "On a very large board the computer players can take many seconds to move, rarely longer. Wait: the game has not frozen.",
-  "“Skip until my turn” does not stop for a spell that leaves each player only one creature.",
+  "“Skip until my turn” does not stop for The Eternal Wanderer’s −4, which leaves each player only one creature.",
+  "When one card of yours triggers more than once at the same time (for example Warstorm Surge for two creatures), the order question shows them as one line. They move together: you can’t order them one by one or put another trigger between them.",
 ];
 
 // The cards of the four decks that don't work yet, read by the program from the deck files.
