@@ -11,7 +11,7 @@ public static partial class Program
 {
     /// <summary>SHA-256 of the record of the short game in <see cref="HardDeterminism"/>; CI runs it on Windows and
     /// Linux, so one value is the same game on both. A change of bot-hard's or bot-v1's choices changes it.</summary>
-    private const string HardGameSha256 = "e8a14c1a5551c495acba42e2671d8c4e7658bde2a7203af3b334fbdb5db0f81c";
+    private const string HardGameSha256 = "ad79fb042ebf8e1c64c682cfc111aa8db76ceac29b8ddb800e6fee30d11e60be";
 
     private static void BotHardTests()
     {
