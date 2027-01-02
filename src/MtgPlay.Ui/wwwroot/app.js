@@ -101,7 +101,7 @@ const skipStops = p => !p || p.kind !== "PriorityActionRequest" ? "you have a ch
 function startSkip() { skipFrom = view().turn; skipWhy = null; render(); maybeAutoPass(); }
 function stopSkip(why) { skipFrom = null; skipWhy = why || null; render(); }
 function passesForYou(p) {
-  return !!p && p.kind === "PriorityActionRequest" && !p.mustAct && ((autoPass && p.nothingToDo) || (onlyHappening && p.quiet && !note));
+  return !!p && !p.mustAct && p.kind === "PriorityActionRequest" && ((autoPass && p.nothingToDo) || (onlyHappening && p.quiet && !note));
 }
 function maybeAutoPass() {
   if (playing || paused || loopOpen(prompt_())) return;
