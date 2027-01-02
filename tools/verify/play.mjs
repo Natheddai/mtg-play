@@ -377,7 +377,11 @@ async function windowSizes(label) {
     const reach = await page.eval(`(() => [...document.querySelectorAll(".prompt .btns button, .card.offer, .turnbar button")].filter(e => {
       e.scrollIntoView({ block: "center", inline: "nearest" });
       const r = e.getBoundingClientRect();
-      return ![0.5, 0.15, 0.85].some(fx => [0.5, 0.15, 0.85].some(fy => { const h = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy); return h && (h === e || e.contains(h)); }));
+      const hit = (x, y) => { const h = document.elementFromPoint(x, y); return !!h && (h === e || e.contains(h)); };
+      // A card under another in a land pile shows only its name strip and left edge, narrower than the nine points reach.
+      const n = e.querySelector(".nm")?.getBoundingClientRect();
+      if (n && hit(n.left + 4, n.top + n.height / 2)) return false;
+      return ![0.5, 0.15, 0.85].some(fx => [0.5, 0.15, 0.85].some(fy => hit(r.left + r.width * fx, r.top + r.height * fy)));
     }).map(e => e.textContent.trim().slice(0, 40)))()`);
     if (reach.length) fault("cannot be clicked", "at " + w + "x" + h + ": " + reach.join(" / "));
     await page.screenshot(join(OUT, label + "-" + w + "x" + h + ".png"));
