@@ -11,12 +11,13 @@ public static partial class Program
 {
     /// <summary>SHA-256 of the record of the short game in <see cref="HardDeterminism"/>; CI runs it on Windows and
     /// Linux, so one value is the same game on both. A change of bot-hard's or bot-v1's choices changes it.</summary>
-    private const string HardGameSha256 = "dafe3cb2279e5c4b98f8b2aa99cf50be08eabaea8c6361640d3cb67fa23c1cca";
+    private const string HardGameSha256 = "e8a14c1a5551c495acba42e2671d8c4e7658bde2a7203af3b334fbdb5db0f81c";
 
     private static void BotHardTests()
     {
         Test("bot-hard: Sir's turn 18 case: a 2/2 stays home while a 1/3 is untapped and an 8/7 and a 6/5 can hit back", HardStaysHome);
         Test("bot-hard: guesses and choices do not change when the hidden cards change (P2, engine I26)", HardSeesNothingHidden);
+        Test("bot-hard: its guess of its own library is the same whatever order the library really has (P2)", HardDoesNotKnowItsOrder);
         Test("bot-hard: the same seed gives the same record on one thread or many, on Windows and Linux, and replays (P3, P4)", HardDeterminism);
     }
 
@@ -57,6 +58,9 @@ public static partial class Program
         /// <summary>Each time the big side had all three creatures and the 2/2 could attack: who attacked, and the guess.</summary>
         public readonly List<(int Attackers, string Guess)> Asked = new();
         private Deck? _deck;
+        /// <summary>At the first of those times: all this seat has seen of its own cards (and every zone's size), and
+        /// its guess of its own library.</summary>
+        public (string Seen, string Library)? Own;
 
         public Puppet(bool hard) { if (hard) _hard = new BotHardAgent(BotProfile.Default); }
         public string Name => "puppet";
@@ -89,6 +93,14 @@ public static partial class Program
                         && view.Battlefield.Any(p => p.DefinitionId == "test_13" && !p.Tapped))
                     {
                         var guess = BotHardGuess.Make(view, d => ctx.Me.CardFacts(d), _deck!, 7);
+                        var me = view.Seats[r.PlayerIndex];
+                        string Sorted(IEnumerable<string> ids) => string.Join(",", ids.OrderBy(x => x, StringComparer.Ordinal));
+                        Own ??= (string.Join(";", view.Seats.Select(x => $"{x.HandSize}/{x.LibrarySize}"))
+                            + ";" + Sorted(view.Self.Hand.Select(c => c.DefinitionId))
+                            + ";" + Sorted(view.Battlefield.Where(p => p.Owner == r.PlayerIndex).Select(p => p.DefinitionId))
+                            + ";" + Sorted(me.Graveyard.Select(c => c.DefinitionId))
+                            + ";" + Sorted(view.Exile.Where(c => c.Owner == r.PlayerIndex).Select(c => c.DefinitionId)),
+                            string.Join(",", guess.Seats.Single(g => g.Seat == r.PlayerIndex).Library));
                         var answer = (DeclareAttackersResponse)_hard.Decide(r, ctx);
                         Asked.Add((answer.Assignments.Length, string.Join(" ", guess.Seats.Select(g =>
                             $"{g.Seat}:{string.Join(",", g.Hand.IsDefault ? ImmutableArray<string?>.Empty : g.Hand)}|{string.Join(",", g.Library.IsDefault ? ImmutableArray<string?>.Empty : g.Library)}"))));
@@ -130,18 +142,39 @@ public static partial class Program
         Assert(one.SequenceEqual(two), "the guesses or the choices changed with the hidden cards");
     }
 
+    private static void HardDoesNotKnowItsOrder()
+    {
+        // Each seed shuffles another way. Where two games have shown this seat the same, its guess must be the same.
+        var guesses = new Dictionary<string, string>(StringComparer.Ordinal);
+        int pairs = 0;
+        for (ulong seed = 0; seed < 60 && pairs < 3; seed++)
+        {
+            var puppets = new[] { new Puppet(false), new Puppet(true) };
+            new Runner.Session(HardBoard("test_pad_a"), puppets, seed, new RunOptions { MaxTurnsPerSeat = 5 }).Advance();
+            if (puppets[1].Own is not { } own) continue;
+            if (guesses.TryGetValue(own.Seen, out var before)) { Eq(own.Library, before, "the guess of its own library"); pairs++; }
+            else guesses[own.Seen] = own.Library;
+        }
+        Assert(pairs > 0, "no two games showed the same");
+    }
+
     private static void HardDeterminism()
     {
         var setup = Runner.Prepare(DecksDir, Decks.DefaultSeats);
         var agents = new[] { BotHardAgent.AgentName, BotV1Agent.AgentName, BotV1Agent.AgentName, BotV1Agent.AgentName };
         byte[] Play() => Record.FileBytes(Runner.RunAll(setup, new RunOptions { Games = 1, Seed = 2004, Agents = agents, MaxTurnsPerSeat = 7 }));
         var a = Play();
-        Assert(a.AsSpan().SequenceEqual(Play()), "two runs of the same seed differ");
+        try
+        {
+            BotHardAgent.Threads = 1;
+            Assert(a.AsSpan().SequenceEqual(Play()), "one thread and many gave different games");
+        }
+        finally { BotHardAgent.Threads = -1; }
         using var record = JsonDocument.Parse(a);
         Assert(record.RootElement.GetProperty("replayOk").GetBoolean(), "replayOk");
         var seat = record.RootElement.GetProperty("seats").EnumerateArray().First();
         Eq(seat.GetProperty("agent").GetString(), "bot-hard", "agent");
-        Eq(seat.GetProperty("agentVersion").GetString(), "1.0.0", "version");
+        Eq(seat.GetProperty("agentVersion").GetString(), "1.1.0", "version");
         Eq(seat.GetProperty("tries").GetInt32(), BotHardAgent.Tries, "tries");
         string sha = Convert.ToHexString(SHA256.HashData(a)).ToLowerInvariant();
         Assert(sha == HardGameSha256, $"bot-hard's short game record sha256 {sha}, pinned {HardGameSha256}");

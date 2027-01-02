@@ -20,9 +20,11 @@ public interface IDeckAware
 public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
 {
     public const string AgentName = "bot-hard";
-    public const string AgentVersion = "1.0.0";
+    public const string AgentVersion = "1.1.0";
     /// <summary>Lines played ahead for one decision.</summary>
     public const int Tries = 24;
+    /// <summary>Lines played ahead while the board is small: an open board is cheap to play ahead.</summary>
+    public const int OpenTries = 60;
     /// <summary>Past this many permanents a try costs more, so there are fewer of them: a count, never a clock.</summary>
     private const int BigBoard = 30;
     /// <summary>Past this many permanents nothing is searched: a try is too slow, and bot v1's answer stands.</summary>
@@ -31,7 +33,7 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
     /// on, and the most worlds a finalist gets. A try costs more the more there is on the board.</summary>
     private static (int Candidates, int First, int MaxWorlds) Room(PlayerView v) => v.Battlefield.Length switch
     {
-        <= 30 => (8, 2, 6),
+        <= 30 => (12, 3, 10),
         <= 45 => (5, 1, 4),
         <= 60 => (3, 1, 3),
         _ => (3, 1, 2),
@@ -50,6 +52,10 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
 
     /// <summary>Wall-clock milliseconds of each searched decision, for the run's report only: nothing reads it to play.</summary>
     public static readonly ConcurrentBag<int> Timings = new();
+
+    /// <summary>The most threads tries run on; -1 for as many as there are. It changes the time taken, never the choice:
+    /// only a test sets it.</summary>
+    public static int Threads { get; set; } = -1;
 
     private readonly BotProfile _profile;
     private readonly BotV1Core _core;
@@ -188,7 +194,7 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
         var clock = Stopwatch.StartNew();
         if (view.Battlefield.Length > HugeBoard) return 0;
         var (_, first, maxWorlds) = Room(view);
-        int budget = Tries * BigBoard / Math.Max(BigBoard, view.Battlefield.Length);
+        int budget = view.Battlefield.Length <= BigBoard ? OpenTries : Tries * BigBoard / view.Battlefield.Length;
         int worldCount = Math.Min(maxWorlds, first + Math.Max(1, (budget - choices.Count * first) / Math.Min(Finalists, choices.Count)));
         var worlds = new List<ImaginedGame>(worldCount);
         ulong seed = ctx.Rng.NextU64();
@@ -199,7 +205,7 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
             worlds.Add(imagined.Game);
         }
         var scores = new long?[choices.Count, worldCount];
-        void Run(IReadOnlyList<(int Choice, int World)> jobs) => Parallel.ForEach(jobs,
+        void Run(IReadOnlyList<(int Choice, int World)> jobs) => Parallel.ForEach(jobs, new ParallelOptions { MaxDegreeOfParallelism = Threads },
             j => scores[j.Choice, j.World] = Try(worlds[j.World].Copy(), choices[j.Choice], view.Seat, view.TurnNumber));
 
         var all = Enumerable.Range(0, choices.Count).ToList();
@@ -293,7 +299,7 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
         _ => new CancelResponse(req.RequestId, req.PlayerIndex),
     };
 
-    /// <summary>Whole numbers: this seat's standing three times, less every living opponent's and once more the strongest's.</summary>
+    /// <summary>Whole numbers: this seat's standing three times, less every living opponent's and three times more the strongest's.</summary>
     private static long Score(ImaginedGame game, int me)
     {
         var v = game.View(me);
@@ -308,7 +314,7 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
             others += standing;
             strongest = Math.Max(strongest, standing);
         }
-        return 3 * Standing(game, v, self) - others - strongest;
+        return 3 * Standing(game, v, self) - others - 3 * strongest;
     }
 
     private static long Standing(ImaginedGame game, PlayerView v, SeatView s)
