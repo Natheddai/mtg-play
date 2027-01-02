@@ -134,6 +134,17 @@ public sealed class BotHardAgent : IAgent, IDeckAware, ICoverageReporter
             .OrderBy(s => view.Seats[s].Life).ThenBy(s => s).ToList();
         foreach (var d in opponents)
             Add(can.Where(a => a.CanAttackPlayerIndices.Contains(d)).Select(a => new AttackAssignment(a.CreatureId, d)));
+        // At each opponent, only the attackers that no one untapped creature of theirs kills, or that fly over them all.
+        foreach (var d in opponents)
+        {
+            var theirs = view.Battlefield.Where(p => p.Controller == d && !p.Tapped && p.Types.Contains("Creature")).ToList();
+            int hit = theirs.Count == 0 ? 0 : theirs.Max(p => p.Power ?? 0);
+            bool air = theirs.Any(p => !p.Keywords.IsDefaultOrEmpty && p.Keywords.Any(k => k is "flying" or "reach"));
+            Add(can.Where(a => a.CanAttackPlayerIndices.Contains(d)
+                    && view.Battlefield.FirstOrDefault(p => p.ObjectId == a.CreatureId) is { } p
+                    && ((p.Toughness ?? 0) > hit || (!air && !p.Keywords.IsDefaultOrEmpty && p.Keywords.Contains("flying"))))
+                .Select(a => new AttackAssignment(a.CreatureId, d)));
+        }
         foreach (var gone in mine.OrderBy(x => x.AttackerId).Take(5)) Add(mine.Where(x => x.AttackerId != gone.AttackerId));
         // One more attacker, or a single one alone: the strongest first.
         foreach (var a in can.Where(a => mine.All(x => x.AttackerId != a.CreatureId))
