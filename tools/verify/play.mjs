@@ -116,7 +116,7 @@ function readText(seen) {
 
 /** Closes the resolve pop-up or a card's text, whichever is up. The end screen and a question box stay. */
 async function uncover() {
-  const close = `document.querySelector(".resolveover .oneatatime") || (document.querySelector(".over h2") ? null : document.querySelector(".over button"))`;
+  const close = `document.querySelector(".loopover .loopclose") || document.querySelector(".resolveover .oneatatime") || (document.querySelector(".over h2") ? null : document.querySelector(".over button"))`;
   return await page.click(close, "close the pop-up", { quiet: true, uncovered: true });
 }
 
@@ -450,7 +450,27 @@ async function breaks(browser) {
   where = "window sizes";
   await windowSizes("start-of-game");
   where = "reload";
+  let repeatTried = false;
   const meddle = async (n, seen) => {
+    // Repeat, from a priority: the pop-up opens, says what can be repeated or why nothing can, and closes with nothing changed.
+    // Not where a pass is about to be made for you: closing the pop-up would then rightly pass and change the table.
+    if (!repeatTried && n >= 30 && await page.eval(`!!document.querySelector(".prompt .repeat") && !document.querySelector(".over") && !/passing for you/.test(document.querySelector(".prompt .hint")?.textContent || "")`)) {
+      repeatTried = true;
+      where = "the repeat button";
+      const before = (await state()).view;
+      await page.click(`document.querySelector(".prompt .repeat")`, "Repeat");
+      for (let i = 0; i < 20; i++) { await page.settle(500); if (await page.eval(`!!document.querySelector(".loopover")`)) break; }
+      const head = await page.eval(`document.querySelector(".loopover h2")?.textContent || ""`);
+      readText(await page.eval(LOOK));
+      if (!head) fault("repeat", "pressing Repeat opened nothing; the prompt says: " + (await page.eval(`document.querySelector(".prompt")?.textContent || ""`)));
+      else {
+        note("repeat pop-up: " + head);
+        await page.click(`document.querySelector(".loopover .loopclose")`, "Close the repeat pop-up");
+        await page.settle(500);
+        if (await page.eval(`!!document.querySelector(".loopover")`)) fault("repeat", "Close left the pop-up up");
+        if (JSON.stringify(before) !== JSON.stringify((await state()).view)) fault("repeat", "looking at what can be repeated changed the table");
+      }
+    }
     if (n === 25) { where = "report a bug mid-game"; await reportButton("mid-game"); where = "lists mid-game"; await lists(); }
     if (n === 40) {
       where = "reload mid-game";

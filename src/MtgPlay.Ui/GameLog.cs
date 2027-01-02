@@ -55,7 +55,7 @@ public sealed class GameLog
     public IReadOnlyDictionary<string, CardFactsView> Facts => _facts;
 
     /// <summary>Reads the seat's view and adds the lines for what changed since the last one.</summary>
-    public void Observe(PlayerSeat seat)
+    public void Observe(PlayerSeat seat, bool quietChoices = false)
     {
         var v = seat.View();
         foreach (var d in DefsIn(v))
@@ -67,12 +67,32 @@ public sealed class GameLog
             if (!_facts.ContainsKey(c.DefinitionId) && seat.CardFacts(c.DefinitionId) is CardFactsView f) _facts[c.DefinitionId] = f;
             // A mode is already on the line that puts its spell or ability on the stack; the colour of mana made is
             // chosen at nearly every payment and would bury the rest.
-            if (c.Kind is not ("mode" or "mana")) chosen.Add(("chosen", Choice(c, v)));
+            if (c.Kind is not ("mode" or "mana") && !quietChoices) chosen.Add(("chosen", Choice(c, v)));
         }
         if (_prev != null) Add(Diff(_prev, v, ref _pendingStep, chosen, _taken));
         _prev = v;
         _taken.Clear();
     }
+
+    /// <summary>§4zh: a player proposed to repeat something. Public: every player is asked about it.</summary>
+    public void LoopStarted(LoopProposedEvent e) => _lines.Add(new Line(_prev?.TurnNumber ?? 0, "event",
+        ImmutableArray.Create(P(e.PlayerIndex), T(" proposed to repeat something " + Times(e.Times) + ".")), "loop"));
+
+    public void LoopEnded(LoopEndedEvent e, int times)
+    {
+        var parts = new List<Part> { T("The repeating ended: done " + Times(e.Rounds) + (e.Rounds < times ? " of " + times : "") + ".") };
+        if (e.Rounds < times && !string.IsNullOrEmpty(e.Reason))
+        {
+            // The engine's words call the players "P0" to "P3".
+            var bits = System.Text.RegularExpressions.Regex.Split(" " + e.Reason, @"\bP([0-3])\b");
+            for (int i = 0; i < bits.Length; i++)
+                if (i % 2 == 1) parts.Add(P(bits[i][0] - '0'));
+                else if (bits[i].Length > 0) parts.Add(T(bits[i]));
+        }
+        _lines.Add(new Line(_prev?.TurnNumber ?? 0, "event", parts.ToImmutableArray(), "loop"));
+    }
+
+    private static string Times(int n) => n == 1 ? "once" : n.ToString(System.Globalization.CultureInfo.InvariantCulture) + " times";
 
     /// <summary>Test only (the ablation of the log's P2 test): a text line, added when it differs from the last one.</summary>
     public void AddRaw(string text)

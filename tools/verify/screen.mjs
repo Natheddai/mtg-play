@@ -222,6 +222,31 @@ function madeRun(ask) {
   popFor = -1; popForced = ask; render();
 }
 
+// Runs in the page: "Repeat" was pressed with priority and the engine offers two rounds, one of which can't be repeated
+// (or, with noneCan, three rounds of which none can).
+function madeLoops(noneCan) {
+  const me = view().you.seat;
+  view().prompt = { requestId: 999960, kind: "PriorityActionRequest", mode: "priority", options: [{ i: 0, action: "Pass" }] };
+  const step = { t: "You activate Ancient Cinderwing Matriarch of the Deep." };
+  const change = seat => ({ seat, life: 1, cards: 1, poison: 0, mana: 2, permanents: [{ name: "Soldier", number: 1, counters: 1, power: 1, toughness: 1 }] });
+  const loop = (n, more) => ({ loop: n, steps: [step, step, step], perRound: [change(me), change((me + 1) % 4)], steady: false, whyNot: null, most: null, mostWhy: null, ...more });
+  looping = { game: S.game.id, requestId: 999960, numbers: {}, res: { whyNone: null,
+    loops: noneCan ? [1, 2, 3].map(n => loop(n, { whyNot: { t: "A player left the game in it." + " ".repeat(n - 1) } }))
+      : [loop(1, { most: 2, mostWhy: { t: "There are only 2 Treasures." } }), loop(2, { whyNot: { t: "A card is drawn from a library you look into." } })] } };
+  render();
+}
+
+// Runs in the page: "Repeat" pressed in the moment before a pass is made for you.
+function repeatBeforeAutoPass() {
+  view().prompt = { requestId: 999958, kind: "PriorityActionRequest", mode: "priority", nothingToDo: true, options: [{ i: 0, action: "Pass" }] };
+  window.realPost = post; window.realAnswer = answer; window.sent = [];
+  post = async () => ({ ok: true, whyNone: { t: "Nothing was repeated." }, loops: [] });
+  answer = () => window.sent.push(1);
+  render();
+  maybeAutoPass();
+  openLoops();
+}
+
 // Runs in the page: how much of the run line and its switch the stack list hides.
 function runLineCut() {
   const line = document.querySelector(".runline").getBoundingClientRect();
@@ -233,7 +258,7 @@ function runLineCut() {
 function orderQuestion() {
   const same = { label: "Soul Warden", text: "Whenever another creature enters, you gain 1 life." };
   view().prompt = { requestId: 999969, kind: "TriggerOrderRequest", mode: "order",
-    options: [{ i: 0, ...same }, { i: 1, label: "Impact Tremors", text: "Impact Tremors deals 1 damage to each opponent." }, { i: 2, ...same }, { i: 3, ...same }] };
+    options: [{ i: 0, ...same, cause: "Bear entered" }, { i: 1, label: "Impact Tremors", text: "Impact Tremors deals 1 damage to each opponent." }, { i: 2, ...same, cause: "Elk entered" }, { i: 3, ...same, cause: "Elk entered" }] };
   sel = fresh(999969);
   window.sent = [];
   answer = (pick, pairs) => window.sent.push({ pick, pairs });
@@ -373,6 +398,23 @@ try {
     const line = await page.eval(`document.querySelector(".runline")?.textContent`);
     if (!line || !line.includes("×1,000")) fault(label + name, "the stack list has no run line: " + line);
     await page.eval("delete S.run; popForced = false; view().prompt = " + JSON.stringify(before) + "; render()");
+    // "Repeat": the pop-up fits and reads, one entry per round.
+    await page.eval("(" + madeLoops + ")()");
+    await sleep(200);
+    const again = await page.eval(`(() => { const b = document.querySelector(".loopover .box"); if (!b) return null; const r = b.getBoundingClientRect();
+      const d = b.querySelector(".loopdead");
+      return { fits: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, entries: b.querySelectorAll(":scope > .loopentry").length, go: b.querySelectorAll(".looprepeat").length,
+        folded: d ? d.querySelectorAll(".loopentry").length : 0, open: !!d && d.open }; })()`);
+    if (!again || !again.fits || again.entries !== 1 || again.go !== 1 || again.folded !== 1 || again.open) fault(label + name, "repeat pop-up: " + JSON.stringify(again));
+    for (const b of (await page.eval("(" + inspect + ")(" + min + ")")).bad) fault(label + name + ", repeat pop-up", b);
+    await page.screenshot(shot("repeat-" + name));
+    await page.eval("(" + madeLoops + ")(true)");
+    await sleep(200);
+    const none = await page.eval(`(() => { const b = document.querySelector(".loopover .box"); if (!b) return null;
+      return { head: b.querySelector("h2").textContent, reasons: b.querySelectorAll(".loopwhynot").length, entries: b.querySelectorAll(".loopentry").length, go: b.querySelectorAll(".looprepeat").length }; })()`);
+    if (!none || none.head !== "Nothing can be repeated now" || none.reasons !== 1 || none.entries !== 0 || none.go !== 0) fault(label + name, "repeat pop-up, none can: " + JSON.stringify(none));
+    for (const b of (await page.eval("(" + inspect + ")(" + min + ")")).bad) fault(label + name + ", repeat pop-up, none can", b);
+    await page.eval("looping = null; view().prompt = " + JSON.stringify(before) + "; render()");
   }
   await page.eval("if (largeText) toggleLarge()");
   await sleep(200);
@@ -389,12 +431,23 @@ try {
     await page.eval("view().prompt = " + JSON.stringify(before) + "; render()");
   }
 
+  // "Repeat" pressed just before an automatic pass holds the pass and keeps the pop-up.
+  {
+    const before = await page.eval("view().prompt");
+    await page.eval("(" + repeatBeforeAutoPass + ")()");
+    await sleep(500);
+    const got = await page.eval(`({ passed: window.sent.length, open: !!document.querySelector(".loopover") })`);
+    if (got.passed || !got.open) fault(label + "repeat", "an automatic pass went ahead of Repeat: " + JSON.stringify(got));
+    await page.eval("post = window.realPost; answer = window.realAnswer; looping = null; view().prompt = " + JSON.stringify(before) + "; render()");
+  }
+
   // The order question: identical triggers are one line, and it moves them as a block.
   {
     const before = await page.eval("({ prompt: view().prompt, answer: 0 }).prompt");
     await page.eval("window.realAnswer = answer; (" + orderQuestion + ")()");
     const rows = await page.eval(`[...document.querySelectorAll(".orderrow strong")].map(e => e.textContent)`);
-    if (rows.length !== 2 || rows[0] !== "3 × Soul Warden") fault(label + "order", "rows: " + JSON.stringify(rows));
+    const because = await page.eval(`document.querySelector(".orderrow .lognote")?.textContent`);
+    if (rows.length !== 2 || rows[0] !== "3 × Soul Warden" || because !== "Because: Bear entered; Elk entered") fault(label + "order", "rows: " + JSON.stringify(rows));
     await page.eval(`document.querySelectorAll(".orderrow")[1].click()`);
     await page.eval(`document.querySelectorAll(".orderrow")[0].click()`);
     const sent = await page.eval("JSON.stringify(window.sent.map(s => s.pick))");

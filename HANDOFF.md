@@ -4,9 +4,10 @@
 Replaced each slice. Full text of older items: `docs/archive/handoff-archive.md`, block "2026-12-27 trim".
 
 ## State <!-- budget 1100 -->
-- **Version:** play 0.21.0 (bot-hard, PR 42; no friends zip yet).
-- **Resolve all:** `Resolve.cs` (only Pass, stops listed there; `ResolveTests.cs`); a run is the engine's `PreviewStack`; no redraw while it runs (Stop).
-- **Card art:** `CardArt.cs`; local app data only; P7 exception.
+- **Version:** play 0.22.0 (Repeat; no friends zip yet).
+- **Repeat:** `Loop.cs`; bots never propose.
+- **Resolve all:** `Resolve.cs` (only Pass, stops listed there; `ResolveTests.cs`); engine `PreviewStack`; no redraw in a run.
+- **Card art:** `CardArt.cs`, app data (P7).
 - **Pins:** engine 0.3.95 (`engine/0.3.95/PLAYER_API.md`); decks compiler `af253b9`, 303 of 305 lines (two banding
   lands are basics).
 - **Agents:** random-1 and random-2 1.10.0; bot-v1 1.12.0, `default@1.12.0` (`docs/BOT_V1.md` §24), is what the page
@@ -21,7 +22,8 @@ Replaced each slice. Full text of older items: `docs/archive/handoff-archive.md`
 - Fix what the user finds in the test build (bug-report files) first.
 - **O-34** bot-hard 1.1.0 won 509 of 1,000 (goal 50%, met narrowly); Slow Samurai and Vrondiss are the weak seats.
   "Never more than 3 s" held one game at a time, fails on a busy machine. Details: `reports/2027-01-02-394d8dc.md`.
-- Screen: check a change with `tools/verify/screen.mjs`.
+- Screen: check a change with `tools/verify/screen.mjs`. The first row of "Your move" is full at Large text.
+- Check: Cultivate's second question showed name buttons, not cards (seen on 0.17.0).
 - Engine ask: price on each castable card with each adjustment's source; hover shows printed cost only.
 - Engine asks (card picker): a name per kind in a library look's groups; where the untaken cards go, as a field.
 - Engine ask (play speed): whether an item that left the stack resolved, fizzled or was countered.

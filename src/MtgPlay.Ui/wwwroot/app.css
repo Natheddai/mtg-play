@@ -183,6 +183,7 @@ button.card { font-family: inherit; }
 .prompt .ask { font-weight: 700; font-size: 1.1rem; margin-right: .4rem; }
 .prompt .hint { color: var(--ink-dim); font-size: var(--small); flex-basis: 100%; }
 .prompt .btns { display: flex; flex-wrap: wrap; gap: .4rem; }
+.prompt .hint .repeat { margin-left: .75rem; padding: 0 .6rem; font-size: var(--small); color: var(--ink); vertical-align: baseline; }
 .prompt .err { flex-basis: 100%; color: var(--danger); }
 /* The card picker: what is picked in words, then the cards. */
 .cardpicker { flex-basis: 100%; min-width: 0; }
@@ -380,5 +381,9 @@ button.card { font-family: inherit; }
 .resolveover .btns { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 1rem 0 .6rem; }
 .resolveover .resolvenumber { width: 7em; padding: .45rem; font: inherit; }
 .resolveover .alwaysbox { display: block; margin: .3rem 0; }
+.loopentry { border-top: 1px solid var(--ink-dim); margin-top: .6rem; padding-top: .4rem; }
+.loopdead summary { cursor: pointer; color: var(--ink-dim); }
+.loopentry ol { margin: .3rem 0; padding-left: 1.4rem; }
+.loopover .loopnumber { width: 7em; padding: .45rem; font: inherit; }
 .loopstop input { width: 6em; }
 .loopstop select { max-width: 24rem; }
