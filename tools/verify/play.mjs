@@ -23,6 +23,13 @@ mkdirSync(OUT, { recursive: true });
 const faults = new Map();   // "kind|detail" -> { kind, detail, count, where }
 let where = "start", page = null, shots = 0;
 function fault(kind, detail) {
+  // A hang: say whether the program or only the browser stopped answering.
+  if (kind === "no answer" || kind === "stuck") {
+    const at = where;
+    fetch(URL_ + "/api/state", { signal: AbortSignal.timeout(10000) })
+      .then(r => r.text()).then(t => note(at + ": after that " + kind + " fault the program answered, " + t.length + " bytes"),
+        e => note(at + ": after that " + kind + " fault the program did not answer within 10 s: " + e.name));
+  }
   detail = String(detail).split("\n").slice(0, 6).join("\n").slice(0, 600);
   const key = kind + "|" + detail.replace(/\d+/g, "#");
   const f = faults.get(key);

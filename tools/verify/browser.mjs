@@ -1,7 +1,7 @@
 // A browser driven the way a person drives it: real mouse and key events at screen positions, over the DevTools
 // protocol. No packages (P7): Node's own fetch and WebSocket, and the Edge or Chrome already on the machine.
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -35,9 +35,11 @@ export async function launch({ headed = false, width = 1280, height = 800, canDi
   if (!headed) args.unshift("--headless=new");
   if (process.platform === "linux") args.unshift("--no-sandbox");
   const exe = findBrowser();
-  const proc = spawn(exe, args, { stdio: ["ignore", "ignore", "pipe"] });
-  let said = "", ended = null;
-  proc.stderr.on("data", d => said = (said + d).slice(-4000));
+  // Its messages go to a file, not a pipe: nothing here has to keep reading them.
+  const log = join(profile, "browser-stderr.txt"), fd = openSync(log, "w");
+  const proc = spawn(exe, args, { stdio: ["ignore", "ignore", fd] });
+  closeSync(fd);
+  let ended = null;
   proc.on("exit", (code, signal) => ended = signal || "exit code " + code);
   proc.on("error", e => ended = e.message);
   // The browser writes the file when its debugging port is open; a busy CI machine has taken more than 30 s.
@@ -47,9 +49,8 @@ export async function launch({ headed = false, width = 1280, height = 800, canDi
   const [port, path] = read();
   if (!path) {
     proc.kill();
-    throw new Error(exe + " opened no debugging port: " + (ended || "still running after 90 s") + "; it said:\n" + said);
+    throw new Error(exe + " opened no debugging port: " + (ended || "still running after 90 s") + "; it said:\n" + readFileSync(log, "utf8").slice(-4000));
   }
-  proc.stderr.destroy();
   const ws = new WebSocket("ws://127.0.0.1:" + port + path);
   await new Promise((ok, bad) => { ws.onopen = ok; ws.onerror = bad; });
   const waiting = new Map(), pages = new Map();
