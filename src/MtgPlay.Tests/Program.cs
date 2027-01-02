@@ -139,6 +139,7 @@ public static partial class Program
         WindowTests();
         ArtTests();
         ResolveTests();
+        LoopTests();
 
         if (_list) return 0;
         Console.WriteLine($"RESULT: {_pass} passed, {_fail} failed");

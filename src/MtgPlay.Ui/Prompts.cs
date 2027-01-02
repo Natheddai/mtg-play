@@ -527,6 +527,8 @@ public static class Prompts
         if (max is int mx) w.WriteNumber("max", mx); else w.WriteNull("max");
         if (r is PriorityActionRequest pa)
         {
+            // 733.2c: who stopped a repeating must do something before a pass is taken.
+            if (pa.MustAct) w.WriteBoolean("mustAct", true);
             w.WriteBoolean("nothingToDo", NothingToDo(pa));
             w.WriteBoolean("quiet", !SomethingHappening(pa, v, factsOf));
             var stops = SkipStops(pa, v);
@@ -582,9 +584,8 @@ public static class Prompts
                 w.WriteNumber("times", la.Times);
                 // A stop must be earlier than one asked for before it: the last round it may name.
                 w.WriteNumber("lastRound", la.End?.Round ?? la.Times);
-                w.WriteStartArray("steps");
-                foreach (var step in la.Steps) { w.WriteStartObject(); w.WriteString("t", step); w.WriteEndObject(); }
-                w.WriteEndArray();
+                Steps(w, la.Steps);
+                Changes(w, la.PerRound);
                 break;
             case ReplacementOrderRequest rr: w.WriteString("description", rr.Description); break;
             case ChooseManaMixRequest mix: w.WriteNumber("amount", mix.Amount); break;
@@ -946,6 +947,9 @@ public static class Prompts
             { error = "a stop names a round of the loop and a listed place"; return null; }
             return new LoopAnswerResponse(id, p, pairs[0][0], loop.Places[pairs[0][1]].Place);
         }
+        // §4zh: a proposal to repeat is a priority action the engine never lists: one pair (loop, times), no option.
+        if (r is PriorityActionRequest && pick.Length == 0 && pairs.Length == 1 && pairs[0].Length == 2)
+            return new PriorityActionResponse(id, p, PriorityActionType.ProposeLoop) { Loop = pairs[0][0], Times = pairs[0][1] };
         if (r is ChooseSourceRequest && pick.Length != 1) { error = "choose exactly one"; return null; }
         if (mode == "choice" && pick.Length != 1) { error = "choose exactly one option"; return null; }
         if (mode == "order" && pick.Length != count) { error = "order every option"; return null; }
@@ -1127,6 +1131,42 @@ public static class Prompts
         w.WriteString("text", list[i].Text);
         if (list[i].Cause is { } cause) w.WriteString("cause", cause);
         w.WriteEndObject();
+    }
+
+    internal static void Steps(Utf8JsonWriter w, IEnumerable<string> steps)
+    {
+        w.WriteStartArray("steps");
+        foreach (var step in steps) { w.WriteStartObject(); w.WriteString("t", step); w.WriteEndObject(); }
+        w.WriteEndArray();
+    }
+
+    /// <summary>What one round changes, for each player it changes something for.</summary>
+    internal static void Changes(Utf8JsonWriter w, IEnumerable<LoopSeatChange> changes)
+    {
+        w.WriteStartArray("perRound");
+        foreach (var c in changes)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("seat", c.Seat);
+            w.WriteNumber("life", c.Life);
+            w.WriteNumber("cards", c.CardsDrawn);
+            w.WriteNumber("poison", c.Poison);
+            w.WriteNumber("mana", c.Mana);
+            w.WriteStartArray("permanents");
+            foreach (var p in c.Permanents)
+            {
+                w.WriteStartObject();
+                w.WriteString("name", p.Name);
+                w.WriteNumber("number", p.Number);
+                w.WriteNumber("counters", p.Counters);
+                w.WriteNumber("power", p.Power);
+                w.WriteNumber("toughness", p.Toughness);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
     }
 
     private static ImmutableArray<Target> Targets(ImmutableArray<TargetOption> options, int[] pick) =>

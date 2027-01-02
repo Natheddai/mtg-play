@@ -48,7 +48,7 @@ public enum RequestCheck { None = 0, Host = 1, Origin = 2, ContentType = 4 }
 /// The human seat's host (ruling PLAY-2026-12-05-ui-slice1 §1-2). Owns one game at a time: a <see cref="Runner.Session"/>
 /// with seat 0 the <see cref="HumanAgent"/> and seats 1-3 bot-v1 (or random-2, the page's "Easy"), answering as in the runner. Listens on 127.0.0.1
 /// only. The page reads only GET /api/state (seat 0's <see cref="HumanSeatView"/> plus the game's id and seed) and
-/// writes only POST /api/answer and POST /api/concede (and POST /api/new to start a game from the start page).
+/// writes only POST /api/answer (POST /api/repeat for a proposal to repeat) and POST /api/concede (and POST /api/new to start a game from the start page).
 /// </summary>
 public sealed partial class UiServer : IAsyncDisposable
 {
@@ -127,6 +127,8 @@ public sealed partial class UiServer : IAsyncDisposable
         // "New game" on the end screen: the finished game is forgotten, so a reload shows the start page (O-27).
         app.MapPost("/api/leave", () => Json(Leave()));
         app.MapPost("/api/answer", async (HttpRequest rq) => Json(AnswerReq(await ReadBody(rq))));
+        app.MapPost("/api/loops", async (HttpRequest rq) => Json(LoopsCall(await ReadBody(rq))));
+        app.MapPost("/api/repeat", Repeat);
         app.MapPost("/api/resolve", async (HttpRequest rq) => Json(ResolveCall(await ReadBody(rq))));
         app.MapPost("/api/always", async (HttpRequest rq) => Json(AlwaysCall(await ReadBody(rq))));
         app.MapPost("/api/concede", () => Json(Concede()));
@@ -299,6 +301,7 @@ public sealed partial class UiServer : IAsyncDisposable
             _recordError = null;
             _answers.Clear();
             ForgetResolve();
+            ForgetLoop();
             _problem = null;
             return Guard(Advance);
         }
@@ -313,8 +316,26 @@ public sealed partial class UiServer : IAsyncDisposable
             _game = null;
             _log = null;
             ForgetResolve();
+            ForgetLoop();
             return Ok();
         }
+    }
+
+    /// <summary>
+    /// POST /api/repeat: the same body as /api/answer, for a proposal to repeat, which can run for minutes (§4zh). A
+    /// space goes out every 20 seconds, which JSON ignores, so that the browser does not give up on the answer.
+    /// </summary>
+    private async Task Repeat(HttpContext ctx)
+    {
+        var body = await ReadBody(ctx.Request);
+        var work = Task.Run(() => AnswerReq(body));
+        ctx.Response.ContentType = "application/json; charset=utf-8";
+        while (await Task.WhenAny(work, Task.Delay(TimeSpan.FromSeconds(20))) != work)
+        {
+            await ctx.Response.WriteAsync(" ");
+            await ctx.Response.Body.FlushAsync();
+        }
+        await ctx.Response.WriteAsync(await work);
     }
 
     private string AnswerReq(JsonElement body)
@@ -344,6 +365,7 @@ public sealed partial class UiServer : IAsyncDisposable
             // A hand answer ends a resolve and clears why it stopped.
             _resolving = null;
             _stopped = null;
+            _repeated = null;
             bool ok = true;
             return Take(req, resp, pick, pairs, back, Watching(body), rest, ref ok);
         }
@@ -415,6 +437,7 @@ public sealed partial class UiServer : IAsyncDisposable
             if (_game == null || _game.EndedBy != null) return Error("no game in progress");
             _resolving = null;
             _stopped = null;
+            _repeated = null;
             _answers.Add(new HumanAnswer(-1, Array.Empty<int>(), Array.Empty<int[]>(), Concede: true));
             _moves.Begin(false);   // the rest of the game is not played back
             return Guard(() =>
@@ -536,7 +559,22 @@ public sealed partial class UiServer : IAsyncDisposable
     /// <summary>The game log reads the human seat's view after every engine step (§2; P2: that seat's handle only).</summary>
     private void Observe(Runner.Session game, GameLog log)
     {
-        log.Observe(game.SeatHandle(HumanSeat));
+        // A repeating (§4zh) is one step of the engine: the log names its start and end around what it changed.
+        var marks = game.LoopMarks();
+        var ended = new List<LoopEndedEvent>();
+        bool repeating = false;
+        for (; _marksSeen < marks.Count; _marksSeen++)
+        {
+            if (marks[_marksSeen] is LoopProposedEvent p) { _proposed = p; log.LoopStarted(p); }
+            else if (marks[_marksSeen] is LoopEndedEvent e)
+            {
+                ended.Add(e);
+                repeating = true;
+                _repeated = new Repeated(e.PlayerIndex, e.Rounds, _proposed?.Times ?? e.Rounds, e.Reason, e.StoppedBy);
+            }
+        }
+        log.Observe(game.SeatHandle(HumanSeat), quietChoices: repeating);
+        foreach (var e in ended) log.LoopEnded(e, _repeated!.Times);
         _moves.Observe(game.SeatHandle(HumanSeat), log.Lines.Count);
         if (_o.DebugLogLine?.Invoke(game) is string raw) log.AddRaw(raw);
     }
@@ -620,6 +658,7 @@ public sealed partial class UiServer : IAsyncDisposable
                 HumanSeatView.WriteTypeChoice(w, _game.SeatHandle(HumanSeat), _ownDeck);
                 w.WriteEndObject();
                 if (_result == null && _problem == null) WriteResolve(w, _game.SeatHandle(HumanSeat));
+                WriteRepeated(w);
                 _log!.Write(w);
                 _moves.Write(w);
                 if (_o.DebugExtra != null)

@@ -43,6 +43,12 @@ public static partial class Program
         a = P6Answer<LoopAnswerResponse>(r, Array.Empty<int>(), new[] { new[] { 2, 0 } });
         Assert(a.Round == 2 && a.Place == 0, "the page stops at a time and place");
         Assert(Prompts.Answer(r, 1, Array.Empty<int>(), new[] { new[] { 6, 0 } }, out _) is null, "past the last time is refused");
+        // 0.22.0: proposing one's own, and the priority after stopping another's (733.2b).
+        var mine = new PriorityActionRequest(2, 0, TurnStep.Main1, true, ImmutableArray.Create(new AvailableAction(PriorityActionType.Pass, 0, null!, 0))) { MustAct = true };
+        Assert(P6Prompt(mine, new Board().View()).GetProperty("mustAct").GetBoolean(), "the page is told it must act");
+        Assert(!P6Prompt(mine with { MustAct = false }, new Board().View()).TryGetProperty("mustAct", out _), "and not otherwise");
+        var proposed = P6Answer<PriorityActionResponse>(mine, Array.Empty<int>(), new[] { new[] { 3, 50 } });
+        Assert(proposed.Action == PriorityActionType.ProposeLoop && proposed.Loop == 3 && proposed.Times == 50, "a proposal names the round and the times");
     }
 
     private static void ManaMix()

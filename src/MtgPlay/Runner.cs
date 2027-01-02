@@ -194,6 +194,29 @@ public static class Runner
             _cancels = new int[_n];
         }
 
+        private readonly List<GameEvent> _loopMarks = new();
+        private int _scanned, _loopFrom = -1, _loopEvents;
+
+        /// <summary>
+        /// The starts and ends of repeatings (§4zh), which every player is told of. The events one of them makes do not
+        /// count towards the log cap, which is there to catch a game that never ends: 10,000 rounds asked for do end.
+        /// </summary>
+        public IReadOnlyList<GameEvent> LoopMarks()
+        {
+            var log = _engine.Log;
+            for (; _scanned < log.Count; _scanned++)
+            {
+                if (log[_scanned] is LoopProposedEvent) { _loopFrom = _scanned; _loopMarks.Add(log[_scanned]); }
+                else if (log[_scanned] is LoopEndedEvent)
+                {
+                    if (_loopFrom >= 0) _loopEvents += _scanned - _loopFrom;
+                    _loopFrom = -1;
+                    _loopMarks.Add(log[_scanned]);
+                }
+            }
+            return _loopMarks;
+        }
+
         public bool IsExternal(int seat) => _agents[seat] is HumanAgent;
 
         /// <summary>
@@ -219,7 +242,8 @@ public static class Runner
                 if (EngineAccess.IsGameOver(_engine)) { _endedBy = "won"; break; }
                 if (EngineAccess.TurnNumber(_engine) > _turnLimit) { _endedBy = "turnCap"; break; }
                 if (_steps >= _stepCap) { _endedBy = "stepCap"; break; }
-                if (_engine.Log.Count >= _eventCap) { _endedBy = "logCap"; break; }
+                LoopMarks();
+                if (_engine.Log.Count - _loopEvents >= _eventCap) { _endedBy = "logCap"; break; }
                 // Routing: the seat PendingFor names. The agent answers through its own handle (PlayerSeat.Submit).
                 var pending = EngineAccess.PendingRequest(_engine, _n);
                 if (pending == null) { _endedBy = "noDecision"; break; }

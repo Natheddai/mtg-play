@@ -32,7 +32,8 @@ page receives comes from `GET /api/state`, built by `src/MtgPlay.Ui/HumanSeatVie
 translation in `src/MtgPlay.Ui/Prompts.cs`) from seat 0's `PlayerSeat` only: `View()`, `Pending()`, and the
 `CardFacts` of each definition the view or the request names. The server (`UiServer.cs`) adds only the game's id, the
 seed (the human's own choice, shown to reproduce a game), the human's rejection count and last rejection reason, and
-the end-of-game result. Every object id the page receives sits under the key `oid`.
+the end-of-game result, and how a repeating started and ended (PLAYER_API.md §4zh; `Runner.cs` picks those two
+public events out of `Log`). Every object id the page receives sits under the key `oid`.
 
 Tests: `P2 source: an agent has no path to GameEngine` (agent files name no runner-only member, `AgentContext` holds
 only `int Seat`, `SplitMix64 Rng`, `PlayerSeat Me`, only the runner names `GameEngine`; ablation: the pattern catches
