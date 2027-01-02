@@ -23,6 +23,13 @@ mkdirSync(OUT, { recursive: true });
 const faults = new Map();   // "kind|detail" -> { kind, detail, count, where }
 let where = "start", page = null, shots = 0;
 function fault(kind, detail) {
+  // A hang: say whether the program or only the browser stopped answering.
+  if (kind === "no answer" || kind === "stuck") {
+    const at = where;
+    fetch(URL_ + "/api/state", { signal: AbortSignal.timeout(10000) })
+      .then(r => r.text()).then(t => note(at + ": after that " + kind + " fault the program answered, " + t.length + " bytes"),
+        e => note(at + ": after that " + kind + " fault the program did not answer within 10 s: " + e.name));
+  }
   detail = String(detail).split("\n").slice(0, 6).join("\n").slice(0, 600);
   const key = kind + "|" + detail.replace(/\d+/g, "#");
   const f = faults.get(key);
@@ -107,6 +114,12 @@ function readText(seen) {
   if (seen.wide > 2) fault("page wider than the window", seen.wide + " pixels, during " + seen.ask);
 }
 
+/** Closes the resolve pop-up or a card's text, whichever is up. The end screen and a question box stay. */
+async function uncover() {
+  const close = `document.querySelector(".resolveover .oneatatime") || (document.querySelector(".over h2") ? null : document.querySelector(".over button"))`;
+  return await page.click(close, "close the pop-up", { quiet: true, uncovered: true });
+}
+
 // ------------------------------------------------------------------ one click of play
 const ENDED = /^(You won|.* won|A draw|Game stopped)$/;   // the end screen's heading
 let slowestConcede = 0;
@@ -118,7 +131,10 @@ async function step(rng, seen, stuck, passQuiet = false) {
   // The end screen is for playOn to read; its "New game" button is not a move (a game can end between two looks).
   if (ENDED.test(seen.over)) return false;
   const pick = list => list[Math.floor(rng() * list.length)];
-  const click = (find, what) => page.click(find, what);
+  // An auto-pass can bring up a pop-up or the end screen after the look (it outlasts the settle): a click that finds
+  // one new on the page is not a fault. A cover that was already there, or is neither of these, still is.
+  const excused = async () => { const l = await page.eval(LOOK); return (!!l.over && !seen.over) || (l.popup && !seen.popup); };
+  const click = (find, what) => page.click(find, what, { excused });
   if (seen.menu.length) {
     const good = seen.menu.filter(b => !b.dim);
     const sneaky = good.find(b => /with sneak/.test(b.text));
@@ -358,6 +374,7 @@ async function reportButton(label) {
 }
 
 async function windowSizes(label) {
+  await uncover();   // a pop-up would cover every button behind it
   for (const [w, h] of [[1920, 1080], [1366, 657], [1024, 640], [800, 600], [500, 700]]) {
     await page.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
     await sleep(100);
@@ -367,7 +384,11 @@ async function windowSizes(label) {
     const reach = await page.eval(`(() => [...document.querySelectorAll(".prompt .btns button, .card.offer, .turnbar button")].filter(e => {
       e.scrollIntoView({ block: "center", inline: "nearest" });
       const r = e.getBoundingClientRect();
-      return ![0.5, 0.15, 0.85].some(fx => [0.5, 0.15, 0.85].some(fy => { const h = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy); return h && (h === e || e.contains(h)); }));
+      const hit = (x, y) => { const h = document.elementFromPoint(x, y); return !!h && (h === e || e.contains(h)); };
+      // A card under another in a land pile shows only its name strip and left edge, narrower than the nine points reach.
+      const n = e.querySelector(".nm")?.getBoundingClientRect();
+      if (n && hit(n.left + 4, n.top + n.height / 2)) return false;
+      return ![0.5, 0.15, 0.85].some(fx => [0.5, 0.15, 0.85].some(fy => hit(r.left + r.width * fx, r.top + r.height * fy)));
     }).map(e => e.textContent.trim().slice(0, 40)))()`);
     if (reach.length) fault("cannot be clicked", "at " + w + "x" + h + ": " + reach.join(" / "));
     await page.screenshot(join(OUT, label + "-" + w + "x" + h + ".png"));
@@ -462,6 +483,7 @@ async function breaks(browser) {
       where = "a second window";
       const first = page;
       page = await browser.page(URL_, fault);
+      page.uncover = uncover;
       for (let i = 0; i < 6; i++) { await step(rng, await page.eval(LOOK), 0); await page.settle(300); }
       const second = page;
       page = first;
@@ -594,6 +616,7 @@ try {
   if (!(await up())) throw new Error("the program did not start: " + server.text);
   browser = await launch({ headed: flag("headed") });
   page = await browser.page(URL_, fault);
+  page.uncover = uncover;
   if (ONLY === "all" || ONLY === "stops" || ONLY === "rest") await stopCount(DECKS[0], SEED);
   if (ONLY === "all" || ONLY === "games") {
     for (let g = 0; g < GAMES; g++) {

@@ -1,7 +1,7 @@
 // A browser driven the way a person drives it: real mouse and key events at screen positions, over the DevTools
 // protocol. No packages (P7): Node's own fetch and WebSocket, and the Edge or Chrome already on the machine.
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -34,11 +34,23 @@ export async function launch({ headed = false, width = 1280, height = 800, canDi
   if (canDiscard) args.unshift("--load-extension=" + discarder(profile));
   if (!headed) args.unshift("--headless=new");
   if (process.platform === "linux") args.unshift("--no-sandbox");
-  const proc = spawn(findBrowser(), args, { stdio: "ignore" });
+  const exe = findBrowser();
+  // Its messages go to a file, not a pipe: nothing here has to keep reading them.
+  const log = join(profile, "browser-stderr.txt"), fd = openSync(log, "w");
+  const proc = spawn(exe, args, { stdio: ["ignore", "ignore", fd] });
+  closeSync(fd);
+  let ended = null;
+  proc.on("exit", (code, signal) => ended = signal || "exit code " + code);
+  proc.on("error", e => ended = e.message);
+  // The browser writes the file when its debugging port is open; a busy CI machine has taken more than 30 s.
   const portFile = join(profile, "DevToolsActivePort");
-  for (let i = 0; i < 300 && !existsSync(portFile); i++) await sleep(100);
-  await sleep(100);
-  const [port, path] = readFileSync(portFile, "utf8").trim().split("\n");
+  const read = () => existsSync(portFile) ? readFileSync(portFile, "utf8").trim().split("\n") : [];
+  for (let i = 0; i < 900 && read().length < 2 && !ended; i++) await sleep(100);
+  const [port, path] = read();
+  if (!path) {
+    proc.kill();
+    throw new Error(exe + " opened no debugging port: " + (ended || "still running after 90 s") + "; it said:\n" + readFileSync(log, "utf8").slice(-4000));
+  }
   const ws = new WebSocket("ws://127.0.0.1:" + port + path);
   await new Promise((ok, bad) => { ws.onopen = ok; ws.onerror = bad; });
   const waiting = new Map(), pages = new Map();
@@ -102,6 +114,7 @@ class Page {
     this.faults = faults;          // (kind, detail) => void
     this.pending = new Map();      // requests in flight: id -> method and path
     this.started = new Map();      // request id -> when an answer or a new game was asked for
+    this.loaders = new Map();      // request id -> the document that asked
     this.dialogs = [];             // text of every alert/confirm, newest last
     this.acceptDialogs = true;
   }
@@ -113,11 +126,19 @@ class Page {
       this.faults("console error", p.args.map(a => a.value ?? a.description).join(" "));
     // The presence stream is open for as long as the page is; it is not something to wait for.
     else if (method === "Network.requestWillBeSent") {
-      if (!p.request.url.includes("/api/presence")) this.pending.set(p.requestId, p.request.method + " " + new URL(p.request.url).pathname);
+      if (!p.request.url.includes("/api/presence")) {
+        this.pending.set(p.requestId, p.request.method + " " + new URL(p.request.url).pathname);
+        this.loaders.set(p.requestId, p.loaderId);
+      }
       if (/\/api\/(answer|new)$/.test(p.request.url)) this.started.set(p.requestId, p.timestamp);
     } else if (method === "Network.loadingFinished" || method === "Network.loadingFailed") {
       this.pending.delete(p.requestId);
       if (this.started.has(p.requestId)) { waits.longest = Math.max(waits.longest, Math.round(1000 * (p.timestamp - this.started.get(p.requestId)))); this.started.delete(p.requestId); }
+    }
+    // A page that is navigated away from says nothing more about its requests, not even that they failed.
+    else if (method === "Page.frameNavigated" && !p.frame.parentId) {
+      for (const id of [...this.pending.keys()])
+        if (this.loaders.get(id) !== p.frame.loaderId) { this.pending.delete(id); this.started.delete(id); }
     }
     else if (method === "Network.responseReceived" && p.response.status >= 400 && !p.response.url.endsWith("favicon.ico"))
       this.faults("server error", p.response.status + " " + new URL(p.response.url).pathname);
@@ -167,7 +188,16 @@ class Page {
    * Clicks the element the script `find` returns, where a person could: at a point of it that is on screen and not
    * under something else, scrolling only what a person can scroll. Returns false (and records why) when there is none.
    */
-  async click(find, what, { twice = false, quiet = false, wait = 600000 } = {}) {
+  async click(find, what, { twice = false, quiet = false, wait = 600000, excused = null, uncovered = false } = {}) {
+    // A pop-up the game brings up by itself can cover any button at any moment (the resolve pop-up, after a pass).
+    // `uncover` closes such a pop-up as a person would, and the click is tried once more; any other cover is a fault.
+    const fail = async (kind, detail) => {
+      if (quiet || (excused && await excused())) return false;
+      if (!uncovered && this.uncover && await this.uncover())
+        return this.click(find, what, { twice, quiet, wait, excused, uncovered: true });
+      this.faults(kind, detail);
+      return false;
+    };
     // Measure, point, look again: hovering can move a card (the hand lifts it), and the page redraws itself.
     let at, under = "";
     for (let tries = 0; ; tries++) {
@@ -198,7 +228,7 @@ class Page {
         + " at " + Math.round(r.left) + "," + Math.round(r.top) + " size " + Math.round(r.width) + "x" + Math.round(r.height) };
     })()`);
       if (at.gone) return false;
-      if (at.blocked) { if (!quiet) this.faults("cannot be clicked", what + ": " + at.blocked); return false; }
+      if (at.blocked) return fail("cannot be clicked", what + ": " + at.blocked);
       await this.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y });
       await sleep(20);
       under = await this.eval(`(() => { const e = (${find}); const h = document.elementFromPoint(${at.x}, ${at.y});
@@ -208,7 +238,7 @@ class Page {
         return (h ? h.tagName.toLowerCase() + "." + h.className : "nothing") + (card ? " of " + card.getAttribute("aria-label") + " at " + box(card) : h ? " at " + box(h) : "")
           + (e ? "; wanted at " + box(e) : "; wanted gone"); })()`);
       if (!under) break;
-      if (tries === 3) { if (!quiet) this.faults("moves away from the pointer", what + " (then under it: " + under + ")"); return false; }
+      if (tries === 3) return fail("moves away from the pointer", what + " (then under it: " + under + ")");
       await sleep(60);
     }
     await this.mouse(at.x, at.y);

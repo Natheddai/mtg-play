@@ -81,6 +81,13 @@ public static class Program
 
         var sw = Stopwatch.StartNew();
         var results = Runner.RunAll(setup, o);
+        // bot-hard's time per searched decision, printed only (records and the summary hold no timings, P6).
+        if (BotHardAgent.Timings.Count > 0)
+        {
+            var ms = BotHardAgent.Timings.OrderBy(x => x).ToList();
+            int At(int per1000) => ms[(int)((ms.Count - 1L) * per1000 / 1000)];
+            Console.WriteLine($"bot-hard decisions: {ms.Count}, ms median {At(500)}, p90 {At(900)}, p99 {At(990)}, max {ms[^1]}, over 3000 ms: {ms.Count(x => x > 3000)}");
+        }
         sw.Stop();
 
         byte[] file = Record.FileBytes(results);

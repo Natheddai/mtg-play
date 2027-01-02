@@ -9,6 +9,7 @@
     <EnableDefaultContentItems>false</EnableDefaultContentItems>
     <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
+      <ServerGarbageCollector>true</ServerGarbageCollector>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../MtgPlay/MtgPlay.csproj" />
