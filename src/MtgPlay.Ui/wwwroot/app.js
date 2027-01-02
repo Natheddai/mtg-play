@@ -359,7 +359,7 @@ function changeLines(changes) {
 const eachTime = changes => { const l = changeLines(changes); return l.length ? l.join("; ") + "." : "no change to anyone\u2019s life, cards, mana or permanents."; };
 function loopPopup() {
   const r = looping.res;
-  const entries = r.loops.map(l => {
+  const entry = l => {
     const most = l.most === null ? MOST_TIMES : l.most;
     if (looping.numbers[l.loop] === undefined) looping.numbers[l.loop] = String(Math.min(10, most));
     const go = () => { const n = Math.floor(Number(looping.numbers[l.loop])); if (n >= 1 && !l.whyNot) repeatIt(l.loop, n); };
@@ -373,13 +373,20 @@ function loopPopup() {
         el("label", {}, "Times ", el("input", { type: "number", class: "loopnumber", min: 1, max: most, value: looping.numbers[l.loop], "aria-label": "how many times",
           on: { input: e => { looping.numbers[l.loop] = e.target.value; }, keydown: e => { if (e.key === "Enter") go(); } } })),
         el("button", { class: "btn primary looprepeat", on: { click: go } }, "Repeat")));
-  });
+  };
+  // The engine also offers rounds it can't repeat (after a player leaves, up to twenty). Beside one that can be, they are
+  // folded away; with none that can, only the first one's reason is said.
+  const can = r.loops.filter(l => !l.whyNot), cannot = r.loops.filter(l => l.whyNot);
+  const entries = can.map(entry);
+  if (can.length && cannot.length) entries.push(el("details", { class: "loopdead", open: !!looping.openDead, on: { toggle: e => { looping.openDead = e.target.open; } } },
+    el("summary", {}, "Can\u2019t be repeated now: " + cannot.length), cannot.map(entry)));
   return el("div", { class: "over resolveover loopover", role: "dialog", "aria-modal": "true", "aria-label": "repeat",
       on: { keydown: e => { if (e.key === "Escape") closeLoops(); } } },
     el("div", { class: "box" },
-      el("h2", {}, r.loops.length ? "Repeat what you did" : "Nothing can be repeated now"),
-      r.loops.length ? el("p", { class: "lognote" }, "Every other player can still stop it partway.") : null,
+      el("h2", {}, can.length ? "Repeat what you did" : "Nothing can be repeated now"),
+      can.length ? el("p", { class: "lognote" }, "Every other player can still stop it partway.") : null,
       r.whyNone ? el("p", {}, r.whyNone.t) : null,
+      !can.length && cannot.length ? el("p", { class: "result warnline loopwhynot" }, cannot[0].whyNot.t) : null,
       entries,
       el("div", { class: "btns" }, el("button", { class: "btn loopclose", on: { click: closeLoops } }, "Close"))));
 }

@@ -222,15 +222,17 @@ function madeRun(ask) {
   popFor = -1; popForced = ask; render();
 }
 
-// Runs in the page: "Repeat" was pressed with priority and the engine offers two rounds, one of which can't be repeated.
-function madeLoops() {
+// Runs in the page: "Repeat" was pressed with priority and the engine offers two rounds, one of which can't be repeated
+// (or, with noneCan, three rounds of which none can).
+function madeLoops(noneCan) {
   const me = view().you.seat;
   view().prompt = { requestId: 999960, kind: "PriorityActionRequest", mode: "priority", options: [{ i: 0, action: "Pass" }] };
   const step = { t: "You activate Ancient Cinderwing Matriarch of the Deep." };
   const change = seat => ({ seat, life: 1, cards: 1, poison: 0, mana: 2, permanents: [{ name: "Soldier", number: 1, counters: 1, power: 1, toughness: 1 }] });
   const loop = (n, more) => ({ loop: n, steps: [step, step, step], perRound: [change(me), change((me + 1) % 4)], steady: false, whyNot: null, most: null, mostWhy: null, ...more });
   looping = { game: S.game.id, requestId: 999960, numbers: {}, res: { whyNone: null,
-    loops: [loop(1, { most: 2, mostWhy: { t: "There are only 2 Treasures." } }), loop(2, { whyNot: { t: "A card is drawn from a library you look into." } })] } };
+    loops: noneCan ? [1, 2, 3].map(n => loop(n, { whyNot: { t: "A player left the game in it." + " ".repeat(n - 1) } }))
+      : [loop(1, { most: 2, mostWhy: { t: "There are only 2 Treasures." } }), loop(2, { whyNot: { t: "A card is drawn from a library you look into." } })] } };
   render();
 }
 
@@ -389,10 +391,18 @@ try {
     await page.eval("(" + madeLoops + ")()");
     await sleep(200);
     const again = await page.eval(`(() => { const b = document.querySelector(".loopover .box"); if (!b) return null; const r = b.getBoundingClientRect();
-      return { fits: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, entries: b.querySelectorAll(".loopentry").length, go: b.querySelectorAll(".looprepeat").length }; })()`);
-    if (!again || !again.fits || again.entries !== 2 || again.go !== 1) fault(label + name, "repeat pop-up: " + JSON.stringify(again));
+      const d = b.querySelector(".loopdead");
+      return { fits: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, entries: b.querySelectorAll(":scope > .loopentry").length, go: b.querySelectorAll(".looprepeat").length,
+        folded: d ? d.querySelectorAll(".loopentry").length : 0, open: !!d && d.open }; })()`);
+    if (!again || !again.fits || again.entries !== 1 || again.go !== 1 || again.folded !== 1 || again.open) fault(label + name, "repeat pop-up: " + JSON.stringify(again));
     for (const b of (await page.eval("(" + inspect + ")(" + min + ")")).bad) fault(label + name + ", repeat pop-up", b);
     await page.screenshot(shot("repeat-" + name));
+    await page.eval("(" + madeLoops + ")(true)");
+    await sleep(200);
+    const none = await page.eval(`(() => { const b = document.querySelector(".loopover .box"); if (!b) return null;
+      return { head: b.querySelector("h2").textContent, reasons: b.querySelectorAll(".loopwhynot").length, entries: b.querySelectorAll(".loopentry").length, go: b.querySelectorAll(".looprepeat").length }; })()`);
+    if (!none || none.head !== "Nothing can be repeated now" || none.reasons !== 1 || none.entries !== 0 || none.go !== 0) fault(label + name, "repeat pop-up, none can: " + JSON.stringify(none));
+    for (const b of (await page.eval("(" + inspect + ")(" + min + ")")).bad) fault(label + name + ", repeat pop-up, none can", b);
     await page.eval("looping = null; view().prompt = " + JSON.stringify(before) + "; render()");
   }
   await page.eval("if (largeText) toggleLarge()");
