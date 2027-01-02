@@ -34,11 +34,22 @@ export async function launch({ headed = false, width = 1280, height = 800, canDi
   if (canDiscard) args.unshift("--load-extension=" + discarder(profile));
   if (!headed) args.unshift("--headless=new");
   if (process.platform === "linux") args.unshift("--no-sandbox");
-  const proc = spawn(findBrowser(), args, { stdio: "ignore" });
+  const exe = findBrowser();
+  const proc = spawn(exe, args, { stdio: ["ignore", "ignore", "pipe"] });
+  let said = "", ended = null;
+  proc.stderr.on("data", d => said = (said + d).slice(-4000));
+  proc.on("exit", (code, signal) => ended = signal || "exit code " + code);
+  proc.on("error", e => ended = e.message);
+  // The browser writes the file when its debugging port is open; a busy CI machine has taken more than 30 s.
   const portFile = join(profile, "DevToolsActivePort");
-  for (let i = 0; i < 300 && !existsSync(portFile); i++) await sleep(100);
-  await sleep(100);
-  const [port, path] = readFileSync(portFile, "utf8").trim().split("\n");
+  const read = () => existsSync(portFile) ? readFileSync(portFile, "utf8").trim().split("\n") : [];
+  for (let i = 0; i < 900 && read().length < 2 && !ended; i++) await sleep(100);
+  const [port, path] = read();
+  if (!path) {
+    proc.kill();
+    throw new Error(exe + " opened no debugging port: " + (ended || "still running after 90 s") + "; it said:\n" + said);
+  }
+  proc.stderr.destroy();
   const ws = new WebSocket("ws://127.0.0.1:" + port + path);
   await new Promise((ok, bad) => { ws.onopen = ok; ws.onerror = bad; });
   const waiting = new Map(), pages = new Map();
