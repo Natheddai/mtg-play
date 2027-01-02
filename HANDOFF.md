@@ -4,7 +4,7 @@
 Replaced each slice. Full text of older items: `docs/archive/handoff-archive.md`, block "2026-12-27 trim".
 
 ## State <!-- budget 1100 -->
-- **Version:** play 0.23.0, the friends-release candidate (the user tests it before any friend gets it).
+- **Version:** play 0.23.0, friends-release candidate (user tests it first).
 - **Repeat:** `Loop.cs`; bots never propose.
 - **Resolve all:** `Resolve.cs` (only Pass, stops listed there; `ResolveTests.cs`); engine `PreviewStack`; no redraw in a run.
 - **Card art:** `CardArt.cs`, app data (P7).
