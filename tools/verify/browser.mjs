@@ -188,7 +188,16 @@ class Page {
    * Clicks the element the script `find` returns, where a person could: at a point of it that is on screen and not
    * under something else, scrolling only what a person can scroll. Returns false (and records why) when there is none.
    */
-  async click(find, what, { twice = false, quiet = false, wait = 600000, excused = null } = {}) {
+  async click(find, what, { twice = false, quiet = false, wait = 600000, excused = null, uncovered = false } = {}) {
+    // A pop-up the game brings up by itself can cover any button at any moment (the resolve pop-up, after a pass).
+    // `uncover` closes such a pop-up as a person would, and the click is tried once more; any other cover is a fault.
+    const fail = async (kind, detail) => {
+      if (quiet || (excused && await excused())) return false;
+      if (!uncovered && this.uncover && await this.uncover())
+        return this.click(find, what, { twice, quiet, wait, excused, uncovered: true });
+      this.faults(kind, detail);
+      return false;
+    };
     // Measure, point, look again: hovering can move a card (the hand lifts it), and the page redraws itself.
     let at, under = "";
     for (let tries = 0; ; tries++) {
@@ -219,7 +228,7 @@ class Page {
         + " at " + Math.round(r.left) + "," + Math.round(r.top) + " size " + Math.round(r.width) + "x" + Math.round(r.height) };
     })()`);
       if (at.gone) return false;
-      if (at.blocked) { if (!quiet && !(excused && await excused())) this.faults("cannot be clicked", what + ": " + at.blocked); return false; }
+      if (at.blocked) return fail("cannot be clicked", what + ": " + at.blocked);
       await this.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y });
       await sleep(20);
       under = await this.eval(`(() => { const e = (${find}); const h = document.elementFromPoint(${at.x}, ${at.y});
@@ -229,7 +238,7 @@ class Page {
         return (h ? h.tagName.toLowerCase() + "." + h.className : "nothing") + (card ? " of " + card.getAttribute("aria-label") + " at " + box(card) : h ? " at " + box(h) : "")
           + (e ? "; wanted at " + box(e) : "; wanted gone"); })()`);
       if (!under) break;
-      if (tries === 3) { if (!quiet) this.faults("moves away from the pointer", what + " (then under it: " + under + ")"); return false; }
+      if (tries === 3) return fail("moves away from the pointer", what + " (then under it: " + under + ")");
       await sleep(60);
     }
     await this.mouse(at.x, at.y);

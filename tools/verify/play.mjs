@@ -114,6 +114,12 @@ function readText(seen) {
   if (seen.wide > 2) fault("page wider than the window", seen.wide + " pixels, during " + seen.ask);
 }
 
+/** Closes the resolve pop-up or a card's text, whichever is up. The end screen and a question box stay. */
+async function uncover() {
+  const close = `document.querySelector(".resolveover .oneatatime") || (document.querySelector(".over h2") ? null : document.querySelector(".over button"))`;
+  return await page.click(close, "close the pop-up", { quiet: true, uncovered: true });
+}
+
 // ------------------------------------------------------------------ one click of play
 const ENDED = /^(You won|.* won|A draw|Game stopped)$/;   // the end screen's heading
 let slowestConcede = 0;
@@ -368,6 +374,7 @@ async function reportButton(label) {
 }
 
 async function windowSizes(label) {
+  await uncover();   // a pop-up would cover every button behind it
   for (const [w, h] of [[1920, 1080], [1366, 657], [1024, 640], [800, 600], [500, 700]]) {
     await page.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
     await sleep(100);
@@ -476,6 +483,7 @@ async function breaks(browser) {
       where = "a second window";
       const first = page;
       page = await browser.page(URL_, fault);
+      page.uncover = uncover;
       for (let i = 0; i < 6; i++) { await step(rng, await page.eval(LOOK), 0); await page.settle(300); }
       const second = page;
       page = first;
@@ -608,6 +616,7 @@ try {
   if (!(await up())) throw new Error("the program did not start: " + server.text);
   browser = await launch({ headed: flag("headed") });
   page = await browser.page(URL_, fault);
+  page.uncover = uncover;
   if (ONLY === "all" || ONLY === "stops" || ONLY === "rest") await stopCount(DECKS[0], SEED);
   if (ONLY === "all" || ONLY === "games") {
     for (let g = 0; g < GAMES; g++) {
